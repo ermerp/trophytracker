@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 222 | 29.11.2026 | **Nachtrag f1k, Schritt 1:** kein Code fasst `unresolved_scan` mehr an, Tabelle aus `EXPORT_TABELLEN` nach `NICHT_EXPORTIERT` (bis zum DROP in Schritt 2); alte Dumps mit der Tabelle bleiben einspielbar (9.3, 14) |
 | 221 | 29.11.2026 | **Nachtrag f1j: Collections vollständig** – Bundle-Auswahl mit fehlenden Spielen (ankreuzbar, nie vorgewählt, angelegt mit IGDB in einem Batch), „+ weiteres Spiel dieser Hülle" bei bekanntem Code, Mapping bleibt beim Anhängen (9.1, 12, 16.4) |
 | 220 | 29.11.2026 | **Nachtrag 18t-c: Kauf am vorhandenen Release vermerken** – Kandidaten mit `releaseDa`, Ziel `vermerken`, Rückgängig über `POST /api/psn/kaeufe/zuruecknehmen` (7.7, 8.5, 12, 13.1, 16.2) |
 | 219 | 29.11.2026 | **Stufe 18t-b: Käufe ohne Spiel ausblenden und übernehmen** – eigene Ansicht, Mehrfachauswahl, Sperrliste `psn_purchase_hidden` (Migration 0043), Übernehmen als Ergänzung oder neues Spiel mit IGDB-Auswahl, Marke statt Löschen, Rückgängig wie im Scanner, Feed bündelt Käufe, Glocke als Posten, Zuordnung gleicht IGDB sofort ab (7.6, 7.7, 8.5, 12, 13.1, 13.2, 14, 16.2) |
