@@ -1,9 +1,14 @@
 import { Hono } from "hono";
+import { ZuVieleAnweisungen, type HuellenNeu, type ZielNeu, type ZielZeile } from "../db/scan";
 import { normalisiereEan, pruefzifferStimmt } from "../domain/ean";
+import { heuteIso, metadatenAus, normalisiereTrefferliste, type IgdbKandidat } from "../domain/igdb";
 import { bestertitel, mehrheitstreffer, sammlungstreffer, vorbereiten } from "../domain/scan-titel";
-import { istErlaubtePlattform, type Plattform } from "../domain/titel";
+import { anzeigeTitel, istErlaubtePlattform, type Plattform } from "../domain/titel";
 import { EbayKonfigError, EbayRateError, meldungFuer } from "../ebay/client";
+import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
+import { meldungFuer as igdbMeldung } from "../sync/igdb";
 import type { AppEnv } from "../types";
+import { ohneZugang } from "./igdb";
 import { absichtenFuerHuelle } from "./ownership";
 import { liesJson } from "./validierung";
 
@@ -31,31 +36,47 @@ function eanAus(roh: string): string | null {
 /** Hoechstens so viele Spiele je Huelle: eine Collection hat zwei bis vier, und jede Disc kostet vier Anweisungen im Batch. */
 export const HOECHSTENS_ZIELE = 6;
 
-type Ziel = { releaseId: number } | { spielId: number; plattform: Plattform };
+/**
+ * Ein Ziel des Zuordnens: ein vorhandenes Release, ein Spiel der Sammlung auf
+ * einer Plattform, oder - seit Nachtrag f1j - ein IGDB-Eintrag auf einer
+ * Plattform: ein Spiel einer Collection, das die Sammlung noch nicht hat.
+ */
+type Ziel = { releaseId: number } | { spielId: number; plattform: Plattform } | { igdbId: number; plattform: Plattform };
 
 function zielAus(z: unknown): { ziel: Ziel } | { fehler: string } {
 	if (typeof z !== "object" || z === null) return { fehler: "Ein Ziel muss ein Objekt sein." };
 	const o = z as Record<string, unknown>;
-	const hatRelease = o.releaseId !== undefined;
-	const hatSpiel = o.spielId !== undefined || o.plattform !== undefined;
-	if (hatRelease === hatSpiel) return { fehler: "Entweder releaseId oder spielId mit plattform angeben." };
-	if (hatRelease) {
+	const arten = [o.releaseId !== undefined, o.spielId !== undefined, o.igdbId !== undefined].filter(Boolean).length;
+	if (arten !== 1 || (o.releaseId !== undefined && o.plattform !== undefined)) {
+		return { fehler: "Entweder releaseId, spielId mit plattform oder igdbId mit plattform angeben." };
+	}
+	if (o.releaseId !== undefined) {
 		const releaseId = Number(o.releaseId);
 		if (!Number.isInteger(releaseId) || releaseId <= 0) return { fehler: "Feld 'releaseId' ist ungültig." };
 		return { ziel: { releaseId } };
 	}
-	const spielId = Number(o.spielId);
-	if (!Number.isInteger(spielId) || spielId <= 0) return { fehler: "Feld 'spielId' ist ungültig." };
 	if (typeof o.plattform !== "string" || !istErlaubtePlattform(o.plattform)) {
 		return { fehler: `Unbekannte Plattform: ${String(o.plattform)}` };
 	}
+	if (o.igdbId !== undefined) {
+		const igdbId = Number(o.igdbId);
+		if (!Number.isInteger(igdbId) || igdbId <= 0) return { fehler: "Feld 'igdbId' ist ungültig." };
+		return { ziel: { igdbId, plattform: o.plattform } };
+	}
+	const spielId = Number(o.spielId);
+	if (!Number.isInteger(spielId) || spielId <= 0) return { fehler: "Feld 'spielId' ist ungültig." };
 	return { ziel: { spielId, plattform: o.plattform } };
 }
 
-/** Zweimal dasselbe Spiel auf derselben Plattform - das waere ein Release, auch wenn es noch nicht existiert. */
-function doppelteSpielPlattform(ziele: readonly Ziel[]): boolean {
-	const schluessel = ziele.flatMap((z) => ("spielId" in z ? [`${z.spielId}/${z.plattform}`] : []));
-	return new Set(schluessel).size !== schluessel.length;
+/**
+ * Wohin die Disc eines Ziels kommt, als Schluessel: das Release, sonst Spiel
+ * und Plattform (das Release entsteht erst), sonst der IGDB-Eintrag. Zweimal
+ * derselbe Schluessel waere zweimal dasselbe Release - auch, wenn ein
+ * IGDB-Eintrag auf ein Spiel zeigt, das schon als Spiel in der Liste steht.
+ */
+function zielSchluessel(l: ZielZeile | ZielNeu): string {
+	if ("neu" in l) return `igdb/${l.igdb_id}/${l.platform}`;
+	return l.release_id !== null ? `r/${l.release_id}` : `s/${l.game_id}/${l.platform}`;
 }
 
 function offenerScan(z: { ean: string; scan_count: number; first_seen_at: string; last_seen_at: string }) {
@@ -200,11 +221,14 @@ export const scanRoutes = new Hono<AppEnv>()
 	 *    Release, und es ist **nichts** geschrieben - bei einem einzigen Ziel
 	 *    ausser dem Mapping, wie bisher (der Code gehoert zu dem Release, und
 	 *    Rueckgaengig stellt so ein ueberschriebenes Mapping wieder her).
-	 * 2. Fehlende Releases anlegen (`releaseFuerPlattform`, je mit Ereignis).
+	 * 2. Seit Nachtrag f1j: Ziele `{igdbId, plattform}`, die die Sammlung
+	 *    noch nicht kennt, in EINER IGDB-Anfrage holen (nur die vier
+	 *    Plattformen). Fehlt der Zugang: 503, nichts geschrieben.
 	 * 3. Offene Absichten aller Releases in einem Lese-Batch.
-	 * 4. Ein Schreib-Batch: Discs, erledigte Absichten, Mapping
-	 *    (`ScanRepository.huelleErfassen`). Scheitert er, steht nur, was 2.
-	 *    angelegt hat - Releases ohne Disc, die der naechste Versuch verwendet.
+	 * 4. Ein Schreib-Batch: neue Spiele mit IGDB-Verknuepfung, neue Releases,
+	 *    Discs, erledigte Absichten, Mapping (`ScanRepository.huelleErfassen`,
+	 *    Ids vergeben aus der Lage). Scheitert er, ist nichts geschrieben.
+	 *    Mit `anhaengen: true` bleibt ein vorhandenes Mapping stehen.
 	 */
 	.post("/:ean/assign", async (c) => {
 		const ean = eanAus(c.req.param("ean"));
@@ -226,13 +250,23 @@ export const scanRoutes = new Hono<AppEnv>()
 			if ("fehler" in g) return c.json({ fehler: g.fehler }, 400);
 			ziele.push(g.ziel);
 		}
-
-		const lage = await c.var.repos.scan.zielLage(ziele);
-		for (let i = 0; i < ziele.length; i++) {
-			if (!lage[i]) return c.json({ fehler: "releaseId" in ziele[i] ? "Release nicht gefunden." : "Spiel nicht gefunden." }, 404);
+		// "+ weiteres Spiel dieser Huelle" (Nachtrag f1j): Ein vorhandenes
+		// Mapping bleibt, wo es ist - das schon erfasste Spiel der Huelle wird
+		// nicht angefasst. Ein fehlender Schluessel heisst "nein", wie bisher.
+		if (k.anhaengen !== undefined && typeof k.anhaengen !== "boolean") {
+			return c.json({ fehler: "Feld 'anhaengen' muss true oder false sein." }, 400);
 		}
-		const vorhanden = lage.map((l) => l!.release_id).filter((id): id is number => id !== null);
-		if (new Set(vorhanden).size !== vorhanden.length || doppelteSpielPlattform(ziele)) {
+		const anhaengen = k.anhaengen === true;
+
+		const { lage: roheLage, naechste } = await c.var.repos.scan.zielLage(ziele);
+		const lage: Array<ZielZeile | ZielNeu> = [];
+		for (let i = 0; i < ziele.length; i++) {
+			const l = roheLage[i];
+			if (!l) return c.json({ fehler: "releaseId" in ziele[i] ? "Release nicht gefunden." : "Spiel nicht gefunden." }, 404);
+			lage.push(l);
+		}
+		const schluessel = lage.map(zielSchluessel);
+		if (new Set(schluessel).size !== schluessel.length) {
 			return c.json({ fehler: "Dasselbe Release steht zweimal in den Zielen." }, 400);
 		}
 
@@ -242,10 +276,11 @@ export const scanRoutes = new Hono<AppEnv>()
 		// Mapping trotzdem gesetzt - der Code gehoert zu diesem Release, und
 		// beim naechsten Scan soll er sofort treffen. Bei mehreren bricht der
 		// ganze Zug ab, ohne etwas zu schreiben (Nachtrag f1h).
-		const belegt = lage.filter((l) => l!.disc === 1).map((l) => l!);
+		const belegt = lage.filter((l): l is ZielZeile => !("neu" in l) && l.disc === 1);
 		if (belegt.length > 0) {
 			const b = belegt[0];
-			if (ziele.length === 1) await c.var.repos.scan.zuordnen(ean, b.release_id!, "manuell");
+			// Beim Anhaengen bleibt das Mapping auch hier, wo es ist.
+			if (ziele.length === 1 && !anhaengen) await c.var.repos.scan.zuordnen(ean, b.release_id!, "manuell");
 			return c.json(
 				{
 					fehler:
@@ -262,32 +297,67 @@ export const scanRoutes = new Hono<AppEnv>()
 			);
 		}
 
-		const discs: Array<{ releaseId: number; gameId: number; titel: string; plattform: Plattform; bild: string | null; releaseNeu: boolean }> = [];
-		for (let i = 0; i < ziele.length; i++) {
-			const l = lage[i]!;
-			let releaseId = l.release_id;
-			let releaseNeu = false;
-			if (releaseId === null) {
-				const z = ziele[i] as { spielId: number; plattform: Plattform };
-				const r = await c.var.repos.games.releaseFuerPlattformMitAngabe(z.spielId, z.plattform, "nutzer", "scan");
-				releaseId = r.releaseId;
-				releaseNeu = r.neu;
+		// Die Spiele, die die Sammlung noch nicht kennt: EINE Anfrage an IGDB,
+		// dieselbe Normalisierung wie jeder Treffer - nur die vier Plattformen
+		// (7.6). Titel nach der Regel fuer Spiele ohne Trophaeenliste.
+		const igdbNeu = lage.filter((l): l is ZielNeu => "neu" in l);
+		const treffer = new Map<number, IgdbKandidat>();
+		if (igdbNeu.length > 0) {
+			if (!c.var.igdb.konfiguriert()) return ohneZugang(c);
+			try {
+				for (const t of normalisiereTrefferliste(await c.var.igdb.nachIds(igdbNeu.map((l) => l.igdb_id)))) treffer.set(t.igdbId, t);
+			} catch (fehler) {
+				const status = fehler instanceof IgdbKonfigError || fehler instanceof IgdbRateError ? 503 : 502;
+				return c.json({ fehler: igdbMeldung(fehler) }, status);
 			}
-			discs.push({ releaseId, gameId: l.game_id, titel: l.title, plattform: l.platform, bild: l.cover_url, releaseNeu });
+			const fehlt = igdbNeu.find((l) => !treffer.has(l.igdb_id));
+			if (fehlt) return c.json({ fehler: `IGDB kennt den Eintrag ${fehlt.igdb_id} nicht.` }, 404);
+		}
+
+		// Ids fuer alles, was der Zug anlegt - dann steht es mit den Discs in
+		// EINEM Batch (`huelleErfassen`).
+		let spielId = naechste?.spiel ?? 0;
+		let releaseNaechste = naechste?.release ?? 0;
+		const neu: { releases: HuellenNeu["releases"][number][]; spiele: HuellenNeu["spiele"][number][] } = { releases: [], spiele: [] };
+		const heute = heuteIso();
+		const discs: Array<{ releaseId: number; gameId: number; titel: string; plattform: Plattform; bild: string | null; releaseNeu: boolean; spielNeu: boolean }> = [];
+		for (const l of lage) {
+			if ("neu" in l) {
+				const t = treffer.get(l.igdb_id)!;
+				const titel = anzeigeTitel(t.name);
+				const s = { id: spielId++, releaseId: releaseNaechste++, plattform: l.platform, titel, igdb: metadatenAus(t, heute) };
+				neu.spiele.push(s);
+				discs.push({ releaseId: s.releaseId, gameId: s.id, titel, plattform: l.platform, bild: t.coverUrl, releaseNeu: true, spielNeu: true });
+			} else if (l.release_id === null) {
+				const r = { id: releaseNaechste++, gameId: l.game_id, plattform: l.platform };
+				neu.releases.push(r);
+				discs.push({ releaseId: r.id, gameId: l.game_id, titel: l.title, plattform: l.platform, bild: l.cover_url, releaseNeu: true, spielNeu: false });
+			} else {
+				discs.push({ releaseId: l.release_id, gameId: l.game_id, titel: l.title, plattform: l.platform, bild: l.cover_url, releaseNeu: false, spielNeu: false });
+			}
 		}
 
 		const absichten = await absichtenFuerHuelle(c.var.repos, discs);
-		const angelegt = await c.var.repos.scan.huelleErfassen(
-			ean,
-			discs.map((d, i) => ({ releaseId: d.releaseId, erledigen: absichten[i].erledigen })),
-			discs[0].releaseId,
-		);
+		let angelegt: Awaited<ReturnType<typeof c.var.repos.scan.huelleErfassen>>;
+		try {
+			angelegt = await c.var.repos.scan.huelleErfassen(
+				ean,
+				discs.map((d, i) => ({ releaseId: d.releaseId, erledigen: absichten[i].erledigen })),
+				discs[0].releaseId,
+				neu,
+				anhaengen,
+			);
+		} catch (fehler) {
+			if (fehler instanceof ZuVieleAnweisungen) return c.json({ fehler: fehler.message }, 400);
+			throw fehler;
+		}
 
 		const jeDisc = discs.map((d, i) => ({
 			id: angelegt[i].id,
 			releaseId: d.releaseId,
 			physischStatusGesetzt: angelegt[i].physischStatusGesetzt,
 			releaseNeu: d.releaseNeu,
+			spielNeu: d.spielNeu,
 			spiel: { spielId: d.gameId, titel: d.titel, plattform: d.plattform },
 			bild: d.bild,
 			absichtenErledigt: absichten[i].erledigen.map((e) => ({ id: e.id, art: e.kind, titel: e.titel })),

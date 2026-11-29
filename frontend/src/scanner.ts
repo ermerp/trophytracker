@@ -138,14 +138,23 @@ export function angelegtAus(a: { vorhanden?: boolean; releaseNeu?: boolean }): {
 // --- Eine Hülle, mehrere Spiele (Nachtrag f1h) --------------------------------------
 
 /**
- * Ein Ziel des Zuordnens: ein vorhandenes Release oder Spiel + Plattform
- * (das Release entsteht beim Zuordnen). Derselbe Wertebereich wie `ziele` in
- * `POST /api/scan/:ean/assign`.
+ * Ein Ziel des Zuordnens: ein vorhandenes Release, Spiel + Plattform (das
+ * Release entsteht beim Zuordnen) oder – seit Nachtrag f1j – ein IGDB-Eintrag
+ * + Plattform (Spiel und Release entstehen beim Zuordnen). Derselbe
+ * Wertebereich wie `ziele` in `POST /api/scan/:ean/assign`.
  */
-export type Ziel = { releaseId: number } | { spielId: number; plattform: ScanPlattform }
+export type Ziel = { releaseId: number } | { spielId: number; plattform: ScanPlattform } | { igdbId: number; plattform: ScanPlattform }
 
-/** Ein gewähltes Spiel der Hülle – mit dem Ziel, auf das seine Disc kommt. */
+/**
+ * Ein gewähltes Spiel der Hülle – mit dem Ziel, auf das seine Disc kommt.
+ * Ein Spiel, das erst angelegt wird (Ziel `igdbId`), hat noch keine Id; es
+ * steht mit `-igdbId` darin (`neuesSpielId`), damit An- und Abwählen dieselbe
+ * Regel behält.
+ */
 export type HuellenWahl = { spielId: number; titel: string; plattform: ScanPlattform; ziel: Ziel; releaseNeu: boolean }
+
+/** Die Platzhalter-Id eines Spiels, das erst aus IGDB angelegt wird – negativ, keine echte Id ist es. */
+export const neuesSpielId = (igdbId: number) => -igdbId
 
 /** Höchstens so viele Spiele je Hülle – dieselbe Grenze wie `HOECHSTENS_ZIELE` im Worker. */
 export const HOECHSTENS_SPIELE = 6
@@ -175,6 +184,7 @@ export function wahlUmschalten(wahl: readonly HuellenWahl[], neu: HuellenWahl): 
 
 export function gleichesZiel(a: Ziel, b: Ziel): boolean {
   if ('releaseId' in a) return 'releaseId' in b && a.releaseId === b.releaseId
+  if ('igdbId' in a) return 'igdbId' in b && a.igdbId === b.igdbId && a.plattform === b.plattform
   return 'spielId' in b && a.spielId === b.spielId && a.plattform === b.plattform
 }
 
@@ -234,6 +244,37 @@ export function bundleVorwahl(spiele: readonly BundleSpiel[], plattform: ScanPla
   return wahl
 }
 
+/**
+ * Ein Eintrag des Bundles, den die Sammlung nicht kennt (Nachtrag f1j) – wie
+ * `fehlend` in `GET /api/igdb/bundle/:id/inhalt`. `gleichnamig`: ein Spiel der
+ * Sammlung mit demselben Titelschlüssel, aber ohne diese IGDB-Id.
+ */
+export type FehlendesSpiel = {
+  igdbId: number
+  titel: string
+  bild: string | null
+  jahr: string | null
+  typ: string | null
+  plattformen: readonly ScanPlattform[]
+  gleichnamig: BundleSpiel | null
+}
+
+/**
+ * Was ein Haken an einem fehlenden Spiel wählt (Entscheidung des Nutzers vom
+ * 29.11.2026: angeboten, **nie vorgewählt** – IGDB zählt zum Bundle auch, was
+ * nur als Download-Code beiliegt). Gibt es ein gleichnamiges Spiel in der
+ * Sammlung, kommt die Disc dorthin – kein zweites Spiel mit demselben Titel;
+ * steht dort auf der Plattform schon eine Disc, ist nichts zu wählen (`null`).
+ * Sonst entsteht das Spiel aus IGDB auf der Plattform der Hülle.
+ */
+export function fehlendWahl(f: FehlendesSpiel, plattform: ScanPlattform): HuellenWahl | null {
+  if (f.gleichnamig) {
+    const z = zielAufPlattform(f.gleichnamig.spielId, f.gleichnamig.releases, plattform)
+    return z ? { spielId: f.gleichnamig.spielId, titel: f.gleichnamig.titel, plattform, ...z } : null
+  }
+  return { spielId: neuesSpielId(f.igdbId), titel: f.titel, plattform, ziel: { igdbId: f.igdbId, plattform }, releaseNeu: true }
+}
+
 /** Wörter, die eine Hülle beschreiben, nicht die Reihe – sie fallen am Ende weg. */
 const HUELLEN_WORT =
   /^(collection|trilogy|trilogie|anthology|compilation|bundle|pack|double|triple|saga|legacy|hd|remastered|remaster|remix|classics|edition|complete|limited|box|set|series|volume|vol\.?|duology|quadrilogy|[ivx]+|\d+(\.\d+)?)$/i
@@ -261,21 +302,47 @@ export function reihenName(name: string): string {
 }
 
 /**
+ * Von einem schon erfassten Spiel aus (Nachtrag f1j) sucht man meist die
+ * Collection: Bundles stehen dann vorn, sonst bleibt die Reihenfolge der
+ * Suche (`ordneKandidaten` im Worker). Der erste Treffer ist vorgewählt –
+ * ein Tipp weniger.
+ */
+export function bundlesZuerst<K extends { typ: string | null }>(treffer: readonly K[]): K[] {
+  return [...treffer.filter((k) => istBundle(k.typ)), ...treffer.filter((k) => !istBundle(k.typ))]
+}
+
+/**
+ * Der Suchbegriff für IGDB von einem schon erfassten Spiel aus („+ weiteres
+ * Spiel dieser Hülle" → „Bei IGDB suchen", Nachtrag f1j): die Reihe, damit
+ * die Collection unter den Treffern steht – ohne eine Angabe in Klammern am
+ * Ende wie „God of War (2005)".
+ */
+export function igdbVorgabe(titel: string): string {
+  return reihenName(titel.replace(/\s*\([^)]*\)\s*$/, ''))
+}
+
+/**
  * Der ruhige Satz über der Liste der Hülle – warum sie so aussieht. Auch im
  * Normalfall sagt er, wie viele Spiele der Collection die Sammlung hat, damit
  * ein fehlendes auffällt (es lässt sich per Suche dazunehmen).
  */
 export type BundleLage =
   | { art: 'fehler' }
-  | { art: 'inhalt'; imBundle: number; spiele: number; gewaehlt: number; plattform: ScanPlattform }
+  | { art: 'inhalt'; imBundle: number; spiele: number; gewaehlt: number; plattform: ScanPlattform; fehlend?: number }
 
 export function bundleHinweis(l: BundleLage): string {
   if (l.art === 'fehler') return 'IGDB nennt den Inhalt gerade nicht – such die Spiele in deiner Sammlung.'
   if (l.imBundle === 0) return 'IGDB kennt keine Spiele dieser Collection – such sie in deiner Sammlung.'
+  // Seit f1j stehen die fehlenden darunter zum Ankreuzen (`fehlendWahl`).
+  if (l.spiele === 0 && (l.fehlend ?? 0) > 0) return `Keines der ${l.imBundle} Spiele steht in deiner Sammlung – kreuz an, was auf der Disc ist.`
   if (l.spiele === 0) return `Keines der ${l.imBundle} Spiele steht in deiner Sammlung – such sie hier.`
   const anteil = `${l.spiele} von ${l.imBundle} Spielen in deiner Sammlung`
-  if (l.gewaehlt === 0) return `${anteil}, auf ${l.plattform === 'PSVITA' ? 'Vita' : l.plattform} schon im Regal.`
-  return `${anteil}.`
+  // Die fehlenden stehen unter der Suche, auf dem Handy oft erst nach dem
+  // Scrollen in der Karte – der Satz sagt, dass dort noch etwas kommt (f1j).
+  const n = l.fehlend ?? 0
+  const unten = n > 0 ? ` – ${n} ${n === 1 ? 'weiteres' : 'weitere'} unten.` : '.'
+  if (l.gewaehlt === 0) return `${anteil}, auf ${l.plattform === 'PSVITA' ? 'Vita' : l.plattform} schon im Regal${unten}`
+  return `${anteil}${unten}`
 }
 
 // --- Der Rahmen des Kamerabilds --------------------------------------------------
@@ -345,6 +412,11 @@ export type Erfassung = {
    * Rückgängig muss es zurückbringen.
    */
   vorherMapping: { releaseId: number; mitDisc: boolean } | null
+  /**
+   * Der Zug hat ein vorhandenes Mapping stehen lassen („+ weiteres Spiel
+   * dieser Hülle", `anhaengen`, Nachtrag f1j) – Rückgängig fasst es nicht an.
+   */
+  mappingBlieb?: boolean
 }
 
 /** Eine Disc aus der Antwort von `POST /api/scan/:ean/assign`. */
@@ -353,13 +425,15 @@ export type AntwortDisc = {
   releaseId: number
   physischStatusGesetzt?: boolean
   releaseNeu?: boolean
+  /** Das Spiel ist in diesem Zug aus IGDB entstanden (Nachtrag f1j). */
+  spielNeu?: boolean
   spiel: { spielId: number } | null
   absichtenErledigt: ReadonlyArray<{ id: number }>
 }
 
 /**
- * Die Erfassung aus der Antwort. `releaseNeu` kommt vom Worker (er hat das
- * Release angelegt) **oder** vom Anlegen davor (Fall 3: `POST /api/games`
+ * Die Erfassung aus der Antwort. `releaseNeu` und `spielNeu` kommen vom
+ * Worker (er hat Release oder Spiel angelegt) **oder** vom Anlegen davor (Fall 3: `POST /api/games`
  * legte Spiel und Release an, `angelegt`). Ein fehlender Schlüssel heißt
  * „nicht neu" – wie bei `angelegtAus`: lieber ein Release stehen lassen als
  * ein vorhandenes löschen.
@@ -369,10 +443,13 @@ export function erfassungAus(
   discs: readonly AntwortDisc[],
   angelegt: { releaseId: number; spielNeu: boolean; releaseNeu: boolean } | null,
   vorherMapping: Erfassung['vorherMapping'],
+  anhaengen = false,
 ): Erfassung {
   return {
     ean,
     vorherMapping,
+    // Beim Anhängen bleibt ein Mapping, das es vorher gab (ON CONFLICT DO NOTHING im Worker).
+    ...(anhaengen && vorherMapping ? { mappingBlieb: true } : {}),
     discs: discs.map((d) => {
       const vorab = angelegt?.releaseId === d.releaseId ? angelegt : null
       return {
@@ -381,7 +458,7 @@ export function erfassungAus(
         spielId: d.spiel?.spielId ?? null,
         absichtenErledigt: d.absichtenErledigt,
         physischStatusGesetzt: d.physischStatusGesetzt,
-        spielNeu: vorab?.spielNeu ?? false,
+        spielNeu: d.spielNeu === true || (vorab?.spielNeu ?? false),
         releaseNeu: d.releaseNeu === true || (vorab?.releaseNeu ?? false),
       }
     }),
@@ -396,7 +473,8 @@ export function erfassungAus(
  * 1. **Erledigte Absichten wieder öffnen** – zuerst, damit ein Abbruch danach
  *    nie einen still erledigten Eintrag ohne Disc hinterlässt.
  * 2. **Discs löschen** (protokolliert je `exemplar_geloescht`).
- * 3. **Mapping**: Zeigte der Code vorher auf ein Release außerhalb des Zugs
+ * 3. **Mapping**: Hat der Zug es stehen lassen (`mappingBlieb`), nichts.
+ *    Zeigte der Code vorher auf ein Release außerhalb des Zugs
  *    mit Disc, zeigt er wieder dorthin – über dieselbe Route, die dafür 409
  *    antwortet und das Mapping trotzdem setzt (9.2). Zeigte er schon vorher
  *    auf das erste Release des Zugs, bleibt es. Sonst wird es gelöst.
@@ -419,7 +497,9 @@ export function scanZurueck(e: Erfassung): Schritt[] {
   const vorher = e.vorherMapping
   const jetzt = e.discs[0]?.releaseId ?? null
   const imZug = (id: number) => e.discs.some((d) => d.releaseId === id)
-  if (vorher && !imZug(vorher.releaseId) && vorher.mitDisc) {
+  if (e.mappingBlieb) {
+    // Angehängt: Das Mapping zeigt noch dorthin, wo es vorher stand.
+  } else if (vorher && !imZug(vorher.releaseId) && vorher.mitDisc) {
     schritte.push({ methode: 'POST', pfad: `/api/scan/${e.ean}/assign`, koerper: { releaseId: vorher.releaseId }, erwartet: 409 })
   } else if (!vorher || vorher.releaseId !== jetzt) {
     schritte.push({ methode: 'DELETE', pfad: `/api/scan/${e.ean}` })

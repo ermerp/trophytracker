@@ -253,6 +253,20 @@ export const spieleNachIgdbSql = (n: number) =>
 	`WHERE g.igdb_id IN (${Array.from({ length: n }, () => "?").join(",")}) ` +
 	"ORDER BY g.sort_title, g.id, r.id";
 
+/**
+ * Dieselbe Form nach Titelschluessel (Nachtrag f1j): Spiele der Sammlung,
+ * deren `sort_title` dem Schluessel eines Bundle-Eintrags gleicht, den sie
+ * ueber die IGDB-Id nicht kennt - "gleichnamig in der Sammlung", damit
+ * Ankreuzen kein zweites Spiel anlegt. Je Schluessel ein Lookup ueber
+ * `idx_game_sort_title`. Exportiert fuer `test/lesekosten.spec.ts`.
+ */
+export const spieleNachTitelSql = (n: number) =>
+	"SELECT g.id AS game_id, g.title, g.cover_url, g.igdb_id, g.sort_title, r.id AS release_id, r.platform, " +
+	"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare " +
+	"FROM game g LEFT JOIN release r ON r.game_id = g.id " +
+	`WHERE g.sort_title IN (${Array.from({ length: n }, () => "?").join(",")}) ` +
+	"ORDER BY g.sort_title, g.id, r.id";
+
 export type SpielNachIgdbZeile = {
 	game_id: number;
 	title: string;
@@ -935,6 +949,29 @@ aeenliste haengt
 		if (ids.length === 0) return [];
 		const { results } = await this.db.prepare(spieleNachIgdbSql(ids.length)).bind(...ids).all<SpielNachIgdbZeile>();
 		return results;
+	}
+
+	/**
+	 * Der Bestand zu einem Bundle (Nachtrag f1j): die Spiele nach IGDB-Id
+	 * (`spieleNachIgdbSql`) und nach Titelschluessel (`spieleNachTitelSql`)
+	 * in EINEM Batch - die zweite Liste fuer die Eintraege, die die erste
+	 * nicht trifft.
+	 */
+	async bundleBestand(
+		igdbIds: readonly number[],
+		schluessel: readonly string[],
+	): Promise<{ nachIgdb: SpielNachIgdbZeile[]; nachTitel: Array<SpielNachIgdbZeile & { sort_title: string }> }> {
+		const ids = [...new Set(igdbIds.filter((n) => Number.isInteger(n) && n > 0))].slice(0, SPIELE_NACH_IGDB_HOECHSTENS);
+		const titel = [...new Set(schluessel.filter((t) => t !== ""))].slice(0, SPIELE_NACH_IGDB_HOECHSTENS);
+		const anweisungen: D1PreparedStatement[] = [];
+		if (ids.length > 0) anweisungen.push(this.db.prepare(spieleNachIgdbSql(ids.length)).bind(...ids));
+		if (titel.length > 0) anweisungen.push(this.db.prepare(spieleNachTitelSql(titel.length)).bind(...titel));
+		if (anweisungen.length === 0) return { nachIgdb: [], nachTitel: [] };
+		const e = await this.db.batch(anweisungen);
+		return {
+			nachIgdb: ids.length > 0 ? (e[0].results as SpielNachIgdbZeile[]) : [],
+			nachTitel: titel.length > 0 ? (e[e.length - 1].results as Array<SpielNachIgdbZeile & { sort_title: string }>) : [],
+		};
 	}
 
 	/**

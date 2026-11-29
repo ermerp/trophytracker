@@ -1,4 +1,7 @@
-import type { Plattform } from "../domain/titel";
+import type { IgdbMetadaten } from "../domain/igdb";
+import { titelSchluessel, type Plattform } from "../domain/titel";
+import type { EventRepository } from "./events";
+import type { IgdbRepository } from "./igdb";
 import { exemplarErgebnis, type OwnershipRepository } from "./ownership";
 import type { PlanKurz, PlanRepository } from "./plan";
 
@@ -41,6 +44,44 @@ export const ZIEL_SPIEL_SQL =
 	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)) AS disc " +
 	"FROM game g WHERE g.id = ?1";
 
+/**
+ * Dasselbe fuer ein Ziel "IGDB-Eintrag + Plattform" (Nachtrag f1j): das
+ * Spiel der Sammlung mit dieser IGDB-Id (das erste, wie `spielNachIgdbId`)
+ * und sein Release auf der Plattform. Keine Zeile: Das Spiel entsteht erst
+ * beim Zuordnen. Ueber idx_game_igdb und idx_release_game.
+ */
+export const ZIEL_IGDB_SQL =
+	"SELECT g.id AS game_id, g.title, g.cover_url, " +
+	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1) AS release_id, " +
+	"EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = " +
+	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)) AS disc " +
+	"FROM game g WHERE g.igdb_id = ?1 ORDER BY g.id LIMIT 1";
+
+/**
+ * Die naechsten Ids fuer Spiel und Release, die ein Zug selbst anlegt
+ * (Nachtrag f1j) - dasselbe Muster wie das Uebernehmen eines Kaufs (Stufe
+ * 18t-b): Mit vergebener Id stehen Spiel, Release und Disc in EINEM Batch.
+ * Laeuft dazwischen ein anderer Schreiber, scheitert das INSERT am
+ * Primaerschluessel, und der ganze Batch entsteht nicht. Zwei Lookups am
+ * Ende des Primaerschluessels.
+ */
+export const NAECHSTE_IDS_SQL =
+	"SELECT (SELECT COALESCE(MAX(id), 0) + 1 FROM game) AS spiel, (SELECT COALESCE(MAX(id), 0) + 1 FROM release) AS release";
+
+/**
+ * Mehr Anweisungen schickt ein Zuordnen nicht in einen Batch: D1 dokumentiert
+ * 50 Abfragen je Aufruf auf dem Free Tier (CLAUDE.md). Ein neues Spiel aus
+ * IGDB kostet mit seiner Disc elf, ein vorhandenes Release vier.
+ */
+export const HOECHSTENS_ANWEISUNGEN = 50;
+
+/** Der Zug braeuchte mehr Anweisungen, als ein Batch tragen darf - es ist nichts geschrieben. */
+export class ZuVieleAnweisungen extends Error {
+	constructor(readonly anzahl: number) {
+		super(`Zu viele Spiele auf einmal (${anzahl} Anweisungen, höchstens ${HOECHSTENS_ANWEISUNGEN}) – bitte in zwei Zügen erfassen.`);
+	}
+}
+
 export type HuelleZeile = {
 	release_id: number;
 	game_id: number;
@@ -59,8 +100,26 @@ export type ZielZeile = {
 	disc: number;
 };
 
+/** Ein Ziel "IGDB-Eintrag", den die Sammlung noch nicht kennt - das Spiel entsteht beim Zuordnen (Nachtrag f1j). */
+export type ZielNeu = { neu: "igdb"; igdb_id: number; platform: Plattform };
+
+export type ZielEingabe =
+	| { releaseId: number }
+	| { spielId: number; plattform: Plattform }
+	| { igdbId: number; plattform: Plattform };
+
 /** Eine Disc, die `huelleErfassen` anlegt, mit den Absichten, die sie erledigt. */
 export type HuellenDisc = { releaseId: number; erledigen: readonly PlanKurz[] };
+
+/**
+ * Was ein Zug ausser den Discs anlegt (Nachtrag f1j), mit vergebenen Ids
+ * (`NAECHSTE_IDS_SQL`): Releases an vorhandenen Spielen und neue Spiele aus
+ * IGDB samt ihrem Release.
+ */
+export type HuellenNeu = {
+	releases: ReadonlyArray<{ id: number; gameId: number; plattform: Plattform }>;
+	spiele: ReadonlyArray<{ id: number; releaseId: number; plattform: Plattform; titel: string; igdb: IgdbMetadaten }>;
+};
 
 /** Stufe 1 der Kette (9.2): der Code ist schon einem Release zugeordnet. */
 export type MappingTreffer = {
@@ -106,6 +165,8 @@ export class ScanRepository {
 		private readonly db: D1Database,
 		private readonly ownership: OwnershipRepository,
 		private readonly plan: PlanRepository,
+		private readonly events: EventRepository,
+		private readonly igdb: IgdbRepository,
 	) {}
 
 	/**
@@ -139,48 +200,84 @@ export class ScanRepository {
 	 * Die Lage aller Ziele eines Zuordnens in EINEM Batch (Nachtrag f1h) -
 	 * vor jedem Schreiben, damit ein `409` den ganzen Zug abbricht, bevor
 	 * etwas entsteht. Ergebnis je Ziel in der Reihenfolge der Eingabe; `null`,
-	 * wenn Release oder Spiel fehlen.
+	 * wenn Release oder Spiel fehlen. Ein Ziel "IGDB-Eintrag" (Nachtrag f1j)
+	 * ist das Spiel der Sammlung mit dieser IGDB-Id oder - kennt sie keines -
+	 * ein `ZielNeu`. Sobald ein Ziel etwas anlegen koennte, liest derselbe
+	 * Batch die naechsten Ids (`NAECHSTE_IDS_SQL`).
 	 */
 	async zielLage(
-		ziele: ReadonlyArray<{ releaseId: number } | { spielId: number; plattform: Plattform }>,
-	): Promise<Array<ZielZeile | null>> {
+		ziele: readonly ZielEingabe[],
+	): Promise<{ lage: Array<ZielZeile | ZielNeu | null>; naechste: { spiel: number; release: number } | null }> {
 		const releaseIds = ziele.flatMap((z) => ("releaseId" in z ? [z.releaseId] : []));
-		const spiele = ziele.flatMap((z) => ("spielId" in z ? [z] : []));
 		const anweisungen: D1PreparedStatement[] = [];
 		if (releaseIds.length > 0) anweisungen.push(this.db.prepare(zielReleasesSql(releaseIds.length)).bind(...releaseIds));
-		for (const z of spiele) anweisungen.push(this.db.prepare(ZIEL_SPIEL_SQL).bind(z.spielId, z.plattform));
+		for (const z of ziele) {
+			if ("spielId" in z) anweisungen.push(this.db.prepare(ZIEL_SPIEL_SQL).bind(z.spielId, z.plattform));
+			else if ("igdbId" in z) anweisungen.push(this.db.prepare(ZIEL_IGDB_SQL).bind(z.igdbId, z.plattform));
+		}
+		const mitIds = ziele.some((z) => !("releaseId" in z));
+		if (mitIds) anweisungen.push(this.db.prepare(NAECHSTE_IDS_SQL));
 		const ergebnisse = anweisungen.length > 0 ? await this.db.batch(anweisungen) : [];
 		const nachRelease = new Map(
 			releaseIds.length > 0 ? (ergebnisse[0].results as ZielZeile[]).map((r) => [r.release_id, r] as const) : [],
 		);
 		let k = releaseIds.length > 0 ? 1 : 0;
-		return ziele.map((z) => {
+		const lage = ziele.map((z): ZielZeile | ZielNeu | null => {
 			if ("releaseId" in z) return nachRelease.get(z.releaseId) ?? null;
 			const zeile = ergebnisse[k++].results[0] as Omit<ZielZeile, "platform"> | undefined;
-			return zeile ? { ...zeile, platform: z.plattform } : null;
+			if (zeile) return { ...zeile, platform: z.plattform };
+			return "igdbId" in z ? { neu: "igdb", igdb_id: z.igdbId, platform: z.plattform } : null;
 		});
+		const naechste = mitIds ? (ergebnisse[ergebnisse.length - 1].results[0] as { spiel: number; release: number }) : null;
+		return { lage, naechste };
 	}
 
 	/**
-	 * Die Discs EINER Huelle in EINEM Batch (Nachtrag f1h): je Release die
-	 * Disc mit Code und Protokoll (`exemplarAnweisungen`, mit Disc-Fassung
-	 * `unbekannt -> ja`), dann je Release das Erledigen seiner Kauf- und
-	 * Wunscheintraege mit Ereignis, zuletzt das Mapping auf `mappingRelease`
-	 * und das Loeschen eines offenen Scans.
+	 * Die Discs EINER Huelle in EINEM Batch (Nachtrag f1h, seit f1j mit allem,
+	 * was der Zug anlegt). Reihenfolge:
+	 *
+	 * 1. je neues Spiel aus IGDB: das Spiel, sein Release, `spiel_angelegt`
+	 *    (hinter dem INSERT, damit das Label den Titel findet), dann die
+	 *    Verknuepfung (`verknuepfenAnweisungen`, dieselbe wie beim Anlegen
+	 *    ueber `POST /api/games` und beim Uebernehmen eines Kaufs);
+	 * 2. je neues Release an einem vorhandenen Spiel das Release und
+	 *    `release_angelegt` (wie `releaseFuerPlattform`, Detail `scan`);
+	 * 3. je Release die Disc mit Code und Protokoll (`exemplarAnweisungen`,
+	 *    mit Disc-Fassung `unbekannt -> ja`);
+	 * 4. je Release das Erledigen seiner Kauf- und Wunscheintraege mit Ereignis;
+	 * 5. das Mapping auf `mappingRelease` - mit `mappingBehalten` nur, wenn der
+	 *    Code noch keines hat (`ON CONFLICT DO NOTHING`, "+ weiteres Spiel
+	 *    dieser Huelle", Nachtrag f1j) - und das Loeschen eines offenen Scans.
 	 *
 	 * Ein Batch ist eine Transaktion: Scheitert eine Anweisung, entsteht
-	 * nichts davon - keine Disc ohne ihre erledigten Absichten, kein Mapping
-	 * ohne Disc. Was davor geschrieben wurde, bleibt: ein Release, das fuer
-	 * ein Ziel "Spiel + Plattform" erst angelegt werden musste
-	 * (`releaseFuerPlattform`, mit eigenem Ereignis). Es steht dann ohne Disc
-	 * da, und der naechste Versuch verwendet es wieder.
+	 * nichts davon - kein Spiel ohne Disc, keine Disc ohne ihre erledigten
+	 * Absichten, kein Mapping ohne Disc. Bis f1i legte die Route ein fehlendes
+	 * Release vorher an; es blieb nach einem Fehlschlag ohne Disc stehen.
+	 * Braeuchte der Zug mehr als `HOECHSTENS_ANWEISUNGEN`, wird nichts
+	 * geschickt (`ZuVieleAnweisungen`).
 	 */
 	async huelleErfassen(
 		ean: string,
 		discs: readonly HuellenDisc[],
 		mappingRelease: number,
+		neu: HuellenNeu = { releases: [], spiele: [] },
+		mappingBehalten = false,
 	): Promise<Array<{ releaseId: number; id: number; physischStatusGesetzt: boolean; erledigt: number }>> {
 		const anweisungen: D1PreparedStatement[] = [];
+		for (const s of neu.spiele) {
+			anweisungen.push(
+				this.db.prepare("INSERT INTO game (id, title, sort_title) VALUES (?, ?, ?)").bind(s.id, s.titel, titelSchluessel(s.titel)),
+				this.db.prepare("INSERT INTO release (id, game_id, platform) VALUES (?, ?, ?)").bind(s.releaseId, s.id, s.plattform),
+				this.events.statement({ source: "nutzer", kind: "spiel_angelegt", releaseId: s.releaseId, detail: "aus einer Collection" }),
+				...this.igdb.verknuepfenAnweisungen(s.id, s.igdb, "manuell"),
+			);
+		}
+		for (const r of neu.releases) {
+			anweisungen.push(
+				this.db.prepare("INSERT INTO release (id, game_id, platform) VALUES (?, ?, ?)").bind(r.id, r.gameId, r.plattform),
+				this.events.statement({ source: "nutzer", kind: "release_angelegt", releaseId: r.id, neu: r.plattform, detail: "scan" }),
+			);
+		}
 		const ab: number[] = [];
 		for (const d of discs) {
 			ab.push(anweisungen.length);
@@ -192,7 +289,8 @@ export class ScanRepository {
 			erledigtAb.push({ ab: anweisungen.length, n: a.length / 2 });
 			anweisungen.push(...a);
 		}
-		anweisungen.push(...this.mappingAnweisungen(ean, mappingRelease, "manuell"));
+		anweisungen.push(...this.mappingAnweisungen(ean, mappingRelease, "manuell", mappingBehalten));
+		if (anweisungen.length > HOECHSTENS_ANWEISUNGEN) throw new ZuVieleAnweisungen(anweisungen.length);
 		const ergebnisse = await this.db.batch(anweisungen);
 		return discs.map((d, i) => {
 			const e = erledigtAb[i];
@@ -203,8 +301,6 @@ export class ScanRepository {
 		});
 	}
 
-
-
 	/**
 	 * Code einem Release zuordnen. Ein vorhandenes Mapping wird ueberschrieben:
 	 * Das ist die Korrektur einer Nutzerentscheidung durch den Nutzer, kein
@@ -214,12 +310,13 @@ export class ScanRepository {
 		await this.db.batch(this.mappingAnweisungen(ean, releaseId, quelle));
 	}
 
-	private mappingAnweisungen(ean: string, releaseId: number, quelle: "manuell" | "feed"): D1PreparedStatement[] {
+	/** `behalten`: ein vorhandenes Mapping bleibt, wie es ist (Nachtrag f1j). */
+	private mappingAnweisungen(ean: string, releaseId: number, quelle: "manuell" | "feed", behalten = false): D1PreparedStatement[] {
 		return [
 			this.db
 				.prepare(
 					"INSERT INTO ean_mapping (ean, release_id, source) VALUES (?, ?, ?) " +
-						"ON CONFLICT(ean) DO UPDATE SET release_id = excluded.release_id, source = excluded.source",
+						(behalten ? "ON CONFLICT(ean) DO NOTHING" : "ON CONFLICT(ean) DO UPDATE SET release_id = excluded.release_id, source = excluded.source"),
 				)
 				.bind(ean, releaseId, quelle),
 			this.db.prepare("DELETE FROM unresolved_scan WHERE ean = ?").bind(ean),

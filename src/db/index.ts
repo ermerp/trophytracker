@@ -80,7 +80,7 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		kopplung,
 		events,
 		review: new ReviewRepository(db, playStatus, kopplung, events),
-		scan: new ScanRepository(db, ownership, plan),
+		scan: new ScanRepository(db, ownership, plan, events, igdb),
 		stats: new StatsRepository(db),
 		preise: new PreiseRepository(db),
 		preisalarm,

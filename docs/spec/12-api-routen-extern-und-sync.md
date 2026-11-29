@@ -56,6 +56,8 @@ GET    /api/scan/:ean/online          eBay live (Stufe 17c): { ean, quelle, ange
                                       liest nur, schreibt nichts und ordnet nichts zu; 503 ohne Zugangsdaten oder bei erschöpftem Kontingent
 POST   /api/scan/:ean/assign          Body: { releaseId } oder { spielId, plattform } (Release entsteht bei Bedarf), seit f1h auch { ziele: [...] } (eine Hülle, höchstens 6, 409 an einem Ziel schreibt nichts, 3) – legt Disc mit EAN und Mapping an, erledigt Kauf/Wunsch;
                                       201 wie POST /api/physical-copies plus ean, spiel { spielId, titel, plattform }; ein vorhandenes Mapping wird überschrieben
+                                      seit f1j: Ziel auch { igdbId, plattform } (legt an, 503/502 bei IGDB), `anhaengen: true` lässt das
+                                      Mapping stehen, je Disc `spielNeu`; ein Batch, über 50 Anweisungen 400 (9.1)
 DELETE /api/scan/:ean                 Mapping lösen (Rückgängig: erst DELETE /api/physical-copies/:id); die Disc bleibt; 404 ohne Mapping
 
 POST   /api/sync/markt                eine Portion Gebrauchtpreise (20 Releases, Stufe 20); 503 ohne

@@ -6,10 +6,15 @@ import {
 	anderePlattformen,
 	bundleHinweis,
 	bundleVorwahl,
+	bundlesZuerst,
 	istBundle,
 	reihenName,
 	erfassungAus,
+	fehlendWahl,
 	gemeinsamePlattform,
+	gleichesZiel,
+	igdbVorgabe,
+	neuesSpielId,
 	hauptRelease,
 	hauptText,
 	kandidatenOrdnen,
@@ -21,6 +26,7 @@ import {
 	zieleOrdnen,
 	type ErfassteDisc,
 	type Erfassung,
+	type FehlendesSpiel,
 	type HuellenWahl,
 	type KandidatRelease,
 } from "../frontend/src/scanner";
@@ -416,5 +422,143 @@ describe("Collection aus IGDB (Nachtrag f1i)", () => {
 		it("sagt, wenn auf der Plattform alles schon im Regal steht", () => {
 			expect(bundleHinweis({ art: "inhalt", imBundle: 2, spiele: 2, gewaehlt: 0, plattform: "PSVITA" })).toBe("2 von 2 Spielen in deiner Sammlung, auf Vita schon im Regal.");
 		});
+	});
+});
+
+describe("Collections vollstaendig (Nachtrag f1j)", () => {
+	const fehlend = (ueber: Partial<FehlendesSpiel> = {}): FehlendesSpiel => ({
+		igdbId: 7103,
+		titel: "Fabelreich III",
+		bild: null,
+		jahr: "2011",
+		typ: "Remaster",
+		plattformen: ["PS3"],
+		gleichnamig: null,
+		...ueber,
+	});
+
+	describe("fehlendWahl", () => {
+		it("legt ein fehlendes Spiel aus IGDB auf der Plattform der Huelle an", () => {
+			expect(fehlendWahl(fehlend(), "PS3")).toEqual({
+				spielId: neuesSpielId(7103),
+				titel: "Fabelreich III",
+				plattform: "PS3",
+				ziel: { igdbId: 7103, plattform: "PS3" },
+				releaseNeu: true,
+			});
+			expect(neuesSpielId(7103)).toBeLessThan(0);
+		});
+
+		it("nimmt ein gleichnamiges Spiel der Sammlung, statt ein zweites anzulegen", () => {
+			const gleich = { spielId: 5, titel: "Fabelreich III", bild: null, releases: [{ releaseId: 51, plattform: "PS3" as const, exemplare: 0 }] };
+			expect(fehlendWahl(fehlend({ gleichnamig: gleich }), "PS3")).toEqual({
+				spielId: 5,
+				titel: "Fabelreich III",
+				plattform: "PS3",
+				ziel: { releaseId: 51 },
+				releaseNeu: false,
+			});
+			// Nur auf PS4 in der Sammlung: neues Release am vorhandenen Spiel.
+			const ps4 = { ...gleich, releases: [{ releaseId: 52, plattform: "PS4" as const, exemplare: 0 }] };
+			expect(fehlendWahl(fehlend({ gleichnamig: ps4 }), "PS3")?.ziel).toEqual({ spielId: 5, plattform: "PS3" });
+		});
+
+		it("bietet nichts an, wenn am gleichnamigen Release schon eine Disc steht - je Release genau eine", () => {
+			const belegt = { spielId: 5, titel: "Fabelreich III", bild: null, releases: [{ releaseId: 51, plattform: "PS3" as const, exemplare: 1 }] };
+			expect(fehlendWahl(fehlend({ gleichnamig: belegt }), "PS3")).toBeNull();
+		});
+
+		it("Sammlung vorgewaehlt, Fehlende nicht: die Vorwahl kennt nur Spiele der Sammlung", () => {
+			const sammlung = [{ spielId: 1, titel: "Fabelreich", bild: null, releases: [{ releaseId: 11, plattform: "PS3" as const, exemplare: 0 }] }];
+			const vorwahl = bundleVorwahl(sammlung, "PS3");
+			expect(vorwahl.map((w) => w.spielId)).toEqual([1]);
+			// Angekreuzt kommt das fehlende dazu und geht wieder weg.
+			const w = fehlendWahl(fehlend(), "PS3")!;
+			const mit = wahlUmschalten(vorwahl, w);
+			expect(mit.map((x) => x.ziel)).toEqual([{ releaseId: 11 }, { igdbId: 7103, plattform: "PS3" }]);
+			expect(wahlUmschalten(mit, w)).toEqual(vorwahl);
+		});
+	});
+
+	it("gleichesZiel unterscheidet IGDB-Ziele nach Id und Plattform", () => {
+		expect(gleichesZiel({ igdbId: 1, plattform: "PS3" }, { igdbId: 1, plattform: "PS3" })).toBe(true);
+		expect(gleichesZiel({ igdbId: 1, plattform: "PS3" }, { igdbId: 1, plattform: "PS4" })).toBe(false);
+		expect(gleichesZiel({ igdbId: 1, plattform: "PS3" }, { spielId: 1, plattform: "PS3" })).toBe(false);
+		expect(gleichesZiel({ spielId: 1, plattform: "PS3" }, { igdbId: 1, plattform: "PS3" })).toBe(false);
+	});
+
+	it("zieleOrdnen laesst gemischte Ziele in der Reihenfolge der Wahl, das alte Mapping vorn", () => {
+		const wahl: HuellenWahl[] = [
+			{ spielId: neuesSpielId(9), titel: "Neu", plattform: "PS3", ziel: { igdbId: 9, plattform: "PS3" }, releaseNeu: true },
+			{ spielId: 2, titel: "Alt", plattform: "PS3", ziel: { releaseId: 21 }, releaseNeu: false },
+		];
+		expect(zieleOrdnen(wahl, 21).map((w) => w.ziel)).toEqual([{ releaseId: 21 }, { igdbId: 9, plattform: "PS3" }]);
+		expect(zieleOrdnen(wahl, null).map((w) => w.ziel)).toEqual([{ igdbId: 9, plattform: "PS3" }, { releaseId: 21 }]);
+	});
+
+	it("erfassungAus: spielNeu vom Worker; fehlt der Schluessel, ist es nicht neu", () => {
+		const e = erfassungAus(
+			"4006381333931",
+			[
+				{ id: 1, releaseId: 11, spiel: { spielId: 1 }, absichtenErledigt: [] },
+				{ id: 2, releaseId: 12, spiel: { spielId: 2 }, absichtenErledigt: [], releaseNeu: true, spielNeu: true },
+			],
+			null,
+			null,
+		);
+		expect(e.discs.map((d) => [d.spielNeu, d.releaseNeu])).toEqual([
+			[false, false],
+			[true, true],
+		]);
+	});
+
+	describe("Anhaengen an einen bekannten Code", () => {
+		const vorher = { releaseId: 99, mitDisc: true };
+		const antwort = [{ id: 7, releaseId: 20, spiel: { spielId: 10 }, absichtenErledigt: [{ id: 3 }], spielNeu: true, releaseNeu: true }];
+
+		it("merkt sich, dass das Mapping blieb - nur, wenn es eines gab", () => {
+			expect(erfassungAus("4006381333931", antwort, null, vorher, true).mappingBlieb).toBe(true);
+			expect(erfassungAus("4006381333931", antwort, null, null, true).mappingBlieb).toBeUndefined();
+			expect(erfassungAus("4006381333931", antwort, null, vorher).mappingBlieb).toBeUndefined();
+		});
+
+		it("Rueckgaengig nimmt nur das Angehaengte zurueck und laesst das Mapping stehen", () => {
+			const s = scanZurueck(erfassungAus("4006381333931", antwort, null, vorher, true));
+			expect(s.map((x) => `${x.methode} ${x.pfad}`)).toEqual([
+				"PATCH /api/plans/3",
+				"DELETE /api/physical-copies/7",
+				"DELETE /api/games/10",
+			]);
+		});
+
+		it("ohne Anhaengen stellt Rueckgaengig das ueberschriebene Mapping wieder her", () => {
+			const s = scanZurueck(erfassungAus("4006381333931", antwort, null, vorher));
+			expect(s).toContainEqual({ methode: "POST", pfad: "/api/scan/4006381333931/assign", koerper: { releaseId: 99 }, erwartet: 409 });
+		});
+	});
+
+	it("igdbVorgabe sucht die Reihe, ohne Klammer am Ende", () => {
+		expect(igdbVorgabe("God of War (2005)")).toBe("God of War");
+		expect(igdbVorgabe("Mafia II")).toBe("Mafia");
+		expect(igdbVorgabe("Metal Gear Solid 4: Guns of the Patriots")).toBe("Metal Gear Solid");
+	});
+
+	it("bundleHinweis bittet ums Ankreuzen, wenn nur fehlende Spiele dastehen", () => {
+		expect(bundleHinweis({ art: "inhalt", imBundle: 3, spiele: 0, gewaehlt: 0, plattform: "PS4", fehlend: 3 })).toBe(
+			"Keines der 3 Spiele steht in deiner Sammlung – kreuz an, was auf der Disc ist.",
+		);
+		expect(bundleHinweis({ art: "inhalt", imBundle: 3, spiele: 2, gewaehlt: 2, plattform: "PS4", fehlend: 1 })).toBe("2 von 3 Spielen in deiner Sammlung – 1 weiteres unten.");
+		expect(bundleHinweis({ art: "inhalt", imBundle: 8, spiele: 2, gewaehlt: 0, plattform: "PS3", fehlend: 6 })).toBe("2 von 8 Spielen in deiner Sammlung, auf PS3 schon im Regal – 6 weitere unten.");
+	});
+
+	it("bundlesZuerst stellt Collections vor die Einzelspiele, sonst bleibt die Reihenfolge", () => {
+		const t = [
+			{ id: 1, typ: "Hauptspiel" },
+			{ id: 2, typ: "Bundle" },
+			{ id: 3, typ: null },
+			{ id: 4, typ: "Bundle" },
+		];
+		expect(bundlesZuerst(t).map((x) => x.id)).toEqual([2, 4, 1, 3]);
+		expect(bundlesZuerst([])).toEqual([]);
 	});
 });
