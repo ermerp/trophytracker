@@ -764,7 +764,52 @@ describe("GET /api/igdb/bundle/:id/inhalt (Nachtrag f1i)", () => {
 		await sammlung();
 		const { client } = fakeIgdb([[spielRoh({ id: 7101, name: "Fabelreich", platforms: [6] })]]);
 		const body = (await (await holen(client)).json()) as any;
-		expect(body).toEqual({ bundleId: 7100, imBundle: 0, spiele: [] });
+		expect(body).toEqual({ bundleId: 7100, imBundle: 0, spiele: [], fehlend: [] });
+	});
+
+	it("nennt die Spiele, die die Sammlung nicht hat, mit Cover, Jahr und Plattformen (Nachtrag f1j)", async () => {
+		await sammlung();
+		const { client, aufrufe } = fakeIgdb([
+			[
+				...inhalt,
+				// Fehlt in der Sammlung, nur IGDB kennt es.
+				spielRoh({ id: 7104, name: "Fabelreich III", platforms: [9, 6], game_type: 9, first_release_date: 1300000000 }),
+				// Fehlt nach IGDB-Id, aber ein Spiel der Sammlung heisst so (Spiel 3, andere IGDB-Id).
+				spielRoh({ id: 7105, name: "Anderes Spiel", platforms: [48], game_type: 0, cover: undefined, first_release_date: undefined }),
+				// Derselbe Titel wie ein Spiel, das schon ueber seine IGDB-Id dasteht - faellt weg.
+				spielRoh({ id: 7106, name: "Fabelreich", platforms: [9], game_type: 0 }),
+				// Nur PC - kommt gar nicht vor (7.6).
+				spielRoh({ id: 7107, name: "Fabelreich PC", platforms: [6], game_type: 0 }),
+			],
+		]);
+		const body = (await (await holen(client)).json()) as any;
+		expect(body.imBundle).toBe(6);
+		expect(body.spiele.map((s: any) => s.spielId)).toEqual([1, 4, 2]);
+		expect(body.fehlend).toEqual([
+			{
+				igdbId: 7105,
+				titel: "Anderes Spiel",
+				bild: null,
+				jahr: null,
+				typ: "Hauptspiel",
+				plattformen: ["PS4"],
+				gleichnamig: { spielId: 3, titel: "Anderes Spiel", bild: null, igdbId: 9999, releases: [{ releaseId: expect.any(Number), plattform: "PS4", exemplare: 0 }] },
+			},
+			{
+				igdbId: 7104,
+				titel: "Fabelreich III",
+				bild: "https://images.igdb.com/igdb/image/upload/t_cover_big/abc123.jpg",
+				jahr: "2011",
+				typ: "Remaster",
+				plattformen: ["PS3"],
+				gleichnamig: null,
+			},
+		]);
+		// Weiter eine IGDB-Anfrage, jetzt mit Cover und Datum.
+		const igdb = aufrufe.filter((a) => a.url.includes("api.igdb.com"));
+		expect(igdb).toHaveLength(1);
+		expect(String(igdb[0].init?.body)).toContain("cover.image_id");
+		expect(String(igdb[0].init?.body)).toContain("first_release_date");
 	});
 
 	it("schreibt nichts und protokolliert nichts", async () => {

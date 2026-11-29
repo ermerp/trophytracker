@@ -7,7 +7,7 @@ import { AUFFRISCH_FRIST_TAGE, CRON_PSN, CRON_WARTUNG, cronFenster, SCHLUESSEL_A
 import { createExecutionContext } from "cloudflare:test";
 import { createRepositories } from "../src/db";
 import { GLEICHE_HUELLE_SQL, IM_BESITZ_SQL, bestandNachIgdbSql } from "../src/db/ownership";
-import { HUELLE_SQL, ZIEL_SPIEL_SQL, zielReleasesSql } from "../src/db/scan";
+import { HUELLE_SQL, NAECHSTE_IDS_SQL, ZIEL_IGDB_SQL, ZIEL_SPIEL_SQL, zielReleasesSql } from "../src/db/scan";
 import { einzeln, type Baustein } from "../src/db/baustein";
 import { Geheimnis } from "../src/domain/secret";
 import { createApp, createScheduled } from "../src/index";
@@ -19,7 +19,7 @@ import { fakeFetch, jsonAntwort } from "./psn-fake";
 import { besitzSchritt, GESPIELTE_JE_SEITE, KAEUFE_JE_SEITE, spielzeitSchritt, SPITZE_JE_SEITE } from "../src/sync/besitz";
 import { MARKT_JE_POST } from "../src/sync/markt";
 import { ZEILEN_JE_AUFRUF } from "../src/sync/wunschliste";
-import { spieleNachIgdbSql, spieleNachSchluesselnSql } from "../src/db/games";
+import { spieleNachIgdbSql, spieleNachSchluesselnSql, spieleNachTitelSql } from "../src/db/games";
 import { STORE_JE_POST } from "../src/sync/store";
 
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
@@ -2554,5 +2554,101 @@ describe("Inhalt eines IGDB-Bundles (Nachtrag f1i)", () => {
 		expect(fuenfzig).toBeLessThan(alle.length * 10);
 
 		await env.DB.prepare("DELETE FROM physical_copy").run();
+	});
+});
+
+/**
+ * Collections vollstaendig (Nachtrag f1j): der Bundle-Inhalt mit den Spielen,
+ * die die Sammlung nicht hat (dazu der Lookup nach Titelschluessel), und das
+ * Zuordnen mit einem neuen Spiel aus IGDB und mit `anhaengen` - im Zustand
+ * der Produktion, mit IGDB-Zugang und Discs im Regal.
+ */
+describe("Collections vollstaendig (Nachtrag f1j)", () => {
+	const ean = (n: number) => {
+		const basis = `4000000${String(n).padStart(5, "0")}`;
+		const summe = basis.split("").reduce((a, z, i) => a + Number(z) * (i % 2 ? 3 : 1), 0);
+		return basis + ((10 - (summe % 10)) % 10);
+	};
+	const anfrage = async (pfad: string, roh: unknown[], koerper?: unknown) => {
+		const app = createApp(
+			() => erstellePsnClient(fakeFetch([]).fetch),
+			() => fakeIgdb([roh as never]).client,
+		);
+		const zaehler = zaehlendeDb(env.DB);
+		const antwort = await app.request(
+			pfad,
+			koerper === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) },
+			{ ...env, DB: zaehler.db },
+		);
+		return { status: antwort.status, antwort: (await antwort.json()) as any, aufrufe: zaehler.aufrufe(), anweisungen: zaehler.anweisungen(), gelesen: zaehler.gelesen(), geschrieben: zaehler.geschrieben() };
+	};
+
+	it("liest beim Bundle-Inhalt mit fehlenden Spielen und beim Zuordnen nur, was der Zug braucht", async () => {
+		const disc = env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (?, ?)");
+		await env.DB.batch(Array.from({ length: 150 }, (_, i) => disc.bind(releaseVon(i + 1), ean(i + 1))));
+
+		// Vier Eintraege: zwei in der Sammlung (igdb_id = id + 1000), einer mit
+		// dem Titel eines Spiels der Sammlung, einer ganz neu.
+		const roh = [
+			spielRoh({ id: 1201, name: "Teil 1201", platforms: [9] }),
+			spielRoh({ id: 1202, name: "Teil 1202", platforms: [9] }),
+			spielRoh({ id: 990101, name: "Spiel 203", platforms: [9] }),
+			spielRoh({ id: 990102, name: "Ganz Neu", platforms: [9] }),
+		];
+		const bundle = await anfrage("/api/igdb/bundle/990100/inhalt", roh);
+		expect(bundle.status).toBe(200);
+		expect(bundle.antwort.spiele).toHaveLength(2);
+		expect(bundle.antwort.fehlend).toHaveLength(2);
+
+		// Die Abfragen aus dem Code: der Titel-Lookup mit vier und mit 50 Schluesseln.
+		const titelVier = await zeilenGelesen(spieleNachTitelSql(4), "teil 1201", "teil 1202", "spiel 0203", "ganz neu");
+		const fuenfzig = Array.from({ length: 50 }, (_, k) => `spiel ${String(k + 1).padStart(4, "0")}`);
+		const titelFuenfzig = await zeilenGelesen(spieleNachTitelSql(50), ...fuenfzig);
+		const zielIgdb = await zeilenGelesen(ZIEL_IGDB_SQL, 1300, "PS3");
+		const zielIgdbNeu = await zeilenGelesen(ZIEL_IGDB_SQL, 990102, "PS3");
+		const naechste = await zeilenGelesen(NAECHSTE_IDS_SQL);
+
+		// Zuordnen: ein Sammlungsspiel, ein neues Release, ein neues Spiel aus IGDB.
+		const zuordnen = await anfrage(`/api/scan/${ean(90101)}/assign`, [roh[3]], {
+			ziele: [{ releaseId: releaseVon(301) }, { spielId: 302, plattform: ["PS3", "PS4", "PS5", "PSVITA"][(302 + 1) % 4] }, { igdbId: 990102, plattform: "PS3" }],
+		});
+		expect(zuordnen.status).toBe(201);
+		const neuesSpiel = zuordnen.antwort.discs[2].spiel.spielId;
+		// Anhaengen an einen bekannten Code (der erste mit Disc und Mapping).
+		await env.DB.prepare("INSERT INTO ean_mapping (ean, release_id) VALUES (?, ?)").bind(ean(1), releaseVon(1)).run();
+		const anhaengen = await anfrage(`/api/scan/${ean(1)}/assign`, [], { ziele: [{ releaseId: releaseVon(303) }], anhaengen: true });
+		expect(anhaengen.status).toBe(201);
+
+		const ohne = (r: Awaited<ReturnType<typeof anfrage>>) => ({ ...r, antwort: undefined });
+		console.info({ bundle: ohne(bundle), titelVier, titelFuenfzig, zielIgdb, zielIgdbNeu, naechste, zuordnen: ohne(zuordnen), anhaengen: ohne(anhaengen) });
+
+		// Bundle: weiter EIN D1-Aufruf (zwei Anweisungen), nichts geschrieben.
+		expect(bundle.aufrufe).toBe(1);
+		expect(bundle.anweisungen).toBe(2);
+		expect(bundle.geschrieben).toBe(0);
+		expect(bundle.gelesen).toBeLessThan(40);
+		// Je Schluessel ein Lookup ueber idx_game_sort_title - kein Lauf ueber game.
+		expect(titelVier).toBeLessThan(20);
+		// Gemessen am 29.11.2026: 351 Zeilen fuer 50 Treffer mit Release und Discs.
+		expect(titelFuenfzig).toBeLessThan(50 * 10);
+		expect(zielIgdb).toBeLessThan(10);
+		expect(zielIgdbNeu).toBeLessThan(5);
+		expect(naechste).toBeLessThan(5);
+		// Zuordnen: Lage, Absichten, Schreiben - drei Aufrufe, auch mit neuem
+		// Spiel und neuem Release (bis f1i kostete jedes neue Release drei mehr).
+		expect(zuordnen.aufrufe).toBe(3);
+		expect(zuordnen.anweisungen).toBeLessThanOrEqual(50);
+		expect(zuordnen.gelesen).toBeLessThan(200);
+		expect(anhaengen.aufrufe).toBe(3);
+		expect(anhaengen.gelesen).toBeLessThan(100);
+
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM physical_copy"),
+			env.DB.prepare("DELETE FROM ean_mapping"),
+			env.DB.prepare("DELETE FROM game_event"),
+			env.DB.prepare("DELETE FROM release WHERE game_id = ? OR (game_id = 302 AND id <> ?)").bind(neuesSpiel, releaseVon(302)),
+			env.DB.prepare("DELETE FROM game WHERE id = ?").bind(neuesSpiel),
+			...grundzustand(),
+		]);
 	});
 });

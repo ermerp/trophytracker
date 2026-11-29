@@ -1,9 +1,9 @@
 import { Hono } from "hono";
-import type { SpielDetail } from "../db/games";
+import type { SpielDetail, SpielNachIgdbZeile } from "../db/games";
 import type { KandidatZeile } from "../db/igdb";
 import type { PlanArt } from "../db/plan";
 import { heuteIso, metadatenAus, normalisiereTrefferliste, ordneKandidaten, suchWoerter, type IgdbKandidat } from "../domain/igdb";
-import { istErlaubtePlattform, plattformenAus, titelSchluessel } from "../domain/titel";
+import { anzeigeTitel, istErlaubtePlattform, plattformenAus, titelSchluessel } from "../domain/titel";
 import { trefferStand, vorbereiteteWuensche } from "../domain/wunschliste";
 import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
 import { AUFFRISCHEN_JE_AUFRUF, igdbAbgleichSchritt, igdbAuffrischSchritt, igdbPhysischSchritt, kandidatenSuchen, meldungFuer } from "../sync/igdb";
@@ -133,15 +133,23 @@ export const igdbRoutes = new Hono<AppEnv>()
 	})
 
 	/**
-	 * Der Inhalt eines Bundles in der Sammlung (Nachtrag f1i, 9.1): Ist der
-	 * IGDB-Treffer im Scanner eine Collection, fuehrt der Scanner zu den
-	 * Spielen der Sammlung, die darin stecken, statt die Collection als
-	 * eigenes Spiel anzulegen (Entscheidung des Nutzers vom 28.11.2026).
+	 * Der Inhalt eines Bundles (Nachtrag f1i, 9.1): Ist der IGDB-Treffer im
+	 * Scanner eine Collection, fuehrt der Scanner zu ihren Spielen, statt die
+	 * Collection als eigenes Spiel anzulegen (Entscheidung des Nutzers vom
+	 * 28.11.2026).
+	 *
+	 * `spiele`: die Spiele der Sammlung im Bundle, ueber `game.igdb_id`.
+	 * `fehlend` (Nachtrag f1j): die Eintraege, die die Sammlung nicht kennt -
+	 * mit Name, Cover, Jahr und Plattformen, damit der Scanner sie anlegen
+	 * kann. Hat ein Spiel der Sammlung denselben Titelschluessel, steht es als
+	 * `gleichnamig` daran: Ankreuzen nimmt dann dieses Spiel, statt ein
+	 * zweites anzulegen. Ein Eintrag, dessen Schluessel ein Spiel aus
+	 * `spiele` traegt, faellt ganz weg - es steht schon da.
 	 *
 	 * Eine IGDB-Anfrage (`bundles = (:id)`, Plattformfilter, Zeitgrenze), dann
-	 * ein Lookup ueber `game.igdb_id`. Liest nur; kein Ereignis. 503 nur hier,
-	 * wenn IGDB fehlt oder drosselt - die Oberflaeche faellt dann in die
-	 * Suche in der Sammlung zurueck.
+	 * EIN Lese-Batch (`bundleBestand`). Liest nur; kein Ereignis. 503 nur
+	 * hier, wenn IGDB fehlt oder drosselt - die Oberflaeche faellt dann in
+	 * die Suche in der Sammlung zurueck.
 	 */
 	.get("/bundle/:id/inhalt", async (c) => {
 		const bundleId = Number(c.req.param("id"));
@@ -155,25 +163,32 @@ export const igdbRoutes = new Hono<AppEnv>()
 			const status = fehler instanceof IgdbKonfigError || fehler instanceof IgdbRateError ? 503 : 502;
 			return c.json({ fehler: meldungFuer(fehler) }, status);
 		}
-		const zeilen = await c.var.repos.games.spieleNachIgdb(inhalt.map((k) => k.igdbId));
-		const spiele: Array<{
-			spielId: number;
-			titel: string;
-			bild: string | null;
-			igdbId: number;
-			releases: Array<{ releaseId: number; plattform: string; exemplare: number }>;
-		}> = [];
-		for (const z of zeilen) {
-			let s = spiele.find((x) => x.spielId === z.game_id);
-			if (!s) {
-				s = { spielId: z.game_id, titel: z.title, bild: z.cover_url, igdbId: z.igdb_id, releases: [] };
-				spiele.push(s);
-			}
-			if (z.release_id !== null && z.platform !== null) {
-				s.releases.push({ releaseId: z.release_id, plattform: z.platform, exemplare: z.exemplare });
-			}
-		}
-		return c.json({ bundleId, imBundle: inhalt.length, spiele });
+		const schluesselVon = (k: IgdbKandidat) => titelSchluessel(anzeigeTitel(k.name));
+		const { nachIgdb, nachTitel } = await c.var.repos.games.bundleBestand(
+			inhalt.map((k) => k.igdbId),
+			inhalt.map(schluesselVon),
+		);
+		const spiele = bundleSpiele(nachIgdb);
+		const getroffen = new Set(nachIgdb.map((z) => z.igdb_id));
+		const vorhanden = new Set(spiele.map((s) => s.spielId));
+		const listeSchluessel = new Set(nachTitel.filter((z) => vorhanden.has(z.game_id)).map((z) => z.sort_title));
+		const fehlend = inhalt
+			.filter((k) => !getroffen.has(k.igdbId) && !listeSchluessel.has(schluesselVon(k)))
+			.map((k) => {
+				// Das erste gleichnamige Spiel, wie `spielNachIgdbId` das erste nimmt.
+				const gleich = bundleSpiele(nachTitel.filter((z) => z.sort_title === schluesselVon(k)))[0] ?? null;
+				return {
+					igdbId: k.igdbId,
+					titel: anzeigeTitel(k.name),
+					bild: k.coverUrl,
+					jahr: k.releaseDate ? k.releaseDate.slice(0, 4) : null,
+					typ: k.typ,
+					plattformen: k.plattformen,
+					gleichnamig: gleich,
+				};
+			})
+			.sort((a, b) => a.titel.localeCompare(b.titel, "de"));
+		return c.json({ bundleId, imBundle: inhalt.length, spiele, fehlend });
 	})
 
 	.get("/status", async (c) => {
@@ -414,3 +429,25 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 		}
 		return c.json({ id, freigegeben: true });
 	});
+
+/** Zeilen je Release zu Spielen mit ihren Releases, in der Reihenfolge der Abfrage. */
+function bundleSpiele(zeilen: readonly SpielNachIgdbZeile[]) {
+	const spiele: Array<{
+		spielId: number;
+		titel: string;
+		bild: string | null;
+		igdbId: number | null;
+		releases: Array<{ releaseId: number; plattform: string; exemplare: number }>;
+	}> = [];
+	for (const z of zeilen) {
+		let s = spiele.find((x) => x.spielId === z.game_id);
+		if (!s) {
+			s = { spielId: z.game_id, titel: z.title, bild: z.cover_url, igdbId: z.igdb_id, releases: [] };
+			spiele.push(s);
+		}
+		if (z.release_id !== null && z.platform !== null) {
+			s.releases.push({ releaseId: z.release_id, plattform: z.platform, exemplare: z.exemplare });
+		}
+	}
+	return spiele;
+}

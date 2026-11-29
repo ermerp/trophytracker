@@ -181,12 +181,13 @@ export const IGDB_MEDIUM_PHYSISCH = 2;
 
 /**
  * Der Inhalt eines Bundles (Nachtrag f1i): die Spiele, die IGDB unter
- * `bundles` mit dem Bundle verknuepft. Nur Name, Typ und Plattformen - mehr
- * braucht der Abgleich mit `game.igdb_id` nicht. Gemessen am 28.11.2026
- * gegen die vier Collections der Sammlung: 8 von 8 Einzelspielen getroffen,
- * keines falsch; der Plattformfilter nahm nur einen PSP-Eintrag heraus.
+ * `bundles` mit dem Bundle verknuepft. Gemessen am 28.11.2026 gegen die vier
+ * Collections der Sammlung: 8 von 8 Einzelspielen getroffen, keines falsch;
+ * der Plattformfilter nahm nur einen PSP-Eintrag heraus. Seit Nachtrag f1j
+ * mit Cover und Erscheinungsdatum: Die Eintraege, die die Sammlung nicht
+ * kennt, stehen im Scanner zum Anlegen da.
  */
-export const IGDB_FELDER_BUNDLE = "name,game_type,platforms";
+export const IGDB_FELDER_BUNDLE = "name,slug,game_type,platforms,cover.image_id,first_release_date";
 
 /** Hoechstens so viele Spiele eines Bundles - die groessten Collections haben rund zehn. */
 export const BUNDLE_HOECHSTENS = 50;

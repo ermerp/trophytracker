@@ -13,9 +13,11 @@ import {
   bundleHinweis,
   bundleVorwahl,
   erfassungAus,
+  fehlendWahl,
   gemeinsamePlattform,
   hauptRelease,
   hauptText,
+  igdbVorgabe,
   istBundle,
   kandidatenOrdnen,
   rahmenFuer,
@@ -28,6 +30,7 @@ import {
   type AntwortDisc,
   type Erfassung,
   type Ergebnis,
+  type FehlendesSpiel,
   type HuellenWahl,
   type KartenLage,
   type Schritt,
@@ -85,6 +88,13 @@ import { signalGeben, tonBereit } from './ton'
  * scheitert die Route, steht die Suche mit dem Reihennamen da (`reihenName`).
  * „Als eigenes Spiel anlegen" behält den Weg davor.
  *
+ * **Collections vollständig** (Nachtrag f1j): Unter den Spielen der Sammlung
+ * stehen die Spiele des Bundles, die sie noch nicht hat – ankreuzbar, nie
+ * vorgewählt; angekreuzt entstehen sie beim Erfassen aus IGDB, in demselben
+ * Zug. Und auch ein schon erfasster Code (Fall 1) bekommt „+ weiteres Spiel
+ * dieser Hülle": Weitere Spiele hängen sich an, das Mapping bleibt, wo es
+ * war (`anhaengen`); von dort führt „Bei IGDB suchen" auch zur Collection.
+ *
  * Jeder Fall gibt ein Signal – Rahmenfarbe, Ton und Vibration (`scanner.ts`,
  * `ton.ts`) –, damit man beim Abscannen nicht auf den Bildschirm sehen muss.
  * Das Textfeld für die EAN bleibt als Notnagel hinter „Code eintippen".
@@ -139,6 +149,8 @@ type Zusammenhang = {
   angelegt: { releaseId: number; spielNeu: boolean; releaseNeu: boolean } | null
   bild: string | null
   vorherMapping: Erfassung['vorherMapping']
+  /** „+ weiteres Spiel dieser Hülle" an einem bekannten Code: Das Mapping bleibt (Nachtrag f1j). */
+  anhaengen: boolean
 }
 
 /** Was „Nochmal versuchen" wiederholt. */
@@ -173,17 +185,23 @@ type Huelle = {
   hinweis: string
   /** Vorbelegung der Suche: leer, wenn Spiele dastehen, sonst der Reihenname. */
   vorgabe: string
+  /** Die Spiele des Bundles, die die Sammlung nicht hat – ankreuzbar, nie vorgewählt (Nachtrag f1j). */
+  fehlend: FehlendesSpiel[]
+  /** Die Plattform der Hülle – auf ihr entstehen die angekreuzten fehlenden Spiele. */
+  plattform: Plattform
 }
 
 /** Antwort von `GET /api/igdb/bundle/:id/inhalt`. */
 type BundleInhalt = {
   imBundle: number
   spiele: Array<{ spielId: number; titel: string; bild: string | null; releases: Array<{ releaseId: number; plattform: Plattform; exemplare: number }> }>
+  /** Seit Nachtrag f1j; fehlt bei einem älteren Worker. */
+  fehlend?: FehlendesSpiel[]
 }
 
 type Karte =
   | { art: 'leer'; hinweis: string | null }
-  | { art: 'code'; t: Treffer; modus: Modus; vorwahl?: HuellenWahl[]; huelle?: Huelle }
+  | { art: 'code'; t: Treffer; modus: Modus; vorwahl?: HuellenWahl[]; huelle?: Huelle; anhaengen?: boolean }
   | ErfasstKarte
   | { art: 'fehler'; ean: string | null; meldung: string; nochmal: Wiederholung | null }
 
@@ -399,9 +417,9 @@ export function Scannen() {
     setLaeuft(true)
     const eintragId = offen.current?.ean === ean ? offen.current.id : neueId(ean, Date.now(), Math.random())
     try {
-      const antwort = await anfrage<Zuordnung>(`/api/scan/${ean}/assign`, { methode: 'POST', koerper: { ziele } })
+      const antwort = await anfrage<Zuordnung>(`/api/scan/${ean}/assign`, { methode: 'POST', koerper: z.anhaengen ? { ziele, anhaengen: true } : { ziele } })
       const discs = discsAus(antwort)
-      const e = erfassungAus(ean, discs, z.angelegt, z.vorherMapping)
+      const e = erfassungAus(ean, discs, z.angelegt, z.vorherMapping, z.anhaengen)
       offen.current = null
       const erste = discs[0]?.spiel ?? null
       verlauf.aendern((l) =>
@@ -420,7 +438,7 @@ export function Scannen() {
       signal({ art: 'erfasst' })
       weiter({ art: 'erfasst', e, z: { ...antwort, ean }, discs, bild: z.bild, eintragId })
     } catch (f) {
-      if (f instanceof ApiFehler && f.status === 409 && typeof f.antwort.releaseId === 'number' && ziele.length === 1) {
+      if (f instanceof ApiFehler && f.status === 409 && typeof f.antwort.releaseId === 'number' && ziele.length === 1 && !z.anhaengen) {
         // Je Release genau eine Disc: Das Mapping hat der Worker trotzdem
         // gesetzt (9.2) – die Karte sagt jetzt, was beim nächsten Scan kommt.
         const a = f.antwort as { releaseId: number; game_id?: number; title?: string; platform?: Plattform }
@@ -489,8 +507,9 @@ export function Scannen() {
 
   /**
    * „+ weiteres Spiel dieser Hülle" am Erfasst-Block (Nachtrag f1h): Der
-   * Code ist jetzt bekannt; die Suche hängt ein weiteres Spiel an ihn an.
-   * Das Rückgängig des ersten Zugs ist damit vorbei – wie bei jedem neuen Code.
+   * Code ist jetzt bekannt; die Suche hängt ein weiteres Spiel an ihn an –
+   * seit f1j, ohne das Mapping zu verschieben (`anhaengen`). Das Rückgängig
+   * des ersten Zugs ist damit vorbei – wie bei jedem neuen Code.
    */
   async function weiteresSpiel(k: ErfasstKarte) {
     setLaeuft(true)
@@ -498,7 +517,7 @@ export function Scannen() {
       const t = await anfrage<Treffer>('/api/scan', { methode: 'POST', koerper: { ean: k.e.ean, zaehlen: false } })
       offen.current = { id: neueId(t.ean, Date.now(), Math.random()), ean: t.ean }
       aktuellerCode.current = t.ean
-      setKarte({ art: 'code', t, modus: 'weitere' })
+      setKarte({ art: 'code', t, modus: 'weitere', anhaengen: true })
       setPausiert(true)
     } catch (f) {
       setKarte({ art: 'fehler', ean: k.e.ean, meldung: meldungAus(f, 'Der Code ließ sich nicht laden.'), nochmal: null })
@@ -646,9 +665,15 @@ export function Scannen() {
               modus={karte.modus}
               vorwahl={karte.vorwahl ?? []}
               huelle={karte.huelle ?? null}
+              anhaengen={karte.anhaengen === true}
               online={online?.ean === karte.t.ean ? online : null}
               laeuft={laeuft}
-              onModus={(modus, vorwahl, huelle) => setKarte({ ...karte, modus, vorwahl, huelle })}
+              onModus={(modus, vorwahl, huelle) =>
+                // Angehängt wird ab „+ weiteres Spiel" bis zum Erfassen – auch über
+                // „Bei IGDB suchen" und die Collection; „Zurück" und „Ist ein
+                // anderes Spiel" führen in die Zuordnung zurück, die umhängt.
+                setKarte({ ...karte, modus, vorwahl, huelle, anhaengen: modus === 'weitere' ? true : modus === 'vorschlag' || modus === 'suche' ? false : karte.anhaengen })
+              }
               onAbbrechen={abbrechen}
               onWeiter={() => weiter()}
               onZuordnen={(ziele, z) => zuordnen(karte.t.ean, ziele, z)}
@@ -777,7 +802,7 @@ function PlattformAuswahl({
   )
 }
 
-const KEIN_ZUSAMMENHANG: Zusammenhang = { angelegt: null, bild: null, vorherMapping: null }
+const KEIN_ZUSAMMENHANG: Zusammenhang = { angelegt: null, bild: null, vorherMapping: null, anhaengen: false }
 
 /** Die gewählten Spiele als Ziele des Zuordnens, das alte Mapping-Release vorn (`zieleOrdnen`). */
 const zieleAus = (wahl: readonly HuellenWahl[], vorher: Erfassung['vorherMapping']): Ziel[] =>
@@ -807,6 +832,7 @@ function CodeKarte({
   modus,
   vorwahl,
   huelle,
+  anhaengen,
   online,
   laeuft,
   onModus,
@@ -818,6 +844,7 @@ function CodeKarte({
   modus: Modus
   vorwahl: HuellenWahl[]
   huelle: Huelle | null
+  anhaengen: boolean
   online: OnlineStand | null
   laeuft: boolean
   onModus: OnModus
@@ -828,6 +855,7 @@ function CodeKarte({
   const r = t.release
   /** Worauf der Code vorher zeigte – Rückgängig bringt es zurück. */
   const vorherMapping: Erfassung['vorherMapping'] = r ? { releaseId: r.releaseId, mitDisc: r.exemplare > 0 } : null
+  const basis: Zusammenhang = { ...KEIN_ZUSAMMENHANG, vorherMapping, anhaengen: anhaengen && vorherMapping !== null }
 
   if (modus === 'suche' || modus === 'weitere' || modus === 'huelle') {
     const h = modus === 'huelle' ? huelle : null
@@ -841,7 +869,7 @@ function CodeKarte({
         laeuft={laeuft}
         onModus={onModus}
         onAbbrechen={onAbbrechen}
-        onZuordnen={(wahl) => onZuordnen(zieleAus(wahl, vorherMapping), { ...KEIN_ZUSAMMENHANG, bild: h?.bild ?? null, vorherMapping })}
+        onZuordnen={(wahl) => onZuordnen(zieleAus(wahl, vorherMapping), { ...basis, bild: h?.bild ?? null })}
       />
     )
   }
@@ -850,6 +878,13 @@ function CodeKarte({
   if (t.treffer === 'mapping' && r && modus === 'vorschlag') {
     const imRegal = r.exemplare > 0
     const huelle = t.huelle && t.huelle.length > 0 ? t.huelle : [r]
+    /**
+     * „+ weiteres Spiel dieser Hülle" (Nachtrag f1j): dieselbe Mehrfachwahl
+     * wie nach dem Erfassen. Steht die Disc des Mapping-Spiels noch aus, ist
+     * es vorgewählt – sonst erfasste der Zug nur die anderen.
+     */
+    const weitere = () =>
+      onModus('weitere', imRegal ? [] : [{ spielId: r.spielId, titel: r.titel, plattform: r.plattform, ziel: { releaseId: r.releaseId }, releaseNeu: false }])
     return (
       <KartenRahmen
         kennung={imRegal ? 'Schon erfasst' : 'Code bekannt'}
@@ -863,7 +898,7 @@ function CodeKarte({
               type="button"
               className="scan-haupt"
               disabled={laeuft}
-              onClick={() => onZuordnen([{ releaseId: r.releaseId }], { ...KEIN_ZUSAMMENHANG, bild: r.bild, vorherMapping })}
+              onClick={() => onZuordnen([{ releaseId: r.releaseId }], { ...basis, bild: r.bild })}
             >
               Disc erfassen · <HauptPlattform p={r.plattform} />
             </button>
@@ -886,6 +921,7 @@ function CodeKarte({
                 <span>{imRegal ? `Disc ×${r.exemplare}` : 'noch keine Disc'}</span>
               </p>
               <p className={imRegal ? 'scan-aussage regal' : 'scan-aussage'}>{imRegal ? 'Steht schon im Regal.' : 'Disc ins Regal aufnehmen?'}</p>
+              <WeiteresSpiel laeuft={laeuft} onClick={weitere} />
             </div>
           </div>
         ) : (
@@ -905,6 +941,7 @@ function CodeKarte({
                 </li>
               ))}
             </ul>
+            <WeiteresSpiel laeuft={laeuft} onClick={weitere} />
           </>
         )}
       </KartenRahmen>
@@ -921,7 +958,7 @@ function CodeKarte({
         onModus={onModus}
         onAbbrechen={onAbbrechen}
         onWeiter={onWeiter}
-        onZuordnen={(wahl, bild) => onZuordnen(zieleAus(wahl, vorherMapping), { ...KEIN_ZUSAMMENHANG, bild, vorherMapping })}
+        onZuordnen={(wahl, bild) => onZuordnen(zieleAus(wahl, vorherMapping), { ...basis, bild })}
       />
     )
   }
@@ -932,11 +969,15 @@ function CodeKarte({
       key={online?.art ?? 'ohne'}
       t={t}
       online={online}
+      // Von „+ weiteres Spiel" aus: die Reihe des schon erfassten Spiels, damit
+      // die Collection in den Treffern steht (Nachtrag f1j).
+      vorgabe={basis.anhaengen && r ? igdbVorgabe(r.titel) : null}
+      kennung={basis.anhaengen ? 'Spiele der Hülle' : t.treffer === 'mapping' ? 'Anderes Spiel' : 'Neuer Code'}
       laeuft={laeuft}
       onModus={onModus}
       onAbbrechen={onAbbrechen}
       onAngelegt={(a, bild) =>
-        onZuordnen([{ releaseId: a.releaseId }], { angelegt: { releaseId: a.releaseId, spielNeu: a.spielNeu, releaseNeu: a.releaseNeu }, bild, vorherMapping })
+        onZuordnen([{ releaseId: a.releaseId }], { ...basis, angelegt: { releaseId: a.releaseId, spielNeu: a.spielNeu, releaseNeu: a.releaseNeu }, bild })
       }
     />
   )
@@ -979,7 +1020,10 @@ function SuchKarte({
       onAbbrechen={onAbbrechen}
       haupt={<HauptWahl wahl={wahl} laeuft={laeuft} onClick={() => onZuordnen(wahl)} />}
       leise={
-        modus === 'weitere' ? undefined : (
+        modus === 'weitere' ? (
+          // Ein Spiel, das die Sammlung nicht hat, oder die Collection selbst (Nachtrag f1j).
+          <Leise onClick={() => onModus('anlegen')}>Bei IGDB suchen</Leise>
+        ) : (
           <>
             <Leise onClick={() => onModus('vorschlag')}>Zurück</Leise>
             <Leise onClick={() => onModus('anlegen')}>Spiel anlegen</Leise>
@@ -1004,7 +1048,68 @@ function SuchKarte({
         vorgegeben={huelle && huelle.spiele.length > 0 ? huelle.spiele : undefined}
         onUmschalten={(w) => setWahl((alt) => wahlUmschalten(alt, w))}
       />
+      {huelle && huelle.fehlend.length > 0 && (
+        <FehlendeListe fehlend={huelle.fehlend} plattform={huelle.plattform} wahl={wahl} laeuft={laeuft} onUmschalten={(w) => setWahl((alt) => wahlUmschalten(alt, w))} />
+      )}
     </KartenRahmen>
+  )
+}
+
+/**
+ * Die Spiele der Collection, die die Sammlung nicht hat (Nachtrag f1j):
+ * ankreuzbar, nie vorgewählt – IGDB zählt auch Beigaben als Download-Code
+ * dazu (Entscheidung des Nutzers vom 29.11.2026). Angekreuzt entstehen sie
+ * beim Erfassen aus IGDB auf der Plattform der Hülle; ein gleichnamiges Spiel
+ * der Sammlung bekommt die Disc statt eines zweiten (`fehlendWahl`).
+ */
+function FehlendeListe({
+  fehlend,
+  plattform,
+  wahl,
+  laeuft,
+  onUmschalten,
+}: {
+  fehlend: readonly FehlendesSpiel[]
+  plattform: Plattform
+  wahl: readonly HuellenWahl[]
+  laeuft: boolean
+  onUmschalten: (w: HuellenWahl) => void
+}) {
+  return (
+    <div className="scan-fehlend">
+      <p className="scan-zeile">Nicht in deiner Sammlung – angekreuzt wird es angelegt:</p>
+      <ul className="scan-wahlliste">
+        {fehlend.map((f) => {
+          const w = fehlendWahl(f, plattform)
+          const an = w !== null && wahl.some((x) => x.spielId === w.spielId)
+          const ohne = !f.gleichnamig && !f.plattformen.includes(plattform)
+          return (
+            <li key={f.igdbId}>
+              <button
+                type="button"
+                className={an ? 'scan-wahl gewaehlt' : 'scan-wahl'}
+                aria-pressed={an}
+                disabled={laeuft || w === null}
+                onClick={() => w && onUmschalten(an ? (wahl.find((x) => x.spielId === w.spielId) ?? w) : w)}
+              >
+                <Cover bild={f.gleichnamig?.bild ?? f.bild} klein />
+                <span className="scan-wahl-titel">
+                  {f.gleichnamig ? f.gleichnamig.titel : f.titel}
+                  <span className="scan-still">
+                    {' '}
+                    {f.gleichnamig ? 'gleichnamig in deiner Sammlung' : (f.jahr ?? 'Jahr unbekannt')}
+                    {!f.gleichnamig && f.typ && ` · ${f.typ}`}
+                    {ohne && ` · ${plattform === 'PSVITA' ? 'Vita' : plattform} nicht bei IGDB`}
+                  </span>
+                </span>
+                {w ? <PlattformChip plattform={plattform} /> : <span className="scan-still">im Regal</span>}
+                {an && <Zeichen name="haken" groesse={16} className="scan-haken" />}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -1154,6 +1259,8 @@ function WeiteresSpiel({ laeuft, onClick }: { laeuft: boolean; onClick: () => vo
 function NeuKarte({
   t,
   online,
+  vorgabe,
+  kennung,
   laeuft,
   onModus,
   onAbbrechen,
@@ -1161,13 +1268,16 @@ function NeuKarte({
 }: {
   t: Treffer
   online: OnlineStand | null
+  /** Ein Suchbegriff ohne eBay-Titel – von „+ weiteres Spiel" aus (Nachtrag f1j). */
+  vorgabe: string | null
+  kennung: string
   laeuft: boolean
   onModus: OnModus
   onAbbrechen: () => void
   /** `bild`: das Cover des gewählten Treffers – für den Erfasst-Block und „Letzte Scans". */
   onAngelegt: (a: Angelegt, bild: string | null) => void
 }) {
-  const titel = online?.art === 'da' ? online.o.titel : (t.angebot?.titel ?? null)
+  const titel = online?.art === 'da' ? online.o.titel : (t.angebot?.titel ?? vorgabe)
   const [begriff, setBegriff] = useState(titel ?? '')
   const [treffer, setTreffer] = useState<IgdbKandidat[] | null>(null)
   const [sucht, setSucht] = useState(false)
@@ -1217,8 +1327,12 @@ function NeuKarte({
     try {
       const b = await anfrage<BundleInhalt>(`/api/igdb/bundle/${k.igdbId}/inhalt`)
       const spiele = b.spiele.map((x) => ({ spielId: x.spielId, titel: x.titel, bild: x.bild, releases: x.releases }))
+      const fehlend = b.fehlend ?? []
+      // Vorgewählt nur die Spiele der Sammlung – die fehlenden nie (`fehlendWahl`).
       const vorwahl = bundleVorwahl(spiele, plattform)
       onModus('huelle', vorwahl, {
+        fehlend,
+        plattform,
         bild: k.cover,
         spiele: b.spiele.map((x) => ({
           id: x.spielId,
@@ -1226,11 +1340,11 @@ function NeuKarte({
           bild: x.bild,
           releases: x.releases.map((r) => ({ id: r.releaseId, plattform: r.plattform, exemplare: r.exemplare, digital: [] })),
         })),
-        hinweis: bundleHinweis({ art: 'inhalt', imBundle: b.imBundle, spiele: spiele.length, gewaehlt: vorwahl.length, plattform }),
+        hinweis: bundleHinweis({ art: 'inhalt', imBundle: b.imBundle, spiele: spiele.length, gewaehlt: vorwahl.length, plattform, fehlend: fehlend.length }),
         vorgabe: spiele.length > 0 ? '' : reihenName(k.name),
       })
     } catch {
-      onModus('huelle', [], { bild: k.cover, spiele: [], hinweis: bundleHinweis({ art: 'fehler' }), vorgabe: reihenName(k.name) })
+      onModus('huelle', [], { bild: k.cover, spiele: [], fehlend: [], plattform, hinweis: bundleHinweis({ art: 'fehler' }), vorgabe: reihenName(k.name) })
     } finally {
       setLaedtHuelle(false)
     }
@@ -1241,7 +1355,7 @@ function NeuKarte({
 
   return (
     <KartenRahmen
-      kennung="Neuer Code"
+      kennung={kennung}
       ean={t.ean}
       onAbbrechen={onAbbrechen}
       haupt={

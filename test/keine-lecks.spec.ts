@@ -173,6 +173,12 @@ const IGDB_ROUTEN = (app: ReturnType<typeof createApp>) => [
 	ruf(app, "/api/igdb/auffrischen", { method: "POST" }),
 	ruf(app, "/api/igdb/physisch", { method: "POST" }),
 	ruf(app, "/api/igdb/bundle/1001/inhalt"),
+	// Nachtrag f1j: Zuordnen mit einem Spiel aus IGDB - der Abruf laeuft ueber denselben Client.
+	ruf(app, "/api/scan/4006381333931/assign", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ ziele: [{ igdbId: 1001, plattform: "PS4" }], anhaengen: true }),
+	}),
 	ruf(app, "/api/unmatched/spiel/1/link", {
 		method: "POST",
 		headers: { "content-type": "application/json" },

@@ -2,7 +2,8 @@ import { env, SELF } from "cloudflare:test";
 import { describe, it, expect, beforeEach } from "vitest";
 import { createApp } from "../src/index";
 import { erstellePsnClient } from "../src/psn/client";
-import { fakeIgdb } from "./igdb-fake";
+import { erfassungAus, scanZurueck } from "../frontend/src/scanner";
+import { fakeIgdb, spielRoh } from "./igdb-fake";
 import { fakeFetch } from "./psn-fake";
 
 /**
@@ -347,6 +348,238 @@ describe("Ein bekannter Code zeigt die ganze Huelle (Nachtrag f1h)", () => {
 		await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 1 }, { releaseId: 2 }] });
 		await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (3)").run();
 		expect(await hole("/api/physical-copies")).toMatchObject({ gesamt: 3, huellen: 2 });
+	});
+});
+
+/**
+ * Collections vollstaendig (Nachtrag f1j): Spiele einer Collection, die die
+ * Sammlung nicht hat, entstehen beim Zuordnen aus IGDB - mit Disc, in EINEM
+ * Schreib-Batch. Und ein bekannter Code bekommt weitere Spiele, ohne dass
+ * sein Mapping wandert (`anhaengen`).
+ */
+describe("POST /api/scan/:ean/assign mit IGDB-Zielen und Anhaengen (Nachtrag f1j)", () => {
+	// Erfundene Eintraege - Form wie /v4/games, keine echte Antwort.
+	const DRITTER = spielRoh({ id: 8803, name: "Fabelreich III", slug: "fabelreich-iii", platforms: [9, 6], game_type: 9 });
+	const VIERTER = spielRoh({ id: 8804, name: "Fabelreich: Bonus", slug: "fabelreich-bonus", platforms: [9], game_type: 0, cover: undefined });
+
+	const mitIgdb = (antworten: Parameters<typeof fakeIgdb>[0], db: D1Database = env.DB, zugang?: null) => {
+		const igdb = fakeIgdb(antworten, zugang === null ? { zugang: null } : {});
+		const app = createApp(
+			() => erstellePsnClient(fakeFetch([]).fetch),
+			() => igdb.client,
+		);
+		return {
+			igdb,
+			zuordnen: (ean: string, koerper: unknown) =>
+				app.request(`/api/scan/${ean}/assign`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) }, { ...env, DB: db }),
+		};
+	};
+	const eintrag = (kind: string, release: number) =>
+		env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES (?, ?, 'manuell', 'offen') RETURNING id").bind(kind, release).first<{ id: number }>();
+
+	/** Was ein Rueckgaengig wiederherstellen muss - jede beruehrte Tabelle ausser dem Protokoll, das waechst. */
+	const zustand = async () => {
+		const alle = (sql: string) => env.DB.prepare(sql).all().then((r) => r.results);
+		return {
+			game: await alle("SELECT id, title, sort_title, igdb_id, cover_url FROM game ORDER BY id"),
+			release: await alle("SELECT id, game_id, platform, physical_release_status, physical_source FROM release ORDER BY id"),
+			physical_copy: await alle("SELECT id, release_id, ean FROM physical_copy ORDER BY id"),
+			ean_mapping: await alle("SELECT ean, release_id, source FROM ean_mapping ORDER BY ean"),
+			plan_entry: await alle("SELECT id, kind, release_id, status FROM plan_entry ORDER BY id"),
+			igdb_candidate: await alle("SELECT game_id, igdb_id FROM igdb_candidate ORDER BY game_id, igdb_id"),
+		};
+	};
+
+	/** Rueckgaengig wie der Scanner: die Schritte aus `scanZurueck`, je einer ein Aufruf. */
+	async function zurueck(ean: string, antwort: any, vorherMapping: { releaseId: number; mitDisc: boolean } | null, anhaengen = false) {
+		const e = erfassungAus(ean, antwort.discs, null, vorherMapping, anhaengen);
+		for (const schritt of scanZurueck(e)) {
+			const r = await SELF.fetch(`${B}${schritt.pfad}`, {
+				method: schritt.methode,
+				headers: { "content-type": "application/json" },
+				body: schritt.koerper ? JSON.stringify(schritt.koerper) : undefined,
+			});
+			expect([200, 201, schritt.erwartet ?? 200], `${schritt.methode} ${schritt.pfad}`).toContain(r.status);
+		}
+	}
+
+	it("legt fehlende Spiele aus IGDB an und erfasst sie mit den Sammlungsspielen in EINEM Schreib-Batch", async () => {
+		await release(1, "PS3");
+		await release(2, "PS4"); // vorhandenes Spiel ohne PS3-Release
+		const wunsch = await eintrag("wunsch", 1);
+		const { db, batches } = batchProtokoll(env.DB);
+		const { zuordnen, igdb } = mitIgdb([[DRITTER, VIERTER]], db);
+
+		const a = await zuordnen(EAN, {
+			ziele: [{ releaseId: 1 }, { spielId: 2, plattform: "PS3" }, { igdbId: 8803, plattform: "PS3" }, { igdbId: 8804, plattform: "PS3" }],
+		});
+		expect(a.status).toBe(201);
+		const d = (await a.json()) as any;
+		expect(d.discs.map((x: any) => [x.spiel.titel, x.spiel.plattform, x.releaseNeu, x.spielNeu])).toEqual([
+			["Spiel 1", "PS3", false, false],
+			["Spiel 2", "PS3", true, false],
+			["Fabelreich III", "PS3", true, true],
+			["Fabelreich: Bonus", "PS3", true, true],
+		]);
+		expect(d.discs[0].absichtenErledigt).toEqual([{ id: wunsch!.id, art: "wunsch", titel: expect.any(String) }]);
+
+		// Die neuen Spiele: Titel nach der Regel fuer Spiele ohne Liste, mit IGDB-Verknuepfung.
+		const neu = await env.DB.prepare("SELECT g.id, g.title, g.igdb_id, g.igdb_matched_source, r.platform, r.physical_release_status FROM game g JOIN release r ON r.game_id = g.id WHERE g.igdb_id IN (8803, 8804) ORDER BY g.id").all();
+		expect(neu.results).toEqual([
+			{ id: d.discs[2].spiel.spielId, title: "Fabelreich III", igdb_id: 8803, igdb_matched_source: "manuell", platform: "PS3", physical_release_status: "ja" },
+			{ id: d.discs[3].spiel.spielId, title: "Fabelreich: Bonus", igdb_id: 8804, igdb_matched_source: "manuell", platform: "PS3", physical_release_status: "ja" },
+		]);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM physical_copy WHERE ean = ?").bind(EAN).first()).toEqual({ n: 4 });
+		expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+
+		// Protokoll im selben Batch: zwei neue Spiele, ein neues Release, vier Discs.
+		const e = (await env.DB.prepare("SELECT kind, detail FROM game_event ORDER BY id").all()).results as Array<{ kind: string; detail: string | null }>;
+		expect(e.filter((x) => x.kind === "spiel_angelegt")).toEqual([
+			{ kind: "spiel_angelegt", detail: "aus einer Collection" },
+			{ kind: "spiel_angelegt", detail: "aus einer Collection" },
+		]);
+		expect(e.filter((x) => x.kind === "igdb_verknuepft")).toHaveLength(2);
+		expect(e.filter((x) => x.kind === "release_angelegt")).toEqual([{ kind: "release_angelegt", detail: "scan" }]);
+		expect(e.filter((x) => x.kind === "exemplar_angelegt")).toHaveLength(4);
+
+		const schreibend = batches.filter((b) => b.some((sql) => /^(INSERT|UPDATE|DELETE)/.test(sql)));
+		expect(schreibend).toHaveLength(1);
+		expect(schreibend[0].filter((sql) => sql.startsWith("INSERT INTO game ("))).toHaveLength(2);
+		expect(schreibend[0].filter((sql) => sql.startsWith("INSERT INTO release ("))).toHaveLength(3);
+		expect(einzelnGeschrieben(db)).toEqual([]);
+		// Eine Anfrage an IGDB fuer beide neuen Spiele.
+		expect(igdb.aufrufe.filter((x) => x.url.includes("api.igdb.com"))).toHaveLength(1);
+	});
+
+	it("Rueckgaengig stellt jede beruehrte Tabelle wieder her - neue Spiele, Releases, Discs, Mapping, Absichten", async () => {
+		await release(1, "PS3");
+		await release(2, "PS4");
+		await eintrag("wunsch", 1);
+		await eintrag("kauf", 2);
+		const vorher = await zustand();
+
+		const a = await mitIgdb([[DRITTER]]).zuordnen(EAN, { ziele: [{ igdbId: 8803, plattform: "PS3" }, { releaseId: 1 }, { spielId: 2, plattform: "PS3" }] });
+		expect(a.status).toBe(201);
+		const d = (await a.json()) as any;
+		// Das Mapping zeigt auf das erste Ziel - das neue Spiel.
+		expect(await mappings()).toEqual([{ ean: EAN, release_id: d.discs[0].releaseId, source: "manuell" }]);
+		expect(await zustand()).not.toEqual(vorher);
+
+		await zurueck(EAN, d, null);
+		expect(await zustand()).toEqual(vorher);
+	});
+
+	it("ein IGDB-Ziel, das die Sammlung kennt, nimmt das vorhandene Spiel - ohne IGDB zu fragen", async () => {
+		await release(1, "PS3");
+		await env.DB.prepare("UPDATE game SET igdb_id = 8803 WHERE id = 1").run();
+		const { zuordnen, igdb } = mitIgdb([[DRITTER]]);
+		const a = await zuordnen(EAN, { ziele: [{ igdbId: 8803, plattform: "PS3" }] });
+		expect(a.status).toBe(201);
+		expect(((await a.json()) as any).discs[0]).toMatchObject({ releaseId: 1, releaseNeu: false, spielNeu: false });
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM game").first()).toEqual({ n: 1 });
+		expect(igdb.aufrufe.filter((x) => x.url.includes("api.igdb.com"))).toHaveLength(0);
+	});
+
+	it("je Release genau eine Disc: auch ueber ein IGDB-Ziel 409, nichts geschrieben", async () => {
+		await release(1, "PS3");
+		await release(2, "PS3");
+		await env.DB.batch([
+			env.DB.prepare("UPDATE game SET igdb_id = 8803 WHERE id = 2"),
+			env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (2, ?)").bind(EAN2),
+		]);
+		const vorher = await zustand();
+		const a = await mitIgdb([[DRITTER, VIERTER]]).zuordnen(EAN, { ziele: [{ releaseId: 1 }, { igdbId: 8803, plattform: "PS3" }, { igdbId: 8804, plattform: "PS3" }] });
+		expect(a.status).toBe(409);
+		expect(await a.json()).toMatchObject({ releaseId: 2, belegt: [2] });
+		expect(await zustand()).toEqual(vorher);
+	});
+
+	it("nur PS3, PS4, PS5 und Vita: ein IGDB-Eintrag ohne eigene Plattform ist kein Ziel", async () => {
+		await release(1, "PS3");
+		const vorher = await zustand();
+		const nurPc = spielRoh({ id: 8805, name: "Fabelreich PC", platforms: [6] });
+		const a = await mitIgdb([[nurPc]]).zuordnen(EAN, { ziele: [{ releaseId: 1 }, { igdbId: 8805, plattform: "PS3" }] });
+		expect(a.status).toBe(404);
+		expect((await mitIgdb([[DRITTER]]).zuordnen(EAN, { ziele: [{ igdbId: 8803, plattform: "PC" }] })).status).toBe(400);
+		expect((await mitIgdb([[DRITTER]]).zuordnen(EAN, { ziele: [{ igdbId: 8803 }] })).status).toBe(400);
+		expect((await mitIgdb([[DRITTER]]).zuordnen(EAN, { ziele: [{ igdbId: 8803, spielId: 1, plattform: "PS3" }] })).status).toBe(400);
+		expect((await mitIgdb([[DRITTER]]).zuordnen(EAN, { ziele: [{ igdbId: 8803, plattform: "PS3" }, { igdbId: 8803, plattform: "PS3" }] })).status).toBe(400);
+		expect(await zustand()).toEqual(vorher);
+	});
+
+	it("ohne IGDB-Zugang 503, ein Ziel ohne IGDB geht weiter", async () => {
+		await release(1, "PS3");
+		const vorher = await zustand();
+		const { zuordnen } = mitIgdb([[]], env.DB, null);
+		expect((await zuordnen(EAN, { ziele: [{ releaseId: 1 }, { igdbId: 8803, plattform: "PS3" }] })).status).toBe(503);
+		expect(await zustand()).toEqual(vorher);
+		expect((await zuordnen(EAN, { ziele: [{ releaseId: 1 }] })).status).toBe(201);
+	});
+
+	it("braeuchte der Zug mehr als 50 Anweisungen, schreibt er nichts", async () => {
+		await release(1, "PS3");
+		const vorher = await zustand();
+		const fuenf = [8811, 8812, 8813, 8814, 8815].map((id) => spielRoh({ id, name: `Teil ${id}`, platforms: [9] }));
+		const a = await mitIgdb([fuenf]).zuordnen(EAN, { ziele: [{ releaseId: 1 }, ...fuenf.map((f) => ({ igdbId: f.id, plattform: "PS3" }))] });
+		expect(a.status).toBe(400);
+		expect(((await a.json()) as any).fehler).toMatch(/zwei Zügen/);
+		expect(await zustand()).toEqual(vorher);
+	});
+
+	describe("anhaengen: weitere Spiele an einen bekannten Code", () => {
+		async function erfasst() {
+			await release(1, "PS3");
+			await release(2, "PS3");
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { releaseId: 1 })).status).toBe(201);
+		}
+
+		it("haengt ein Spiel an, das Mapping und das erste Spiel bleiben unberuehrt", async () => {
+			await erfasst();
+			const vorher = await zustand();
+			const a = await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }], anhaengen: true });
+			expect(a.status).toBe(201);
+			expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+			expect(await env.DB.prepare("SELECT release_id FROM physical_copy WHERE ean = ? ORDER BY release_id").bind(EAN).all().then((r) => r.results)).toEqual([
+				{ release_id: 1 },
+				{ release_id: 2 },
+			]);
+			// Rueckgaengig nimmt nur das Angehaengte zurueck.
+			await zurueck(EAN, await a.json(), { releaseId: 1, mitDisc: true }, true);
+			expect(await zustand()).toEqual(vorher);
+		});
+
+		it("haengt ein neues Spiel aus IGDB an und nimmt es vollstaendig zurueck", async () => {
+			await erfasst();
+			const vorher = await zustand();
+			const a = await mitIgdb([[DRITTER]]).zuordnen(EAN, { ziele: [{ igdbId: 8803, plattform: "PS3" }], anhaengen: true });
+			expect(a.status).toBe(201);
+			expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+			await zurueck(EAN, await a.json(), { releaseId: 1, mitDisc: true }, true);
+			expect(await zustand()).toEqual(vorher);
+		});
+
+		it("ohne Mapping setzt anhaengen es wie sonst auf das erste Ziel", async () => {
+			await release(1, "PS3");
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 1 }], anhaengen: true })).status).toBe(201);
+			expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+		});
+
+		it("ein 409 beim Anhaengen verschiebt das Mapping nicht - ohne anhaengen wie bisher", async () => {
+			await erfasst();
+			await env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (2, ?)").bind(EAN2).run();
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }], anhaengen: true })).status).toBe(409);
+			expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }] })).status).toBe(409);
+			expect(await mappings()).toEqual([{ ean: EAN, release_id: 2, source: "manuell" }]);
+		});
+
+		it("fehlender Schluessel heisst nicht anhaengen, ein Nicht-Boolean ist 400", async () => {
+			await erfasst();
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }], anhaengen: "ja" })).status).toBe(400);
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }], anhaengen: null })).status).toBe(400);
+			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }] })).status).toBe(201);
+			expect(await mappings()).toEqual([{ ean: EAN, release_id: 2, source: "manuell" }]);
+		});
 	});
 });
 
