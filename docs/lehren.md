@@ -1064,3 +1064,14 @@ der Nutzer erfuhr es aus einer Mail von Cloudflare, nicht von mir. Dashboard und
 Öffnen 45 000 bis 100 000 Zeilen, und die App öffnet auf dem Dashboard. → An einem Tag mit viel
 Betrieb `rows_read` des UTC-Tags mitlesen (`d1AnalyticsAdaptiveGroups` je Stunde), bevor ein weiterer
 Deploy oder eine Messung dazukommt (CLAUDE.md, „Zeilenlese- und Schreibgrenze").
+
+## Gemessen am einen Schlüssel, entschieden am anderen
+
+**29.11.2026 – 18t-b, f1j.** Dreimal fand der Nutzer beim Benutzen einen Fall, den der Bau nicht kannte: Bei
+„AutoChess" bot die Käufe-Ansicht „ergänzen" an, der Server antwortete 409 – die Sammlung hatte „Auto Chess" mit
+PS4-Release, gefunden nur über die IGDB-Id, nicht über den Titelschlüssel (5 von 41 offenen Käufen). Die
+Bundle-Auswahl kannte nur Spiele der Sammlung (Mafia III, MGS3 HD, Peace Walker HD fehlten), und ein bekannter
+Code ließ kein weiteres Spiel zu (God of War II). Gemessen hatte ich vor 18t-b nur über den **Titelschlüssel**
+(„5 haben ein Spiel auf anderer Plattform"); die Ansicht entscheidet aber auch über die **IGDB-Id**. → Wer vor
+dem Bau die Fälle zählt, zählt sie an **jedem** Schlüssel, über den die Oberfläche später entscheidet, und für
+jeden Knopf den Zustand, in dem er scheitern würde (CLAUDE.md, „Abgleichlogik gegen die echten Daten prüfen").
