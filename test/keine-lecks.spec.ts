@@ -211,6 +211,17 @@ const IGDB_ROUTEN = (app: ReturnType<typeof createApp>) => [
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", ziel: { art: "neu", igdbId: 1001 } }),
 	}),
+	// Nachtrag 18t-c: Vermerken am vorhandenen Release und sein Zuruecknehmen.
+	ruf(app, "/api/psn/kaeufe/uebernehmen", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", ziel: { art: "vermerken", releaseId: 1 } }),
+	}),
+	ruf(app, "/api/psn/kaeufe/zuruecknehmen", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", berechtigungId: null }),
+	}),
 ];
 
 /** PSN-Client, der ueberall scheitert - fuer die Fehlerpfade. */
@@ -370,6 +381,16 @@ describe("Dichtheitsprüfung", () => {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", ziel: { art: "neu", igdbId: 1001 } }),
+			}),
+			await ruf(app, "/api/psn/kaeufe/uebernehmen", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", ziel: { art: "vermerken", releaseId: 1 } }),
+			}),
+			await ruf(app, "/api/psn/kaeufe/zuruecknehmen", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", berechtigungId: null }),
 			}),
 			// Die Betriebswarnungen (Stufe 18m) tragen die Meldung des Nachtlaufs.
 			await ruf(app, "/api/betrieb/warnungen"),

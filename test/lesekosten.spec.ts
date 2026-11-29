@@ -645,6 +645,52 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(kandidaten.aufrufe).toBeLessThanOrEqual(3);
 		expect(kandidaten.gelesen).toBeLessThan(40);
 
+		// Nachtrag 18t-c: "Release schon da". Die Kandidaten treffen zwei Spiele
+		// der Sammlung, eines mit PS4-Release - derselbe eine Lookup wie
+		// vorher, jetzt mit den Releases der Plattform und ihrer Berechtigung.
+		// Dann das Vermerken an diesem Release und sein Zuruecknehmen.
+		const ps4 = (await env.DB.prepare(
+			"SELECT r.id, g.igdb_id FROM release r JOIN game g ON g.id = r.game_id WHERE r.platform = 'PS4' AND g.igdb_id IS NOT NULL " +
+				// Ohne Berechtigung, wie Auto Chess: sonst misst es nur den Zweig "schon Kauf".
+				"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id) ORDER BY r.id LIMIT 1",
+		).first<{ id: number; igdb_id: number }>())!;
+		const kandidatenDa = await routeGemessen(`/api/psn/kaeufe/kandidaten?entitlementId=${kauf4}&plattform=PS4`, {
+			igdb: fakeIgdb([[spielRoh({ id: ps4.igdb_id, name: "Spiel mit PS4", platforms: [48] }), spielRoh({ id: 1004, name: "Spiel 0004", platforms: [48] })]]).client,
+		});
+		// Die Absichten kommen im Lese-Batch ueber eine skalare Unterabfrage
+		// fuer das Spiel - mit 300 offenen Eintraegen anderer Spiele muss es
+		// bei zwei Index-Lookups bleiben (kein Ausweichen auf idx_plan_offen).
+		const planVorher = (await env.DB.prepare("SELECT COALESCE(MAX(id), 0) AS n FROM plan_entry").first<{ n: number }>())!.n;
+		await env.DB.prepare(
+			"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) " +
+				"INSERT INTO plan_entry (id, kind, status, game_id, title_raw) SELECT ? + i, CASE WHEN i % 2 = 0 THEN 'wunsch' ELSE 'kauf' END, 'offen', NULL, 'Erfunden ' || i FROM n",
+		)
+			.bind(planVorher)
+			.run();
+		const vermerken = await routeGemessen("/api/psn/kaeufe/uebernehmen", {
+			method: "POST",
+			body: { entitlementId: kauf4, plattform: "PS4", ziel: { art: "vermerken", releaseId: ps4.id } },
+		});
+		const vermerkt = (await env.DB.prepare("SELECT id FROM digital_entitlement WHERE release_id = ? AND source = 'kauf'").bind(ps4.id).first<{ id: number }>())!;
+		const zuruecknehmen = await routeGemessen("/api/psn/kaeufe/zuruecknehmen", {
+			method: "POST",
+			body: { entitlementId: kauf4, plattform: "PS4", berechtigungId: vermerkt.id },
+		});
+		console.info({ kandidatenDa, vermerken, zuruecknehmen });
+		expect(vermerken.geschrieben).toBeGreaterThan(2);
+		await env.DB.prepare("DELETE FROM plan_entry WHERE id > ?").bind(planVorher).run();
+		expect(await env.DB.prepare("SELECT release_id FROM psn_purchase_open WHERE entitlement_id = ?").bind(kauf4).first("release_id")).toBeNull();
+		expect(kandidatenDa.aufrufe).toBeLessThanOrEqual(3);
+		expect(kandidatenDa.gelesen).toBeLessThan(40);
+		// Ein Lese-Batch (Kauf, Release, Absichten), ein Schreib-Batch
+		// (Berechtigung mit Ereignis, Marke).
+		expect(vermerken.aufrufe).toBe(2);
+		expect(vermerken.anweisungen).toBeLessThanOrEqual(8);
+		expect(vermerken.gelesen).toBeLessThan(40);
+		expect(zuruecknehmen.aufrufe).toBe(2);
+		expect(zuruecknehmen.anweisungen).toBeLessThanOrEqual(5);
+		expect(zuruecknehmen.gelesen).toBeLessThan(40);
+
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM digital_entitlement"),
 			env.DB.prepare("DELETE FROM psn_purchase_hidden"),

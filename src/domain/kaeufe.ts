@@ -62,3 +62,38 @@ export function zweifelAus(eindeutig: number | null, spielDa: readonly SpielDa[]
 export function wartendeListe<T>(listen: readonly T[]): T | null {
 	return listen.length === 1 ? listen[0] : null;
 }
+
+/**
+ * "Release schon da" (Nachtrag 18t-c): Hat das Spiel eines IGDB-Kandidaten
+ * auf der Plattform des Kaufs schon ein Release, wird der Kauf dort
+ * VERMERKT, statt ein zweites Release zu versuchen (das waere ein `409`).
+ * Anlass: Sony nennt "AutoChess", die Sammlung hat "Auto Chess" mit
+ * PS4-Release ohne Berechtigung - der Titelschluessel unterscheidet das
+ * Leerzeichen, deshalb ordnete der Wochenlauf nicht zu.
+ *
+ * Je Spiel eine Zeile je Release der Plattform (oder eine mit
+ * `release_id` NULL, wenn es keines hat). Gewaehlt wird in dieser Ordnung:
+ * eines, das schon `kauf` traegt - dann bleibt es bei einer Berechtigung -,
+ * dann die Grundfassung (ohne Edition und Region, dieselbe Belegung wie
+ * `releaseAnlegen`), dann die kleinste Id. Ergebnis je Spiel-Id.
+ */
+export type ReleaseDa = { releaseId: number; hatKauf: boolean };
+
+export function releaseDaAus(
+	zeilen: ReadonlyArray<{ game_id: number; release_id: number | null; grund: number; hat_kauf: number }>,
+): Map<number, ReleaseDa | null> {
+	const raus = new Map<number, ReleaseDa | null>();
+	const bestes = new Map<number, { release_id: number; grund: number; hat_kauf: number }>();
+	for (const z of zeilen) {
+		if (!raus.has(z.game_id)) raus.set(z.game_id, null);
+		if (z.release_id === null) continue;
+		const b = bestes.get(z.game_id);
+		const besser =
+			!b ||
+			z.hat_kauf - b.hat_kauf > 0 ||
+			(z.hat_kauf === b.hat_kauf && (z.grund - b.grund > 0 || (z.grund === b.grund && z.release_id < b.release_id)));
+		if (besser) bestes.set(z.game_id, { release_id: z.release_id, grund: z.grund, hat_kauf: z.hat_kauf });
+	}
+	for (const [spiel, b] of bestes) raus.set(spiel, { releaseId: b.release_id, hatKauf: b.hat_kauf === 1 });
+	return raus;
+}

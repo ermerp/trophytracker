@@ -249,7 +249,7 @@ export function lueckeMenue(l: LueckeMenueFelder): MenueEintrag[] {
 // --- Erfassen und Rückgängig ------------------------------------------------------
 
 /** Ein Schreibzugriff des Rückwegs, in der Reihenfolge der Liste auszuführen. */
-export type Schritt = { methode: 'PATCH' | 'DELETE'; pfad: string; koerper?: Record<string, unknown> }
+export type Schritt = { methode: 'PATCH' | 'DELETE' | 'POST'; pfad: string; koerper?: Record<string, unknown> }
 
 export type Erfasst = {
   besitz: 'disc' | 'digital'

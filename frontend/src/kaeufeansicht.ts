@@ -229,3 +229,131 @@ export function uebernahmeZurueck(a: UebernahmeAntwort): Schritt[] {
   schritte.push(a.spielNeu ? { methode: 'DELETE', pfad: `/api/games/${a.spielId}` } : { methode: 'DELETE', pfad: `/api/releases/${a.releaseId}` })
   return schritte
 }
+
+// --- Release schon da (Nachtrag 18t-c) -------------------------------------------------
+
+/** Was ein Kandidat der IGDB-Auswahl über die Sammlung sagt (`GET /api/psn/kaeufe/kandidaten`). */
+export type KandidatFelder = {
+  igdbId: number
+  name: string
+  spielId: number | null
+  /** Das Spiel hat auf der Plattform des Kaufs schon ein Release. */
+  releaseDa: { releaseId: number; hatKauf: boolean } | null
+}
+
+/** Der Hauptknopf unter der IGDB-Auswahl, mit Erklärung und dem Ziel für die Route. */
+export type KandidatKnopf = {
+  art: 'vermerken' | 'ergaenzen' | 'neu'
+  text: string
+  erklaerung: string
+  ziel: Record<string, unknown>
+}
+
+const LISTE_HAENGT = 'Wartet eine Trophäenliste mit gleichem Titel, wird sie angehängt.'
+
+/**
+ * Was der gewählte Kandidat anbietet (Nachtrag 18t-c, Anlass: Sony nennt
+ * „AutoChess", die Sammlung hat „Auto Chess" mit PS4-Release):
+ *
+ * - `vermerken` – das Spiel hat auf der Plattform des Kaufs schon ein
+ *   Release: Der Kauf kommt dorthin, nichts wird angelegt. Ein zweites
+ *   Release wäre ein `409`.
+ * - `ergaenzen` – das Spiel steht da, ohne Release der Plattform.
+ * - `neu` – IGDB-Eintrag, den die Sammlung nicht kennt.
+ *
+ * Nur der gewählte Kandidat entscheidet, nie ein anderer der Liste – eine
+ * *Open Beta* trifft auch ein Spiel mit Release (gezählt am 29.11.2026).
+ */
+export function kandidatKnopf(g: KandidatFelder, plattform: string): KandidatKnopf {
+  const p = plattformText(plattform)
+  if (g.releaseDa) {
+    return {
+      art: 'vermerken',
+      text: `Kauf am ${p}-Release von ${g.name} vermerken`,
+      erklaerung: g.releaseDa.hatKauf
+        ? `Das ${p}-Release ist schon als Kauf vermerkt – der Eintrag wird nur erledigt.`
+        : 'Das Release ist schon da; es bekommt die Berechtigung „Kauf".',
+      ziel: { art: 'vermerken', releaseId: g.releaseDa.releaseId },
+    }
+  }
+  if (g.spielId !== null) {
+    return {
+      art: 'ergaenzen',
+      text: `Als ${p}-Release zu ${g.name} ergänzen`,
+      erklaerung: `Ergänzt „${g.name}" um ein ${p}-Release, Berechtigung „Kauf". ${LISTE_HAENGT}`,
+      ziel: { art: 'neu', igdbId: g.igdbId },
+    }
+  }
+  return {
+    art: 'neu',
+    text: 'Als neues Spiel übernehmen',
+    erklaerung: `Legt „${g.name}" mit ${p}-Release an, Berechtigung „Kauf". ${LISTE_HAENGT}`,
+    ziel: { art: 'neu', igdbId: g.igdbId },
+  }
+}
+
+/** Die Zeile am Kandidaten, die sagt, wohin der Kauf käme – oder nichts. */
+export function kandidatHinweis(g: KandidatFelder, plattform: string): string | null {
+  const p = plattformText(plattform)
+  if (g.releaseDa) {
+    return g.releaseDa.hatKauf
+      ? `steht schon in der Sammlung, das ${p}-Release ist als Kauf vermerkt`
+      : `steht schon in der Sammlung mit ${p}-Release – der Kauf wird dort vermerkt`
+  }
+  return g.spielId !== null ? 'steht schon in der Sammlung – das Release kommt dorthin' : null
+}
+
+/** Was `POST /api/psn/kaeufe/uebernehmen` mit `ziel.art = 'vermerken'` liefert. */
+export type VermerkAntwort = {
+  art: 'vermerken'
+  spielId: number
+  releaseId: number
+  plattform: string
+  titel: string
+  schonKauf: boolean
+  /** Nur die NEU angelegte Berechtigung – das Rückgängig entfernt genau diese. */
+  berechtigungId: number | null
+  markiert: boolean
+  absichtenErledigt: ReadonlyArray<{ id: number; art: string; titel: string }>
+  aufListe: boolean
+}
+
+export const istVermerk = (a: UebernahmeAntwort | VermerkAntwort): a is VermerkAntwort => 'art' in a && a.art === 'vermerken'
+
+/** Der Satz in der Bestätigung nach dem Vermerken; davor steht Sonys Name des Kaufs. */
+export function vermerktText(a: VermerkAntwort, kaufTitel: string): string {
+  const p = plattformText(a.plattform)
+  const von = a.titel === kaufTitel ? '' : ` von „${a.titel}"`
+  const teile = [a.schonKauf ? `war am ${p}-Release${von} schon als Kauf vermerkt – erledigt` : `als Kauf am ${p}-Release${von} vermerkt`]
+  if (a.absichtenErledigt.length > 0) teile.push(`von der ${erledigteListe(a.absichtenErledigt.map((x) => x.art))} erledigt`)
+  return `${teile.join(', ')}.`
+}
+
+/**
+ * Der Rückweg nach dem Vermerken – das Release bleibt, es stand schon da:
+ *
+ * 1. erledigte Kauf- und Wunscheinträge wieder öffnen (zuerst, wie beim
+ *    Übernehmen: Ein Abbruch danach hinterlässt nie einen still erledigten
+ *    Eintrag ohne Besitz);
+ * 2. `POST /api/psn/kaeufe/zuruecknehmen` – entfernt die beim Vermerken neu
+ *    angelegte Berechtigung (`null`: keine) und öffnet den Kauf wieder.
+ */
+export function vermerkZurueck(a: VermerkAntwort, kauf: { entitlementId: string; plattform: string }): Schritt[] {
+  const schritte: Schritt[] = a.absichtenErledigt.map((x) => ({ methode: 'PATCH', pfad: `/api/plans/${x.id}`, koerper: { status: 'offen' } }))
+  schritte.push({
+    methode: 'POST',
+    pfad: '/api/psn/kaeufe/zuruecknehmen',
+    koerper: { entitlementId: kauf.entitlementId, plattform: kauf.plattform, berechtigungId: a.berechtigungId },
+  })
+  return schritte
+}
+
+/** Text und Rückweg der Bestätigung an der Stelle der Zeile – für beide Antworten der Route. */
+export function bestaetigung(
+  a: UebernahmeAntwort | VermerkAntwort,
+  kauf: { entitlementId: string; plattform: string; titel: string },
+): { text: string; spielId: number; schritte: Schritt[] } {
+  return istVermerk(a)
+    ? { text: vermerktText(a, kauf.titel), spielId: a.spielId, schritte: vermerkZurueck(a, kauf) }
+    : { text: uebernommenText(a, kauf.titel), spielId: a.spielId, schritte: uebernahmeZurueck(a) }
+}

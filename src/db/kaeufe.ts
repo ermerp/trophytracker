@@ -1,10 +1,11 @@
 import type { IgdbMetadaten } from "../domain/igdb";
+import { releaseDaAus, type ReleaseDa } from "../domain/kaeufe";
 import { plattformenAus, titelSchluessel, type Plattform } from "../domain/titel";
 import type { EventRepository } from "./events";
 import type { GamesRepository } from "./games";
 import type { IgdbRepository } from "./igdb";
 import type { OwnershipRepository } from "./ownership";
-import type { PlanKurz, PlanRepository } from "./plan";
+import type { PlanArt, PlanKurz, PlanRepository, PlanZeile } from "./plan";
 
 /**
  * Kaeufe ohne Spiel: ausblenden, zurueckholen, uebernehmen (Stufe 18t-b, 7.7).
@@ -64,6 +65,46 @@ export const spieleZuSchluesselnSql = (n: number): string =>
  * verglichen wird deshalb erst in JS.
  */
 export const WARTENDE_LISTEN_SQL = "SELECT np_communication_id, title_name, platform FROM trophy_progress WHERE release_id IS NULL";
+
+/** Hoechstens so viele IGDB-Ids je Kandidaten-Lookup: ein Bind fuer die Plattform, D1 erlaubt 100. */
+export const KANDIDATEN_IM_BESTAND_HOECHSTENS = 90;
+
+/**
+ * Die Spiele der Sammlung zu IGDB-Kandidaten, je Spiel die Releases auf der
+ * Plattform des Kaufs mit "traegt schon `kauf`" (Nachtrag 18t-c, "Release
+ * schon da"). Ersetzt fuer die Kandidaten-Route `spieleNachIgdbSql` - kein
+ * zusaetzlicher D1-Aufruf. Je Id ein Lookup ueber idx_game_igdb, die
+ * Releases ueber idx_release_game, die Berechtigung ueber den UNIQUE-Index
+ * (release_id, source). LEFT JOIN: Ein Spiel ohne Release der Plattform
+ * steht mit `release_id` NULL da. Exportiert fuer `test/lesekosten.spec.ts`.
+ */
+export const kandidatenImBestandSql = (n: number): string =>
+	"SELECT g.id AS game_id, g.igdb_id, r.id AS release_id, (r.edition IS NULL AND r.region IS NULL) AS grund, " +
+	"EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') AS hat_kauf " +
+	"FROM game g LEFT JOIN release r ON r.game_id = g.id AND r.platform = ? " +
+	`WHERE g.igdb_id IN (${Array.from({ length: n }, () => "?").join(",")}) ORDER BY g.id, r.id`;
+
+/** Das Release, an dem ein Kauf vermerkt wird, mit seiner `kauf`-Berechtigung. Ueber Primaerschluessel und UNIQUE-Index. */
+export const VERMERK_RELEASE_SQL =
+	"SELECT r.id, r.game_id, r.platform, g.title, " +
+	"(SELECT d.id FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') AS kauf_id " +
+	"FROM release r JOIN game g ON g.id = r.game_id WHERE r.id = ?";
+
+export type KandidatImBestand = { spielId: number; releaseDa: ReleaseDa | null };
+
+/** Was vor dem Vermerken feststehen muss - in EINEM Lese-Batch. */
+export type VermerkLage = {
+	kauf: KaufZeile | null;
+	release: { id: number; game_id: number; platform: string; title: string; kauf_id: number | null } | null;
+	/** Offene Eintraege am Release und am Spiel, Arten wie angefragt. */
+	absichten: PlanZeile[];
+};
+
+/** Was das Zuruecknehmen eines Vermerks vorher liest. */
+export type ZuruecknahmeLage = {
+	kauf: KaufZeile | null;
+	berechtigung: { id: number; release_id: number; source: string; herkunft: string } | null;
+};
 
 export type KaufListenZeile = {
 	entitlement_id: string;
@@ -360,6 +401,157 @@ export class KaeufeRepository {
 			listeAngehaengt: liste >= 0 && (e[liste].meta.changes ?? 0) > 0,
 			markiert: (e[e.length - 1].meta.changes ?? 0) > 0,
 			erledigt,
+		};
+	}
+
+	/**
+	 * IGDB-Kandidaten im Bestand: je IGDB-Id das (erste) Spiel und, ob es auf
+	 * der Plattform schon ein Release hat (`releaseDaAus`). Ein D1-Aufruf.
+	 */
+	async kandidatenImBestand(igdbIds: readonly number[], plattform: Plattform): Promise<Map<number, KandidatImBestand>> {
+		const ids = [...new Set(igdbIds.filter((n) => Number.isInteger(n) && n > 0))].slice(0, KANDIDATEN_IM_BESTAND_HOECHSTENS);
+		const raus = new Map<number, KandidatImBestand>();
+		if (ids.length === 0) return raus;
+		const { results } = await this.db
+			.prepare(kandidatenImBestandSql(ids.length))
+			.bind(plattform, ...ids)
+			.all<{ game_id: number; igdb_id: number; release_id: number | null; grund: number; hat_kauf: number }>();
+		const da = releaseDaAus(results);
+		for (const z of results) {
+			if (!raus.has(z.igdb_id)) raus.set(z.igdb_id, { spielId: z.game_id, releaseDa: da.get(z.game_id) ?? null });
+		}
+		return raus;
+	}
+
+	/** Die Lage des Vermerkens in EINEM Batch: Kauf, Release mit `kauf`-Berechtigung, offene Absichten. */
+	async vermerkLage(k: KaufSchluessel, releaseId: number, absichtArten: readonly PlanArt[]): Promise<VermerkLage> {
+		const [kauf, release, absichten] = await this.db.batch([
+			this.db.prepare(KAUF_SQL).bind(k.entitlementId, k.platform),
+			this.db.prepare(VERMERK_RELEASE_SQL).bind(releaseId),
+			this.plan.offeneAmReleaseAnweisung(absichtArten, releaseId),
+		]);
+		return {
+			kauf: (kauf.results?.[0] as KaufZeile | undefined) ?? null,
+			release: (release.results?.[0] as VermerkLage["release"] | undefined) ?? null,
+			absichten: (absichten.results ?? []) as PlanZeile[],
+		};
+	}
+
+	/**
+	 * Einen Kauf am VORHANDENEN Release vermerken (Nachtrag 18t-c) - in EINEM
+	 * Schreib-Batch, in dieser Reihenfolge:
+	 *
+	 * 1. die Berechtigung `kauf` (`berechtigungAnweisungen`, Herkunft `psn`,
+	 *    Anlass `psn_kauf`) - nur, wenn das Release noch keine traegt
+	 *    (`neueBerechtigung`); sonst nichts, auch kein Ereignis;
+	 * 2. die erledigten Kauf- und Wunscheintraege (Abschnitt 5, `besitz`);
+	 * 3. die Marke am Kauf (`release_id`), nur wenn er noch offen ist.
+	 *
+	 * Kein Release, keine Liste, keine IGDB-Verknuepfung: Das Release hat
+	 * seine Zuordnung schon. Scheitert eine Anweisung, entsteht nichts davon -
+	 * der Kauf bleibt offen, keine Berechtigung, kein erledigter Wunsch.
+	 * Trifft die Marke nichts (ein zweiter Tab war schneller), bleiben
+	 * Berechtigung und Erledigtes trotzdem stehen; das ist der Stand, den
+	 * auch der schnellere Tab hergestellt hat. Rueckgabe aus den eigentlichen
+	 * Anweisungen, nie aus dem Protokoll.
+	 */
+	async vermerken(p: {
+		kauf: KaufSchluessel;
+		releaseId: number;
+		neueBerechtigung: boolean;
+		erledigen: readonly PlanKurz[];
+	}): Promise<{ berechtigungId: number | null; markiert: boolean; erledigt: number }> {
+		const a: D1PreparedStatement[] = [];
+		let berechtigung = -1;
+		if (p.neueBerechtigung) {
+			a.push(...this.ownership.berechtigungAnweisungen(p.releaseId, "kauf", null, "psn", "psn_kauf"));
+			berechtigung = a.length - 1;
+		}
+		const erledigtAb = a.length;
+		const erledigen = this.plan.erledigenAnweisungen(p.erledigen, "besitz");
+		a.push(...erledigen);
+		a.push(
+			this.db
+				.prepare("UPDATE psn_purchase_open SET release_id = ? WHERE entitlement_id = ? AND platform = ? AND release_id IS NULL")
+				.bind(p.releaseId, p.kauf.entitlementId, p.kauf.platform),
+		);
+		const e = await this.db.batch(a);
+		let erledigt = 0;
+		for (let i = erledigtAb + 1; i < erledigtAb + erledigen.length; i += 2) erledigt += e[i].meta.changes ?? 0;
+		return {
+			berechtigungId: berechtigung >= 0 ? ((e[berechtigung].results?.[0] as { id: number } | undefined)?.id ?? null) : null,
+			markiert: (e[e.length - 1].meta.changes ?? 0) > 0,
+			erledigt,
+		};
+	}
+
+	/** Die Lage des Zuruecknehmens: der Kauf mit Marke und die genannte Berechtigung. Ein Batch. */
+	async zuruecknahmeLage(k: KaufSchluessel, berechtigungId: number | null): Promise<ZuruecknahmeLage> {
+		const anweisungen = [this.db.prepare(KAUF_SQL).bind(k.entitlementId, k.platform)];
+		if (berechtigungId !== null) {
+			anweisungen.push(this.db.prepare("SELECT id, release_id, source, herkunft FROM digital_entitlement WHERE id = ?").bind(berechtigungId));
+		}
+		const [kauf, berechtigung] = await this.db.batch(anweisungen);
+		return {
+			kauf: (kauf.results?.[0] as KaufZeile | undefined) ?? null,
+			berechtigung: (berechtigung?.results?.[0] as ZuruecknahmeLage["berechtigung"] | undefined) ?? null,
+		};
+	}
+
+	/**
+	 * Das Rueckgaengig des Vermerkens (Nachtrag 18t-c): Das Release bleibt -
+	 * es stand schon vorher da. Entfernt wird nur, was das Vermerken NEU
+	 * angelegt hat: die eine Berechtigung, deren Id seine Antwort trug, und
+	 * die Marke am Kauf.
+	 *
+	 * **Die gezielte Ausnahme von "PSN-Berechtigungen sind nicht von Hand
+	 * loeschbar"** (`deleteDigitalEntitlement`, 7.7): Die Regel gilt, weil der
+	 * naechste Lauf der Kaufliste eine solche Zeile ohnehin wieder anlegte.
+	 * Hier legt er sie NICHT wieder an - der Kauf steht gerade deshalb in der
+	 * Liste, weil der Lauf ihn keinem Release zuordnet. Die Zeile entstand aus
+	 * dem Tipp des Nutzers, und ihr Rueckgaengig muss den Stand davor
+	 * herstellen. Die Bedingung haelt die Ausnahme eng: genau diese Id, am
+	 * markierten Release, Quelle `kauf`, Herkunft `psn`.
+	 *
+	 * Reihenfolge in EINEM Batch: das Ereignis `berechtigung_geloescht` mit
+	 * DERSELBEN Bedingung wie das DELETE, davor (es liest das Label aus der
+	 * Zeile, 8.5); das DELETE; die Marke zurueck (`release_id = NULL`, nur
+	 * wenn sie noch auf dieses Release zeigt). Scheitert eine Anweisung,
+	 * bleibt alles vermerkt, und ein neuer Versuch liest eine neue Lage.
+	 */
+	async zuruecknehmen(p: {
+		kauf: KaufSchluessel;
+		releaseId: number;
+		berechtigungId: number | null;
+	}): Promise<{ entfernt: boolean; geoeffnet: boolean }> {
+		const a: D1PreparedStatement[] = [];
+		let loeschen = -1;
+		if (p.berechtigungId !== null) {
+			const bedingung = "WHERE d.id = ? AND d.release_id = ? AND d.source = 'kauf' AND d.herkunft = 'psn'";
+			a.push(
+				this.events.insertSelect(
+					"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_geloescht', 'source', d.source, NULL, 'psn_kauf_zurueck' " +
+						`FROM digital_entitlement d JOIN release r ON r.id = d.release_id JOIN game g ON g.id = r.game_id ${bedingung}`,
+					p.berechtigungId,
+					p.releaseId,
+				),
+			);
+			loeschen = a.length;
+			a.push(
+				this.db
+					.prepare("DELETE FROM digital_entitlement WHERE id = ? AND release_id = ? AND source = 'kauf' AND herkunft = 'psn'")
+					.bind(p.berechtigungId, p.releaseId),
+			);
+		}
+		a.push(
+			this.db
+				.prepare("UPDATE psn_purchase_open SET release_id = NULL WHERE entitlement_id = ? AND platform = ? AND release_id = ?")
+				.bind(p.kauf.entitlementId, p.kauf.platform, p.releaseId),
+		);
+		const e = await this.db.batch(a);
+		return {
+			entfernt: loeschen >= 0 && (e[loeschen].meta.changes ?? 0) > 0,
+			geoeffnet: (e[e.length - 1].meta.changes ?? 0) > 0,
 		};
 	}
 }

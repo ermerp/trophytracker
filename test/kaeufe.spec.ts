@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, it, expect, beforeEach } from "vitest";
-import { ordneKaeufe, spielDaFuer, wartendeListe, zweifelAus } from "../src/domain/kaeufe";
+import { ordneKaeufe, releaseDaAus, spielDaFuer, wartendeListe, zweifelAus } from "../src/domain/kaeufe";
 import type { IgdbClient } from "../src/igdb/client";
 import { createApp } from "../src/index";
 import { erstellePsnClient } from "../src/psn/client";
@@ -124,6 +124,16 @@ describe("Reine Regeln der Liste", () => {
 		expect(zweifelAus(42, da(null))).toBe(false);
 		expect(zweifelAus(null, da(41))).toBe(false);
 		expect(zweifelAus(42, [])).toBe(false);
+	});
+
+	it("waehlt je Spiel das Release fuer den Vermerk: mit Kauf vor Grundfassung vor kleinster Id (18t-c)", () => {
+		const z = (game_id: number, release_id: number | null, grund = 1, hat_kauf = 0) => ({ game_id, release_id, grund, hat_kauf });
+		const da = releaseDaAus([z(1, 12, 0), z(1, 11, 1), z(2, null), z(3, 30, 1, 0), z(3, 31, 1, 1), z(4, 41), z(4, 40)]);
+		expect(da.get(1)).toEqual({ releaseId: 11, hatKauf: false });
+		expect(da.get(2)).toBeNull();
+		expect(da.get(3)).toEqual({ releaseId: 31, hatKauf: true });
+		expect(da.get(4)).toEqual({ releaseId: 40, hatKauf: false });
+		expect(da.has(5)).toBe(false);
 	});
 
 	it("haengt nur eine eindeutige wartende Liste an", () => {
@@ -519,5 +529,175 @@ describe("GET /api/psn/kaeufe/kandidaten (Stufe 18t-b)", () => {
 		expect((await ruf(app(), "/api/psn/kaeufe/kandidaten?entitlementId=E-ZW&plattform=PS4")).status).toBe(503);
 		expect((await ruf(app(() => client), "/api/psn/kaeufe/kandidaten?entitlementId=E-NIX&plattform=PS4")).status).toBe(404);
 		expect((await ruf(app(() => client), "/api/psn/kaeufe/kandidaten?entitlementId=E-ZW&plattform=PC")).status).toBe(400);
+	});
+});
+
+describe("Kauf am vorhandenen Release vermerken (Nachtrag 18t-c)", () => {
+	/**
+	 * Der Fall des Nutzers, nachgebaut: Sony nennt "AutoChess", die Sammlung
+	 * hat "Auto Chess" mit PS4-Release ohne Berechtigung. Der Schluessel
+	 * trifft nicht ("autochess" gegen "auto chess"), IGDB schon.
+	 */
+	async function autoChess() {
+		await spiel(1, "Auto Chess", "auto chess", ["PS4", "PS5"], 900);
+		await kauf("E-AC", "PS4", "AutoChess");
+	}
+	const igdbAutoChess = () =>
+		fakeIgdb([
+			[
+				spielRoh({ id: 900, name: "Auto Chess", slug: "auto-chess", platforms: [48, 167] }),
+				spielRoh({ id: 901, name: "Auto Chess: Erfundene Beta", slug: "auto-chess-beta", platforms: [48], game_type: 1 }),
+			],
+		]).client;
+
+	it("Kandidaten nennen das Release der Kaufplattform, mit und ohne Kauf", async () => {
+		await autoChess();
+		// Ein zweites Spiel zum zweiten Kandidaten, ohne PS4-Release.
+		await spiel(2, "Auto Chess Beta", "auto chess beta", ["PS5"], 901);
+		const r = await ruf(app(igdbAutoChess), "/api/psn/kaeufe/kandidaten?entitlementId=E-AC&plattform=PS4");
+		expect(r.status).toBe(200);
+		expect(r.json.spielDa).toEqual([]);
+		expect(r.json.kandidaten.map((k: any) => [k.igdbId, k.spielId, k.releaseDa])).toEqual([
+			[900, 1, { releaseId: 10, hatKauf: false }],
+			[901, 2, null],
+		]);
+
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'nutzer')").run();
+		const mitKauf = await ruf(app(igdbAutoChess), "/api/psn/kaeufe/kandidaten?entitlementId=E-AC&plattform=PS4");
+		expect(mitKauf.json.kandidaten[0].releaseDa).toEqual({ releaseId: 10, hatKauf: true });
+	});
+
+	it("legt nur die Berechtigung an, erledigt Kauf und Wunsch, setzt die Marke - Rueckgaengig stellt alles her, das Release bleibt", async () => {
+		await autoChess();
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, game_id) VALUES (7, 'wunsch', 'offen', 1)"),
+			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (8, 'kauf', 'offen', 10)"),
+			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (9, 'backlog', 'offen', 10)"),
+			// Fremde Eintraege bleiben: anderes Release, anderes Spiel.
+			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (10, 'kauf', 'offen', 11)"),
+		]);
+		const vorher = await zaehlen();
+		const a = app();
+
+		const r = await ruf(a, "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", ziel: { art: "vermerken", releaseId: 10 } });
+		expect(r.status).toBe(200);
+		expect(r.json).toMatchObject({
+			art: "vermerken",
+			spielId: 1,
+			releaseId: 10,
+			plattform: "PS4",
+			titel: "Auto Chess",
+			schonKauf: false,
+			markiert: true,
+			absichtenErledigt: [
+				{ id: 7, art: "wunsch" },
+				{ id: 8, art: "kauf" },
+			],
+			aufListe: true,
+		});
+		expect(await env.DB.prepare("SELECT id, release_id, source, herkunft FROM digital_entitlement").all().then((x) => x.results)).toEqual([
+			{ id: r.json.berechtigungId, release_id: 10, source: "kauf", herkunft: "psn" },
+		]);
+		// Kein neues Release, keine Produkt-Id am vorhandenen.
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM release").first("n")).toBe(2);
+		expect(await env.DB.prepare("SELECT psn_product_id FROM release WHERE id = 10").first("psn_product_id")).toBeNull();
+		expect(await env.DB.prepare("SELECT GROUP_CONCAT(id || ':' || status) AS s FROM (SELECT id, status FROM plan_entry ORDER BY id)").first("s")).toBe(
+			"7:erledigt,8:erledigt,9:offen,10:offen",
+		);
+		expect(await env.DB.prepare("SELECT release_id FROM psn_purchase_open WHERE entitlement_id = 'E-AC'").first("release_id")).toBe(10);
+		expect((await ruf(a, "/api/psn/kaeufe-offen")).json.anzahl).toBe(0);
+		expect((await ereignisse()).map((e) => [e.kind, e.release_id, e.detail])).toEqual([
+			["berechtigung_angelegt", 10, "psn_kauf"],
+			["liste_eintrag_erledigt", null, "besitz"],
+			["liste_eintrag_erledigt", 10, "besitz"],
+		]);
+
+		// Ein zweites Vermerken desselben Kaufs: 409, nichts doppelt.
+		const zweit = await ruf(a, "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", ziel: { art: "vermerken", releaseId: 10 } });
+		expect(zweit.status).toBe(409);
+
+		// Rueckgaengig, wie die Oberflaeche es schickt: Eintraege oeffnen, dann zuruecknehmen.
+		for (const x of r.json.absichtenErledigt) expect((await ruf(a, `/api/plans/${x.id}`, "PATCH", { status: "offen" })).status).toBe(200);
+		const z = await ruf(a, "/api/psn/kaeufe/zuruecknehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", berechtigungId: r.json.berechtigungId });
+		expect(z.status).toBe(200);
+		expect(z.json).toEqual({ releaseId: 10, berechtigungEntfernt: true, geoeffnet: true });
+		expect(await zaehlen()).toEqual(vorher);
+		expect(await env.DB.prepare("SELECT id, platform FROM release ORDER BY id").all().then((x) => x.results)).toEqual([
+			{ id: 10, platform: "PS4" },
+			{ id: 11, platform: "PS5" },
+		]);
+		expect((await ereignisse("berechtigung_geloescht")).map((e) => [e.release_id, e.label, e.old_value, e.detail])).toEqual([
+			[10, "Auto Chess (PS4)", "kauf", "psn_kauf_zurueck"],
+		]);
+		expect((await ruf(a, "/api/psn/kaeufe-offen")).json.eintraege.map((e: any) => e.entitlementId)).toEqual(["E-AC"]);
+	});
+
+	it("traegt das Release schon 'kauf', wird nur markiert - und das Rueckgaengig laesst die alte Berechtigung stehen", async () => {
+		await autoChess();
+		const alt = await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'nutzer') RETURNING id").first<{ id: number }>();
+		await env.DB.prepare("INSERT INTO plan_entry (id, kind, status, game_id) VALUES (7, 'wunsch', 'offen', 1)").run();
+		const vorher = await zaehlen();
+		const a = app();
+
+		const r = await ruf(a, "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", ziel: { art: "vermerken", releaseId: 10 } });
+		expect(r.status).toBe(200);
+		expect(r.json).toMatchObject({ schonKauf: true, berechtigungId: null, markiert: true, absichtenErledigt: [] });
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM digital_entitlement").first("n")).toBe(1);
+		expect(await env.DB.prepare("SELECT status FROM plan_entry WHERE id = 7").first("status")).toBe("offen");
+		expect(await ereignisse()).toEqual([]);
+
+		// Die vorher vorhandene Berechtigung ist nicht die des Vermerks: 409, nichts entfernt.
+		const fremd = await ruf(a, "/api/psn/kaeufe/zuruecknehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", berechtigungId: alt!.id });
+		expect(fremd.status).toBe(409);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM digital_entitlement").first("n")).toBe(1);
+
+		const z = await ruf(a, "/api/psn/kaeufe/zuruecknehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", berechtigungId: null });
+		expect(z.json).toEqual({ releaseId: 10, berechtigungEntfernt: false, geoeffnet: true });
+		expect(await zaehlen()).toEqual(vorher);
+		expect(await ereignisse()).toEqual([]);
+	});
+
+	it("entfernt auch eine psn-Berechtigung nicht, die schon vor dem Vermerk da war", async () => {
+		// Die Ausnahme vom Loeschverbot gilt nur der eigenen Zeile des
+		// Vermerks - eine von Sony erkannte (Herkunft psn) an einem ANDEREN
+		// Release desselben Spiels bleibt, auch wenn ihre Id geschickt wird.
+		await autoChess();
+		const ps5 = await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (11, 'kauf', 'psn') RETURNING id").first<{ id: number }>();
+		const a = app();
+		const r = await ruf(a, "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", ziel: { art: "vermerken", releaseId: 10 } });
+		expect(r.json.berechtigungId).not.toBeNull();
+		const fremd = await ruf(a, "/api/psn/kaeufe/zuruecknehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", berechtigungId: ps5!.id });
+		expect(fremd.status).toBe(409);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM digital_entitlement").first("n")).toBe(2);
+		expect(await env.DB.prepare("SELECT release_id FROM psn_purchase_open WHERE entitlement_id = 'E-AC'").first("release_id")).toBe(10);
+	});
+
+	it("antwortet 409 bei falscher Plattform, ausgeblendetem Kauf; 404 ohne Release; 400 ohne releaseId - und schreibt nichts", async () => {
+		await autoChess();
+		await kauf("E-NF", "PS4", "Netflix");
+		await env.DB.prepare("INSERT INTO psn_purchase_hidden VALUES ('E-NF', 'PS4', 'Netflix', '2026-11-29')").run();
+		const a = app();
+		const vorher = await zaehlen();
+		const v = (entitlementId: string, ziel: unknown) => ruf(a, "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId, plattform: "PS4", ziel });
+
+		const falsch = await v("E-AC", { art: "vermerken", releaseId: 11 });
+		expect(falsch.status).toBe(409);
+		expect(falsch.json.fehler).toMatch(/PS5/);
+		expect((await v("E-AC", { art: "vermerken", releaseId: 999 })).status).toBe(404);
+		expect((await v("E-AC", { art: "vermerken" })).status).toBe(400);
+		expect((await v("E-NIX", { art: "vermerken", releaseId: 10 })).status).toBe(404);
+		const gesperrt = await v("E-NF", { art: "vermerken", releaseId: 10 });
+		expect(gesperrt.status).toBe(409);
+		expect(gesperrt.json.fehler).toMatch(/ausgeblendet/);
+		expect(await zaehlen()).toEqual(vorher);
+		expect(await ereignisse()).toEqual([]);
+
+		// Zuruecknehmen: ein fehlendes berechtigungId ist kein "keine", ein offener Kauf nicht vermerkt.
+		const z = (koerper: unknown) => ruf(a, "/api/psn/kaeufe/zuruecknehmen", "POST", koerper);
+		expect((await z({ entitlementId: "E-AC", plattform: "PS4" })).status).toBe(400);
+		expect((await z({ entitlementId: "E-AC", plattform: "PS4", berechtigungId: null })).status).toBe(409);
+		expect((await z({ entitlementId: "E-NIX", plattform: "PS4", berechtigungId: null })).status).toBe(404);
+		expect((await z({ entitlementId: "E-AC", plattform: "PC", berechtigungId: null })).status).toBe(400);
+		expect(await zaehlen()).toEqual(vorher);
 	});
 });

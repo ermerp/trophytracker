@@ -56,18 +56,32 @@ export async function absichtenFuerHuelle(
 	repos: Repositories,
 	ziele: ReadonlyArray<{ releaseId: number; gameId: number }>,
 ): Promise<Array<{ erledigen: PlanZeile[]; aufListe: boolean }>> {
-	const je = await repos.plan.offeneAnZielen([...ERLEDIGT_DURCH_BESITZ, ...LISTEN], ziele);
+	const je = await repos.plan.offeneAnZielen(ABSICHTEN_ARTEN, ziele);
 	const vergeben = new Set<number>();
-	return je.map((zeilen, i) => {
-		const erledigen = zeilen.filter(
-			(e) => (ERLEDIGT_DURCH_BESITZ as readonly string[]).includes(e.kind) && !vergeben.has(e.id),
-		);
-		erledigen.forEach((e) => vergeben.add(e.id));
-		return {
-			erledigen,
-			aufListe: zeilen.some((e) => (LISTEN as readonly string[]).includes(e.kind) && e.release_id === ziele[i].releaseId),
-		};
-	});
+	return je.map((zeilen, i) => absichtenAus(zeilen, ziele[i].releaseId, vergeben));
+}
+
+/** Die Arten, die `absichtenAus` lesen muss: was Besitz erledigt, und die Listen fuer `aufListe`. */
+export const ABSICHTEN_ARTEN = [...ERLEDIGT_DURCH_BESITZ, ...LISTEN] as const;
+
+/**
+ * Die Regel selbst, ohne Lesen: aus den offenen Eintraegen am Release und am
+ * Spiel (Arten `ABSICHTEN_ARTEN`) die zu erledigenden und `aufListe`. Fuer
+ * Schreiber, die die Eintraege in IHREM Lese-Batch holen - die Huelle oben
+ * und das Vermerken eines Kaufs (Nachtrag 18t-c). `vergeben`: Eintraege, die
+ * schon ein anderes Release derselben Aktion erledigt.
+ */
+export function absichtenAus(
+	zeilen: readonly PlanZeile[],
+	releaseId: number,
+	vergeben: Set<number> = new Set(),
+): { erledigen: PlanZeile[]; aufListe: boolean } {
+	const erledigen = zeilen.filter((e) => (ERLEDIGT_DURCH_BESITZ as readonly string[]).includes(e.kind) && !vergeben.has(e.id));
+	erledigen.forEach((e) => vergeben.add(e.id));
+	return {
+		erledigen,
+		aufListe: zeilen.some((e) => (LISTEN as readonly string[]).includes(e.kind) && e.release_id === releaseId),
+	};
 }
 
 type Koerper = Record<string, unknown>;
