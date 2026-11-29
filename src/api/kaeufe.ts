@@ -8,7 +8,7 @@ import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
 import { kandidatenSuchen, meldungFuer } from "../sync/igdb";
 import type { AppEnv } from "../types";
 import { kandidatAntwort, ohneZugang } from "./igdb";
-import { absichtenFuerHuelle } from "./ownership";
+import { ABSICHTEN_ARTEN, absichtenAus, absichtenFuerHuelle } from "./ownership";
 import { liesJson } from "./validierung";
 
 /**
@@ -27,6 +27,11 @@ import { liesJson } from "./validierung";
  * Berechtigung (CASCADE) und die angehaengte Liste (zurueck in die Zuordnung)
  * mit und oeffnet den Kauf wieder: `psn_purchase_open.release_id` ist
  * `ON DELETE SET NULL` (Migration 0043).
+ *
+ * Ausnahme seit Nachtrag 18t-c: Ein Kauf, der am VORHANDENEN Release vermerkt
+ * wurde (`ziel.art = 'vermerken'`), hat nichts Neues zum Loeschen - das
+ * Release stand schon da. Sein Rueckgaengig ist `POST /kaeufe/zuruecknehmen`
+ * (Berechtigung und Marke), davor dieselben `PATCH /api/plans/:id`.
  */
 
 type C = Context<AppEnv>;
@@ -145,15 +150,22 @@ export const kaeufeRoutes = new Hono<AppEnv>()
 		const schluessel = titelSchluessel(gefunden.begriff);
 		const kandidaten = ordneKandidaten(schluessel, [k.platform], gefunden.kandidaten);
 		const eindeutig = eindeutigerTreffer(schluessel, [k.platform], gefunden.kandidaten)?.igdbId ?? null;
-		const inSammlung = new Map(
-			(await c.var.repos.games.spieleNachIgdb(kandidaten.map((x) => x.igdbId))).map((z) => [z.igdb_id, z.game_id] as const),
+		// Je Kandidat das Spiel der Sammlung und, ob es auf der Plattform des
+		// Kaufs schon ein Release hat (Nachtrag 18t-c) - weiter EINE Abfrage,
+		// sie ersetzt den Lookup von 18t-b.
+		const inSammlung = await c.var.repos.kaeufe.kandidatenImBestand(
+			kandidaten.map((x) => x.igdbId),
+			k.platform,
 		);
 		return c.json({
 			titel: kauf.title_name,
 			plattform: k.platform,
 			begriff: gefunden.begriff,
 			weg: gefunden.weg,
-			kandidaten: kandidaten.map((x) => ({ ...kandidatAntwort(x), spielId: inSammlung.get(x.igdbId) ?? null })),
+			kandidaten: kandidaten.map((x) => {
+				const b = inSammlung.get(x.igdbId);
+				return { ...kandidatAntwort(x), spielId: b?.spielId ?? null, releaseDa: b?.releaseDa ?? null };
+			}),
 			eindeutig,
 			spielDa,
 			zweifel: zweifelAus(eindeutig, spielDa),
@@ -169,7 +181,14 @@ export const kaeufeRoutes = new Hono<AppEnv>()
 	 *   ergaenzt (wie `POST /api/games`);
 	 * - `{ art: 'neu', igdbId: null }` - ohne IGDB, nur auf ausdruecklichen
 	 *   Tipp. Ein FEHLENDES `igdbId` ist ein `400`, kein "ohne IGDB"
-	 *   (CLAUDE.md: fehlender Schluessel und `null` sind zweierlei).
+	 *   (CLAUDE.md: fehlender Schluessel und `null` sind zweierlei);
+	 * - `{ art: 'vermerken', releaseId }` (Nachtrag 18t-c) - das Spiel hat auf
+	 *   der Plattform des Kaufs SCHON ein Release (der Titelschluessel traf
+	 *   nicht, "AutoChess" gegen "Auto Chess"): nur die Berechtigung `kauf`
+	 *   und die Marke, siehe `vermerken` unten. Nur auf den Tipp des Nutzers
+	 *   an genau diesem Kandidaten - vorgewaehlt wie jeder Treffer nur, wenn
+	 *   er eindeutig ist (eine *Open Beta* traf am 29.11.2026 ein Spiel mit
+	 *   Release).
 	 *
 	 * Dazu in DEMSELBEN Batch: Berechtigung `kauf` mit erledigten Kauf- und
 	 * Wunscheintraegen (Abschnitt 5), Sonys Produkt-Id am Release, die eine
@@ -184,6 +203,8 @@ export const kaeufeRoutes = new Hono<AppEnv>()
 		if (!schluessel) return c.json({ fehler: "entitlementId und plattform (PS3, PS4, PS5, PSVITA) werden gebraucht." }, 400);
 		const ziel = k.ziel as Record<string, unknown> | null | undefined;
 		if (ziel === null || typeof ziel !== "object") return c.json({ fehler: "Feld 'ziel' fehlt." }, 400);
+
+		if (ziel.art === "vermerken") return vermerken(c, schluessel, ziel);
 
 		let lookup: { gameId: number } | { igdbId: number } | null;
 		let igdbId: number | null = null;
@@ -201,7 +222,7 @@ export const kaeufeRoutes = new Hono<AppEnv>()
 			}
 			lookup = igdbId === null ? null : { igdbId };
 		} else {
-			return c.json({ fehler: "ziel.art muss 'ergaenzen' oder 'neu' sein." }, 400);
+			return c.json({ fehler: "ziel.art muss 'ergaenzen', 'neu' oder 'vermerken' sein." }, 400);
 		}
 
 		const lage = await c.var.repos.kaeufe.uebernahmeLage(schluessel, lookup);
@@ -279,5 +300,87 @@ export const kaeufeRoutes = new Hono<AppEnv>()
 			},
 			201,
 		);
+	})
+
+	/**
+	 * Das Rueckgaengig des Vermerkens (Nachtrag 18t-c): `{ entitlementId,
+	 * plattform, berechtigungId }` - die Id aus der Antwort des Vermerkens,
+	 * `null`, wenn es keine neue Berechtigung anlegte (das Release trug
+	 * schon `kauf`). Ein FEHLENDES `berechtigungId` ist ein `400`: Es sagt
+	 * nicht "keine", es fehlt (CLAUDE.md). Entfernt nur diese Berechtigung
+	 * und die Marke; das Release bleibt. Ein Lese-, ein Schreib-Batch.
+	 *
+	 * Erreicht auch einen uebernommenen Kauf (neues Release); dort oeffnete
+	 * es nur die Marke, ohne etwas zu loeschen - die Oberflaeche ruft es nur
+	 * nach einem Vermerken, das Rueckgaengig des Uebernehmens ist das Loeschen.
+	 */
+	.post("/kaeufe/zuruecknehmen", async (c) => {
+		const k = await liesJson(c);
+		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
+		const schluessel = schluesselAus(k);
+		if (!schluessel) return c.json({ fehler: "entitlementId und plattform (PS3, PS4, PS5, PSVITA) werden gebraucht." }, 400);
+		if (!("berechtigungId" in k) || k.berechtigungId === undefined) {
+			return c.json({ fehler: "Feld 'berechtigungId' fehlt - null heißt „keine neu angelegt“." }, 400);
+		}
+		let berechtigungId: number | null = null;
+		if (k.berechtigungId !== null) {
+			berechtigungId = Number(k.berechtigungId);
+			if (!Number.isInteger(berechtigungId) || berechtigungId <= 0) return c.json({ fehler: "Feld 'berechtigungId' ist ungültig." }, 400);
+		}
+		const lage = await c.var.repos.kaeufe.zuruecknahmeLage(schluessel, berechtigungId);
+		if (!lage.kauf) return c.json({ fehler: "Kauf nicht gefunden." }, 404);
+		const releaseId = lage.kauf.release_id;
+		if (releaseId === null) return c.json({ fehler: "Dieser Kauf ist nicht vermerkt." }, 409);
+		if (berechtigungId !== null) {
+			const b = lage.berechtigung;
+			// Nur die eigene Zeile des Vermerkens: am markierten Release, Kauf, von PSN.
+			if (!b || b.release_id !== releaseId || b.source !== "kauf" || b.herkunft !== "psn") {
+				return c.json({ fehler: "Diese Berechtigung gehört nicht zu diesem Vermerk." }, 409);
+			}
+		}
+		const e = await c.var.repos.kaeufe.zuruecknehmen({ kauf: schluessel, releaseId, berechtigungId });
+		return c.json({ releaseId, berechtigungEntfernt: e.entfernt, geoeffnet: e.geoeffnet });
 	});
 
+/**
+ * Einen Kauf am VORHANDENEN Release vermerken (Nachtrag 18t-c). Prueft:
+ * Kauf da, offen, nicht ausgeblendet; Release da (404) und auf der
+ * Plattform des Kaufs (409). Traegt das Release schon `kauf`, wird nur die
+ * Marke gesetzt - keine zweite Berechtigung, kein Ereignis, nichts erledigt
+ * (es entsteht kein Besitz). Sonst `kauf` mit Herkunft `psn` und die
+ * erledigten Kauf- und Wunscheintraege (Abschnitt 5, dieselbe Regel wie
+ * `absichtenErledigen`). Ein Lese-, ein Schreib-Batch.
+ */
+async function vermerken(c: C, schluessel: KaufSchluessel, ziel: Record<string, unknown>) {
+	const releaseId = Number(ziel.releaseId);
+	if (!Number.isInteger(releaseId) || releaseId <= 0) return c.json({ fehler: "Feld 'ziel.releaseId' fehlt oder ist ungültig." }, 400);
+	const lage = await c.var.repos.kaeufe.vermerkLage(schluessel, releaseId, ABSICHTEN_ARTEN);
+	if (!lage.kauf) return c.json({ fehler: "Kauf nicht gefunden." }, 404);
+	if (lage.kauf.release_id !== null) return c.json({ fehler: "Dieser Kauf ist schon übernommen.", releaseId: lage.kauf.release_id }, 409);
+	if (lage.kauf.ausgeblendet === 1) return c.json({ fehler: "Dieser Kauf ist ausgeblendet - erst zurückholen." }, 409);
+	if (!lage.release) return c.json({ fehler: "Release nicht gefunden." }, 404);
+	if (lage.release.platform !== schluessel.platform) {
+		return c.json({ fehler: `Das Release ist für ${lage.release.platform}, der Kauf für ${schluessel.platform}.` }, 409);
+	}
+	const schonKauf = lage.release.kauf_id !== null;
+	const absichten = schonKauf ? { erledigen: [], aufListe: false } : absichtenAus(lage.absichten, releaseId);
+	const e = await c.var.repos.kaeufe.vermerken({
+		kauf: schluessel,
+		releaseId,
+		neueBerechtigung: !schonKauf,
+		erledigen: absichten.erledigen,
+	});
+	return c.json({
+		art: "vermerken",
+		spielId: lage.release.game_id,
+		releaseId,
+		plattform: schluessel.platform,
+		titel: lage.release.title,
+		schonKauf,
+		// Nur die NEU angelegte - das Rueckgaengig entfernt genau diese.
+		berechtigungId: e.berechtigungId,
+		markiert: e.markiert,
+		absichtenErledigt: absichten.erledigen.map((x) => ({ id: x.id, art: x.kind, titel: x.titel })),
+		aufListe: absichten.aufListe,
+	});
+}

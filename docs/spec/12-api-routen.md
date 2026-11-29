@@ -41,7 +41,9 @@ POST   /api/psn/kaeufe/ausblenden      { kaeufe: [{ entitlementId, plattform }] 
 POST   /api/psn/kaeufe/einblenden      dasselbe zurück, auch das Rückgängig des Ausblendens
 GET    /api/psn/kaeufe/kandidaten      ?entitlementId&plattform[&q] – IGDB-Kandidaten, `eindeutig`, `zweifel`
 POST   /api/psn/kaeufe/uebernehmen     { entitlementId, plattform, ziel: {art:'ergaenzen',gameId} |
-                                      {art:'neu',igdbId} | {art:'neu',igdbId:null} } – fehlendes igdbId 400
+                                      {art:'neu',igdbId} | {art:'neu',igdbId:null} | {art:'vermerken',releaseId} }
+                                      – fehlendes igdbId 400; Kandidaten tragen `releaseDa` (18t-c)
+POST   /api/psn/kaeufe/zuruecknehmen   { entitlementId, plattform, berechtigungId|null } – Rückgängig eines Vermerks
 
 GET    /api/plans?kind=wunsch|todo|backlog|kauf&status=offen|alle&sort=favorit|wertung|preis|titel|release|angelegt|position&favorit=1&plattform=PS4,PS5&suche=
                                       `richtung=auf|ab` nur, wenn sie von der natürlichen des Kriteriums

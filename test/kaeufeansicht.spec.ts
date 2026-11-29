@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
 	alleGewaehlt,
 	alleOderKeiner,
+	bestaetigung,
 	gesehenText,
 	gewaehlteKaeufe,
 	gewaehlterTreffer,
 	gruppen,
 	hauptwahl,
 	inPortionen,
+	istVermerk,
+	kandidatHinweis,
+	kandidatKnopf,
 	kaufKey,
 	mitPlatzhaltern,
 	offeneZahl,
@@ -15,8 +19,11 @@ import {
 	uebernahmeZurueck,
 	uebernommenText,
 	umschalten,
+	vermerktText,
+	vermerkZurueck,
 	type Platz,
 	type UebernahmeAntwort,
+	type VermerkAntwort,
 } from "../frontend/src/kaeufeansicht";
 
 /** Die Ansicht „Käufe ohne Spiel" (Stufe 18t-b) – nachgebaute Käufe, keine echten. */
@@ -207,5 +214,80 @@ describe("gesehenText", () => {
 		expect(gesehenText(["2026-11-29 12:00:00", null, "2026-11-22 12:00:00"], tag)).toBe("Zuerst gesehen zwischen 2026-11-22 und 2026-11-29.");
 		expect(gesehenText(["2026-11-29 12:00:00"], tag)).toBe("Zuerst gesehen am 2026-11-29.");
 		expect(gesehenText([null], tag)).toBeNull();
+	});
+});
+
+describe("Release schon da (Nachtrag 18t-c)", () => {
+	const g = (felder: Partial<Parameters<typeof kandidatKnopf>[0]> = {}) => ({ igdbId: 900, name: "Sternenwacht", spielId: null, releaseDa: null, ...felder });
+
+	it("Hauptknopf je Kandidat: vermerken, wenn das Spiel ein Release der Kaufplattform hat", () => {
+		const k = kandidatKnopf(g({ spielId: 3, releaseDa: { releaseId: 31, hatKauf: false } }), "PS4");
+		expect(k).toEqual({
+			art: "vermerken",
+			text: "Kauf am PS4-Release von Sternenwacht vermerken",
+			erklaerung: 'Das Release ist schon da; es bekommt die Berechtigung „Kauf".',
+			ziel: { art: "vermerken", releaseId: 31 },
+		});
+		expect(kandidatKnopf(g({ spielId: 3, releaseDa: { releaseId: 31, hatKauf: true } }), "PSVITA").erklaerung).toBe(
+			"Das Vita-Release ist schon als Kauf vermerkt – der Eintrag wird nur erledigt.",
+		);
+	});
+
+	it("ohne Release der Plattform: ergänzen am Spiel, sonst neu – beide über die IGDB-Id", () => {
+		const e = kandidatKnopf(g({ spielId: 3 }), "PS5");
+		expect([e.art, e.text, e.ziel]).toEqual(["ergaenzen", "Als PS5-Release zu Sternenwacht ergänzen", { art: "neu", igdbId: 900 }]);
+		const n = kandidatKnopf(g(), "PS4");
+		expect([n.art, n.text, n.ziel]).toEqual(["neu", "Als neues Spiel übernehmen", { art: "neu", igdbId: 900 }]);
+	});
+
+	it("der Hinweis am Kandidaten sagt, wohin der Kauf käme", () => {
+		expect(kandidatHinweis(g({ spielId: 3, releaseDa: { releaseId: 31, hatKauf: false } }), "PS4")).toBe(
+			"steht schon in der Sammlung mit PS4-Release – der Kauf wird dort vermerkt",
+		);
+		expect(kandidatHinweis(g({ spielId: 3, releaseDa: { releaseId: 31, hatKauf: true } }), "PS4")).toBe(
+			"steht schon in der Sammlung, das PS4-Release ist als Kauf vermerkt",
+		);
+		expect(kandidatHinweis(g({ spielId: 3 }), "PS4")).toBe("steht schon in der Sammlung – das Release kommt dorthin");
+		expect(kandidatHinweis(g(), "PS4")).toBeNull();
+	});
+
+	const vermerk = (felder: Partial<VermerkAntwort> = {}): VermerkAntwort => ({
+		art: "vermerken",
+		spielId: 3,
+		releaseId: 31,
+		plattform: "PS4",
+		titel: "Sternen Wacht",
+		schonKauf: false,
+		berechtigungId: 77,
+		markiert: true,
+		absichtenErledigt: [],
+		aufListe: false,
+		...felder,
+	});
+	const kauf = { entitlementId: "E-SW", plattform: "PS4", titel: "SternenWacht" };
+
+	it("Rückgängig: erst die Absichten öffnen, dann zurücknehmen – nie das Release löschen", () => {
+		const s = vermerkZurueck(vermerk({ absichtenErledigt: [{ id: 5, art: "wunsch", titel: "x" }] }), kauf);
+		expect(s).toEqual([
+			{ methode: "PATCH", pfad: "/api/plans/5", koerper: { status: "offen" } },
+			{ methode: "POST", pfad: "/api/psn/kaeufe/zuruecknehmen", koerper: { entitlementId: "E-SW", plattform: "PS4", berechtigungId: 77 } },
+		]);
+		expect(s.some((x) => x.methode === "DELETE")).toBe(false);
+		// Keine neue Berechtigung: null geht mit, ausdrücklich – nicht weggelassen.
+		const ohne = vermerkZurueck(vermerk({ berechtigungId: null, schonKauf: true }), kauf);
+		expect(ohne).toHaveLength(1);
+		expect(ohne[0].koerper).toHaveProperty("berechtigungId", null);
+	});
+
+	it("Bestätigung: Text und Rückweg je nach Antwort", () => {
+		expect(vermerktText(vermerk(), kauf.titel)).toBe('als Kauf am PS4-Release von „Sternen Wacht" vermerkt.');
+		expect(vermerktText(vermerk({ titel: "SternenWacht" }), kauf.titel)).toBe("als Kauf am PS4-Release vermerkt.");
+		expect(vermerktText(vermerk({ schonKauf: true }), kauf.titel)).toBe('war am PS4-Release von „Sternen Wacht" schon als Kauf vermerkt – erledigt.');
+		expect(vermerktText(vermerk({ absichtenErledigt: [{ id: 1, art: "kauf", titel: "x" }] }), kauf.titel)).toContain("von der Kaufliste erledigt");
+
+		expect(istVermerk(vermerk())).toBe(true);
+		expect(istVermerk(antwort())).toBe(false);
+		expect(bestaetigung(vermerk(), kauf).schritte.at(-1)?.pfad).toBe("/api/psn/kaeufe/zuruecknehmen");
+		expect(bestaetigung(antwort({ spielNeu: false }), kauf).schritte).toEqual([{ methode: "DELETE", pfad: "/api/releases/34" }]);
 	});
 });

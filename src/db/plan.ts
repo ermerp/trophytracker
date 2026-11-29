@@ -490,6 +490,24 @@ export class PlanRepository {
 		return ergebnisse.map((e) => e.results as PlanZeile[]);
 	}
 
+	/**
+	 * Dieselbe Auswahl als EINE Anweisung fuer einen fremden Lese-Batch, wenn
+	 * nur das Release bekannt ist (Nachtrag 18t-c: Kauf am vorhandenen Release
+	 * vermerken). Das Spiel kommt aus einer skalaren Unterabfrage ueber den
+	 * Primaerschluessel - sie steht als Vergleichswert im UNION-Zweig, nicht
+	 * im OR, und laesst idx_plan_game stehen (test/lesekosten.spec.ts).
+	 */
+	offeneAmReleaseAnweisung(kinds: readonly PlanArt[], releaseId: number): D1PreparedStatement {
+		const platzhalter = kinds.map(() => "?").join(", ");
+		return this.db
+			.prepare(
+				PLAN_AUSWAHL +
+					`WHERE pe.id IN (SELECT id FROM plan_entry WHERE release_id = ? AND status = 'offen' AND kind IN (${platzhalter}) ` +
+					`UNION SELECT id FROM plan_entry WHERE game_id = (SELECT game_id FROM release WHERE id = ?) AND status = 'offen' AND kind IN (${platzhalter})) ORDER BY pe.id`,
+			)
+			.bind(releaseId, ...kinds, releaseId, ...kinds);
+	}
+
 	private offeneAmZielAnweisung(kinds: readonly PlanArt[], releaseId: number | null, gameId: number | null): D1PreparedStatement {
 		const platzhalter = kinds.map(() => "?").join(", ");
 		// Art und Status stehen in den Unterabfragen: Als aeussere Bedingung liessen

@@ -5,21 +5,24 @@ import { stateNachFilter } from './filterverlauf'
 import {
   alleGewaehlt,
   alleOderKeiner,
+  bestaetigung,
   gesehenText,
   gewaehlteKaeufe,
   gewaehlterTreffer,
   gruppen,
   hauptwahl,
   inPortionen,
+  kandidatHinweis,
+  kandidatKnopf,
   kaufKey,
   mitPlatzhaltern,
   offeneZahl,
   stelleVon,
-  uebernahmeZurueck,
-  uebernommenText,
   umschalten,
+  type KandidatFelder,
   type Platz,
   type UebernahmeAntwort,
+  type VermerkAntwort,
   type Zeile,
 } from './kaeufeansicht'
 import { Kopfzeile } from './Kopfzeile'
@@ -162,14 +165,13 @@ export function Kaeufe() {
   /** Übernehmen: Die Bestätigung steht an der Stelle der Zeile, mit dem Rückweg aus der Antwort. */
   const uebernehmen = (z: Zeile<KaufOhneSpiel>, ziel: Record<string, unknown>) =>
     tue(async () => {
-      const a = await anfrage<UebernahmeAntwort>('/api/psn/kaeufe/uebernehmen', {
+      // Vermerken (Nachtrag 18t-c) läuft über dieselbe Route; die Antwort sagt, welcher Fall es war.
+      const a = await anfrage<UebernahmeAntwort | VermerkAntwort>('/api/psn/kaeufe/uebernehmen', {
         methode: 'POST',
         koerper: { ...schluessel(z.eintrag), ziel },
       })
       const stelle = stelleVon(zeilen, z.key)
-      setPlatz((m) =>
-        new Map(m).set(z.key, { art: 'gut', eintrag: z.eintrag, ...stelle, text: uebernommenText(a, z.eintrag.titel), spielId: a.spielId, schritte: uebernahmeZurueck(a) }),
-      )
+      setPlatz((m) => new Map(m).set(z.key, { art: 'gut', eintrag: z.eintrag, ...stelle, ...bestaetigung(a, z.eintrag) }))
       setAufgeklappt(null)
       setLeiste(null)
       await laden()
@@ -512,7 +514,7 @@ type KandidatenAntwort = {
   titel: string
   plattform: string
   begriff: string
-  kandidaten: Array<IgdbKandidat & { spielId: number | null }>
+  kandidaten: Array<IgdbKandidat & KandidatFelder>
   eindeutig: number | null
   spielDa: KaufSpielDa[]
   zweifel: boolean
@@ -639,6 +641,8 @@ function UebernahmeTafel({
   const kandidaten = antwort?.kandidaten ?? []
   const gewaehlt = antwort ? gewaehlterTreffer(antwort.eindeutig, wahl) : null
   const g = kandidaten.find((k) => k.igdbId === gewaehlt) ?? null
+  // Was der gewählte Treffer anbietet: vermerken, ergänzen oder neu (Nachtrag 18t-c).
+  const knopf = g ? kandidatKnopf(g, e.plattform) : null
   const suchfeld = sucheOffen || gesucht || (antwort !== null && kandidaten.length === 0) || fehler !== null
   // Ohne IGDB nur, wo die Suche nichts fand oder IGDB nicht antwortet – der
   // Tipp ist die ausdrückliche Anweisung (Entscheidung vom 29.11.2026).
@@ -668,7 +672,7 @@ function UebernahmeTafel({
                       {k.plattformen.length > 0 && ` · ${k.plattformen.map(plattformText).join(', ')}`}
                     </span>
                     {k.igdbId === antwort?.eindeutig && <span className="zeile">eindeutiger Treffer</span>}
-                    {k.spielId !== null && <span className="zeile">steht schon in der Sammlung – das Release kommt dorthin</span>}
+                    {kandidatHinweis(k, e.plattform) && <span className="zeile">{kandidatHinweis(k, e.plattform)}</span>}
                   </span>
                   <span className="scan-haken">{an && <Zeichen name="haken" groesse={20} strich={2} />}</span>
                 </button>
@@ -694,19 +698,10 @@ function UebernahmeTafel({
           </button>
         </form>
       )}
-      <button
-        type="button"
-        className="knopf gross betont"
-        disabled={!g || sperre}
-        onClick={() => g && uebernehmen({ art: 'neu', igdbId: g.igdbId })}
-      >
-        {!g ? 'Erst einen Treffer wählen' : g.spielId !== null ? `Als ${p}-Release zu ${g.name} ergänzen` : 'Als neues Spiel übernehmen'}
+      <button type="button" className="knopf gross betont" disabled={!knopf || sperre} onClick={() => knopf && uebernehmen(knopf.ziel)}>
+        {knopf ? knopf.text : 'Erst einen Treffer wählen'}
       </button>
-      <p className="still">
-        {g
-          ? `${g.spielId !== null ? `Ergänzt „${g.name}" um ein` : `Legt „${g.name}" mit`} ${p}-Release${g.spielId !== null ? '' : ' an'}, Berechtigung „Kauf". Wartet eine Trophäenliste mit gleichem Titel, wird sie angehängt.`
-          : 'Übernommen wird nur, was du wählst.'}
-      </p>
+      <p className="still">{knopf ? knopf.erklaerung : 'Übernommen wird nur, was du wählst.'}</p>
       {ohneIgdb && (
         <p className="still">
           Nicht dabei?{' '}

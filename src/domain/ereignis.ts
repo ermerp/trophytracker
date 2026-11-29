@@ -145,6 +145,7 @@ const ANLASS: Record<string, string> = {
 	psn: "von PSN erkannt",
 	kauf: "durch erledigten Kauf",
 	psn_kauf: "aus einem PSN-Kauf",
+	psn_kauf_zurueck: "Vermerk eines PSN-Kaufs zurückgenommen",
 };
 
 const EXEMPLAR_FELD: Record<string, string> = {

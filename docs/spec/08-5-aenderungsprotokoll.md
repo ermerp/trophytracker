@@ -42,7 +42,7 @@ statt zweier, weil es **eine** Entscheidung mit zwei Richtungen ist. Die Rückna
 set-basierter Schreiber und protokolliert per `INSERT … SELECT` **vor** dem DELETE – danach
 wäre der alte Wert fort.
 
-**`kauf_ausgeblendet` ebenso** (Stufe 18t-b, 7.7): beide Richtungen in einer Art, Quelle `nutzer`, ohne Spiel (`game_id` leer, Label „Rohtitel (Plattform)"); Ausblenden setzt `new_value='ausgeblendet'`, Zurückholen `old_value`. Übernehmen schreibt nur die Ereignisse der benutzten Schreibpfade, Anlass `psn_kauf` („aus einem PSN-Kauf").
+**`kauf_ausgeblendet` ebenso** (Stufe 18t-b, 7.7): beide Richtungen in einer Art, Quelle `nutzer`, ohne Spiel (`game_id` leer, Label „Rohtitel (Plattform)"); Ausblenden setzt `new_value='ausgeblendet'`, Zurückholen `old_value`. Übernehmen schreibt nur die Ereignisse der benutzten Schreibpfade, Anlass `psn_kauf` („aus einem PSN-Kauf"); das Zurücknehmen eines Vermerks (18t-c) schreibt `berechtigung_geloescht` mit Quelle `nutzer` an einer `psn`-Zeile, Anlass `psn_kauf_zurueck`, und ein Vermerk an einem Release mit schon vorhandenem `kauf` schreibt kein Ereignis.
 
 **Bewusst nicht protokolliert:** die To-Do-Reihenfolge (`neuOrdnen`), die Neuberechnung der Sortierschlüssel (abgeleitet), IGDB-Kandidaten und Suchstempel (Arbeitszustand), das Auffrischen von Cover, Wertung und Datum, die Zeilen eines Wunschlisten-Imports (Arbeitszustand – erst die Übernahme als `plan_entry` zählt) und die Sync-Läufe selbst (`psn_sync_run` ist deren Protokoll).
 
