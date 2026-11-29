@@ -353,9 +353,11 @@ export class GamesRepository {
 	/**
 	 * Zuordnung samt Protokoll (8.5): Das Ereignis entsteht nur, wenn die
 	 * Liste noch frei ist - dieselbe Bedingung wie das UPDATE, davor im Batch.
-	 * Eine automatische Zuordnung kommt vom Sync (7.2).
+	 * Eine automatische Zuordnung kommt vom Sync (7.2). Oeffentlich seit
+	 * Stufe 18t-b: Das Uebernehmen eines Kaufs haengt eine wartende Liste in
+	 * seinem Batch an.
 	 */
-	private zuordnungsStatements(npCommunicationId: string, releaseId: number, quelle: "automatisch" | "manuell"): D1PreparedStatement[] {
+	zuordnungsStatements(npCommunicationId: string, releaseId: number, quelle: "automatisch" | "manuell"): D1PreparedStatement[] {
 		return [
 			this.events.insertSelect(
 				"SELECT ?, r.game_id, r.id, g.title || ' (' || r.platform || ')', 'zugeordnet', 'matched_source', NULL, ?, t.title_name " +

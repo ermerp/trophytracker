@@ -74,10 +74,33 @@ export type BetriebAntwort = {
 	} | null
 }
 
-/** Was `GET /api/psn/kaeufe-offen` liefert (Stufe 18t, 7.7) – auch die Einstellungen lesen es. */
+/** Ein Spiel der Sammlung mit dem Titelschlüssel eines Kaufs, dem die Plattform des Kaufs fehlt (Stufe 18t-b). */
+export type KaufSpielDa = { spielId: number; titel: string; plattformen: string[]; igdbId: number | null }
+
+/** Ein Kauf ohne Spiel, offen oder ausgeblendet (Stufe 18t-b). */
+export type KaufOhneSpiel = {
+	entitlementId: string
+	plattform: string
+	titel: string
+	/** null bei einem ausgeblendeten Kauf, den Sony nicht mehr nennt. */
+	seit: string | null
+	konzept: boolean
+	ausgeblendet: boolean
+	ausgeblendetAm: string | null
+	spielDa: KaufSpielDa[]
+}
+
+/**
+ * Was `GET /api/psn/kaeufe-offen` liefert (Stufe 18t, 7.7) – auch die
+ * Einstellungen lesen es. `anzahl` und `eintraege` sind die offenen,
+ * nicht ausgeblendeten Käufe (seit 18t-b: „Spiel schon da“ zuerst, dann
+ * alphabetisch); `ausgeblendet` die zurückholbaren.
+ */
 export type OffeneKaeufe = {
 	anzahl: number
-	eintraege: Array<{ titel: string; plattform: string; seit: string; konzept: boolean }>
+	ausgeblendetAnzahl: number
+	eintraege: KaufOhneSpiel[]
+	ausgeblendet: KaufOhneSpiel[]
 }
 
 /** Der Anker der Liste in den Einstellungen – der Posten verlinkt dorthin. */

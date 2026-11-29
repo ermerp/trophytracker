@@ -147,8 +147,25 @@ export class IgdbRepository {
 		/** Fuer das Protokoll (8.5): 'import', wenn der Wunschlisten-Import verknuepft. */
 		anlass: EreignisQuelle = quelleAusMatch(quelle, "igdb"),
 	): Promise<boolean> {
+		const [, , update] = await this.db.batch(this.verknuepfenAnweisungen(gameId, m, quelle, anlass));
+		return (update.meta.changes ?? 0) > 0;
+	}
+
+	/**
+	 * Die vier Anweisungen einer Verknuepfung, das UPDATE an Index 2 - fuer
+	 * `verknuepfen` und fuer das Uebernehmen eines Kaufs ohne Spiel (Stufe
+	 * 18t-b), das sie in SEINEN Batch legt: hinter das Spiel, das dort
+	 * entsteht, und hinter die angehaengte Trophaeenliste, damit die Titelregel
+	 * (OHNE_LISTE) den Stand nach dem Anhaengen sieht.
+	 */
+	verknuepfenAnweisungen(
+		gameId: number,
+		m: IgdbMetadaten,
+		quelle: Verknuepfungsquelle,
+		anlass: EreignisQuelle = quelleAusMatch(quelle, "igdb"),
+	): D1PreparedStatement[] {
 		const titel = anzeigeTitel(m.name);
-		const [, , update] = await this.db.batch([
+		return [
 			this.events.statement({
 				source: anlass,
 				kind: "igdb_verknuepft",
@@ -193,8 +210,7 @@ export class IgdbRepository {
 					gameId,
 				),
 			this.db.prepare("DELETE FROM igdb_candidate WHERE game_id = ?").bind(gameId),
-		]);
-		return (update.meta.changes ?? 0) > 0;
+		];
 	}
 
 	/** Kein Release des Spiels traegt eine Trophaeenliste (Index-Lookups ueber release.game_id und trophy_progress.release_id). */

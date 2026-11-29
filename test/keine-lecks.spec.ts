@@ -203,6 +203,14 @@ const IGDB_ROUTEN = (app: ReturnType<typeof createApp>) => [
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ aktion: "igdb", igdbId: 1001 }),
 	}),
+	// Stufe 18t-b: Kaeufe ohne Spiel - der Kauf entsteht im beforeEach.
+	ruf(app, "/api/psn/kaeufe/kandidaten?entitlementId=E-ERFUNDEN&plattform=PS4"),
+	ruf(app, "/api/psn/kaeufe/kandidaten?entitlementId=E-ERFUNDEN&plattform=PS4&q=bloodborne"),
+	ruf(app, "/api/psn/kaeufe/uebernehmen", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", ziel: { art: "neu", igdbId: 1001 } }),
+	}),
 ];
 
 /** PSN-Client, der ueberall scheitert - fuer die Fehlerpfade. */
@@ -280,6 +288,14 @@ beforeEach(async () => {
 		env.DB.prepare("DELETE FROM plan_entry"),
 		env.DB.prepare("DELETE FROM game"),
 		env.DB.prepare("DELETE FROM release"),
+		// Ein Kauf ohne Spiel (Stufe 18t-b), damit Kandidaten und Uebernehmen
+		// bis zu IGDB kommen - sonst antworten sie 404 und pruefen nichts.
+		env.DB.prepare("DELETE FROM psn_purchase_hidden"),
+		env.DB.prepare("DELETE FROM psn_purchase_open"),
+		env.DB.prepare(
+			"INSERT INTO psn_purchase_open (entitlement_id, platform, title_name, first_seen_at, last_seen_at) " +
+				"VALUES ('E-ERFUNDEN', 'PS4', 'Bloodborne Erfunden', '2026-11-29 01:00:00', '2026-11-29 01:00:00')",
+		),
 		env.DB.prepare(
 			"INSERT INTO game (id, title, sort_title, store_concept_id) VALUES (1, 'Bloodborne', 'bloodborne', '1')",
 		),
@@ -336,8 +352,25 @@ describe("Dichtheitsprüfung", () => {
 			}),
 			await ruf(app, "/api/sync", { method: "POST" }),
 			await ruf(app, "/api/sync/status"),
-			// Die Kaeufe ohne Spiel in der Sammlung (Stufe 18t).
+			// Die Kaeufe ohne Spiel in der Sammlung (Stufe 18t), seit 18t-b mit
+			// Ausblenden, Zurueckholen und Uebernehmen.
 			await ruf(app, "/api/psn/kaeufe-offen"),
+			await ruf(app, "/api/psn/kaeufe/ausblenden", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ kaeufe: [{ entitlementId: "E-ERFUNDEN", plattform: "PS4" }] }),
+			}),
+			await ruf(app, "/api/psn/kaeufe/einblenden", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ kaeufe: [{ entitlementId: "E-ERFUNDEN", plattform: "PS4" }] }),
+			}),
+			await ruf(app, "/api/psn/kaeufe/kandidaten?entitlementId=E-ERFUNDEN&plattform=PS4"),
+			await ruf(app, "/api/psn/kaeufe/uebernehmen", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ entitlementId: "E-ERFUNDEN", plattform: "PS4", ziel: { art: "neu", igdbId: 1001 } }),
+			}),
 			// Die Betriebswarnungen (Stufe 18m) tragen die Meldung des Nachtlaufs.
 			await ruf(app, "/api/betrieb/warnungen"),
 			await ruf(app, "/api/health"),

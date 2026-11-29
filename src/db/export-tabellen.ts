@@ -39,7 +39,8 @@
  * - `psn_purchase_open` - Kaeufe ohne Spiel in der Sammlung (Migration 0040,
  *   Stufe 18t). Abgeleitet wie `igdb_candidate`: keine Entscheidung des
  *   Nutzers, und der naechste Lauf der Kaufliste stellt sie vollstaendig
- *   wieder her. Verloren ginge nur `first_seen_at`.
+ *   wieder her. Verloren ginge nur `first_seen_at` - und seit Migration 0043
+ *   die Marke `release_id` eines uebernommenen Kaufs.
  */
 export const EXPORT_TABELLEN = [
 	"game",
@@ -59,6 +60,10 @@ export const EXPORT_TABELLEN = [
 	// (14.2). Ohne sie waeren nach einer Wiederherstellung alle verworfenen
 	// Angebote wieder die guenstigsten.
 	"market_offer_verworfen",
+	// Die ausgeblendeten Kaeufe ohne Spiel (Migration 0043, Stufe 18t-b) -
+	// aus demselben Grund wie die Sperrliste davor: eine Entscheidung des
+	// Nutzers, die kein Lauf der Kaufliste zurueckbringt.
+	"psn_purchase_hidden",
 	"price_snapshot",
 	// Die Meldungen des Preisalarms (Migration 0037). Exportiert, weil das
 	// Quittieren eine Handlung des Nutzers ist: Ohne sie stuenden nach einer

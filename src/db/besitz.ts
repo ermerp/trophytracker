@@ -20,14 +20,6 @@ export type OffenerKauf = {
 	titleId: string | null;
 };
 
-/** Was `GET /api/psn/kaeufe-offen` je Kauf zeigt - die Kennungen bleiben im Haus. */
-export type OffenerKaufZeile = {
-	title_name: string;
-	platform: string;
-	first_seen_at: string;
-	hat_konzept: number;
-};
-
 /**
  * Spielzeit und digitaler Besitz aus PSN (Abschnitt 7.7, Stufe 18c).
  *
@@ -53,11 +45,6 @@ export type GespielterTitel = {
 
 /** Am Ende eines vollstaendigen Laufs: was seit Laufbeginn nicht mehr kam (Stufe 18t). */
 export const UNGESEHENE_KAEUFE_LOESCHEN_SQL = "DELETE FROM psn_purchase_open WHERE last_seen_at < ?";
-
-/** Die Liste der offenen Kaeufe - exportiert, damit die Messung dieselbe Abfrage nimmt. */
-export const OFFENE_KAEUFE_SQL =
-	"SELECT title_name, platform, first_seen_at, concept_id IS NOT NULL AS hat_konzept " +
-	"FROM psn_purchase_open ORDER BY first_seen_at DESC, title_name";
 
 export class BesitzRepository {
 	constructor(
@@ -285,15 +272,6 @@ export class BesitzRepository {
 			raus.push(this.db.prepare(UNGESEHENE_KAEUFE_LOESCHEN_SQL).bind(o.ungesehenVor));
 		}
 		return raus;
-	}
-
-	/**
-	 * Die offenen Kaeufe fuer Glocke und Einstellungen (Stufe 18t). Die Tabelle
-	 * ist klein - Kaeufe ohne Release, nie PS Plus -, gelesen wird sie ganz.
-	 */
-	async offeneKaeufe(): Promise<OffenerKaufZeile[]> {
-		const { results } = await this.db.prepare(OFFENE_KAEUFE_SQL).all<OffenerKaufZeile>();
-		return results;
 	}
 
 	/**

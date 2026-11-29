@@ -23,7 +23,7 @@ const D1_ZEITPUNKT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
  * der Datenbank - die Anwendung bleibt ohne IGDB benutzbar.
  */
 
-function kandidatAntwort(k: IgdbKandidat) {
+export function kandidatAntwort(k: IgdbKandidat) {
 	return {
 		igdbId: k.igdbId,
 		name: k.name,

@@ -346,26 +346,48 @@ export class OwnershipRepository {
 		source: DigitaleQuelle,
 		acquiredAt: string | null = null,
 	): Promise<{ id: number } | null> {
-		const [, eingefuegt] = await this.db.batch([
+		const [, eingefuegt] = await this.db.batch(this.berechtigungAnweisungen(releaseId, source, acquiredAt));
+		const r = eingefuegt.results[0] as { id: number } | undefined;
+		return r ?? null;
+	}
+
+	/**
+	 * Die zwei Anweisungen einer neuen Berechtigung - fuer `addDigitalEntitlement`
+	 * und fuer das Uebernehmen eines Kaufs ohne Spiel (Stufe 18t-b), das sie in
+	 * SEINEN Batch legt, hinter das Release, das im selben Batch entsteht.
+	 * Reihenfolge: das Protokoll mit derselben Bedingung wie das OR IGNORE
+	 * (UNIQUE release_id, source), dann der INSERT mit `RETURNING id`.
+	 *
+	 * `herkunft = 'psn'` nur, wenn Sony den Kauf genannt hat: Eine solche Zeile
+	 * ist nicht von Hand loeschbar (`deleteDigitalEntitlement`), weil der
+	 * naechste Lauf der Kaufliste sie ohnehin wieder anlegte (7.7).
+	 */
+	berechtigungAnweisungen(
+		releaseId: number,
+		source: DigitaleQuelle,
+		acquiredAt: string | null = null,
+		herkunft: "nutzer" | "psn" = "nutzer",
+		anlass: string | null = null,
+	): D1PreparedStatement[] {
+		return [
 			// Protokoll (8.5) nur, wenn die Zeile auch entsteht - dieselbe
 			// Bedingung wie das OR IGNORE (UNIQUE release_id, source).
 			this.events.insertSelect(
-				"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_angelegt', 'source', NULL, ?, NULL " +
+				"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_angelegt', 'source', NULL, ?, ? " +
 					"FROM release r JOIN game g ON g.id = r.game_id WHERE r.id = ? " +
 					"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = ?)",
 				source,
+				anlass,
 				releaseId,
 				source,
 			),
 			this.db
 				.prepare(
-					"INSERT OR IGNORE INTO digital_entitlement (release_id, source, acquired_at) " +
-						"VALUES (?, ?, ?) RETURNING id",
+					"INSERT OR IGNORE INTO digital_entitlement (release_id, source, acquired_at, herkunft) " +
+						"VALUES (?, ?, ?, ?) RETURNING id",
 				)
-				.bind(releaseId, source, acquiredAt),
-		]);
-		const r = eingefuegt.results[0] as { id: number } | undefined;
-		return r ?? null;
+				.bind(releaseId, source, acquiredAt, herkunft),
+		];
 	}
 
 	/**

@@ -11,6 +11,7 @@ import { importRoutes } from "./api/imports";
 import { gapRoutes } from "./api/gaps";
 import { marktRoutes } from "./api/markt";
 import { backlogCandidateRoutes, planRoutes, purchaseCandidateRoutes, upcomingRoutes } from "./api/plans";
+import { kaeufeRoutes } from "./api/kaeufe";
 import { psnRoutes } from "./api/psn";
 import { releaseRoutes } from "./api/releases";
 import { reviewRoutes } from "./api/review";
@@ -98,6 +99,8 @@ export function createApp(
 	app.route("/api/preisalarme", preisalarmRoutes);
 	app.route("/api/physical-copies", physicalCopyRoutes);
 	app.route("/api/digital-entitlements", digitalEntitlementRoutes);
+	// Kaeufe ohne Spiel (Stufe 18t-b) vor den uebrigen PSN-Routen.
+	app.route("/api/psn", kaeufeRoutes);
 	app.route("/api", psnRoutes);
 
 	return app;

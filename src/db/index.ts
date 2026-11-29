@@ -7,6 +7,7 @@ import { ExportRepository } from "./export";
 import { GamesRepository } from "./games";
 import { GapsRepository } from "./gaps";
 import { IgdbRepository } from "./igdb";
+import { KaeufeRepository } from "./kaeufe";
 import { Kopplung } from "./kopplung";
 import { MarktRepository } from "./markt";
 import { BesitzRepository } from "./besitz";
@@ -71,6 +72,9 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		betrieb: new BetriebRepository(db, { sync, credentials, igdb }),
 		ownership,
 		besitz: new BesitzRepository(db, events),
+		// Kaeufe ohne Spiel (Stufe 18t-b): legt seine Statements aus denen von
+		// Spiel, IGDB, Besitz und Listen in EINEN Batch.
+		kaeufe: new KaeufeRepository(db, events, games, igdb, ownership, plan),
 		plan,
 		playStatus,
 		kopplung,

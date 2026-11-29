@@ -51,6 +51,7 @@ export const EREIGNIS_ARTEN = [
 	"igdb_abgelehnt",
 	"erschienen",
 	"angebot_verworfen",
+	"kauf_ausgeblendet",
 ] as const;
 export type EreignisArt = (typeof EREIGNIS_ARTEN)[number];
 
@@ -143,6 +144,7 @@ const ANLASS: Record<string, string> = {
 	scan: "per Barcode",
 	psn: "von PSN erkannt",
 	kauf: "durch erledigten Kauf",
+	psn_kauf: "aus einem PSN-Kauf",
 };
 
 const EXEMPLAR_FELD: Record<string, string> = {
@@ -267,6 +269,15 @@ export function beschreibeEreignis(e: Ereignis): string {
 			return e.new_value === null
 				? mitDetail(`Verworfenes Angebot zurückgenommen: ${wert(e.old_value)}`, e.detail)
 				: mitDetail(`Angebot verworfen: ${wert(e.new_value)}`, e.detail);
+		/**
+		 * Kaeufe ohne Spiel (Stufe 18t-b): ausblenden und zurueckholen. Wie
+		 * beim Angebot EINE Art fuer beide Richtungen; die Richtung steht in
+		 * den Werten. Das Ereignis haengt an keinem Spiel - der Kauf hat
+		 * keines, sonst stuende er nicht in der Liste -, das Label nennt Sonys
+		 * Rohnamen mit Plattform.
+		 */
+		case "kauf_ausgeblendet":
+			return e.new_value === null ? "Ausgeblendeten Kauf ohne Spiel zurückgeholt" : "Kauf ohne Spiel ausgeblendet";
 	}
 }
 
