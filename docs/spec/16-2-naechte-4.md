@@ -107,7 +107,7 @@ dreimal `anmeldung=refresh` (00:00, 00:55, 01:45). Ausgewertet am 29.11.2026 um 
   kostenlos spielbare, 14 Demos und Betas, 13 Apps und Videos, 2 Beigaben (Soundtrack, Artbook). **5 der 62
   haben ein Spiel mit gleichem Titelschlüssel auf einer anderen Plattform** (drei PS4-Käufe zu einem
   PS5-Release, je einer zu PS3 und Vita), keiner passt zu der einen wartenden Trophäenliste. Folgen für 18t-b in
-  [16-2-offene-stufen.md](16-2-offene-stufen.md).
+  [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md).
 - **Spielzeit** wieder als Volllauf (`lauf=neu`), 15 und 18 ms – der offene Punkt Spielzeit-Spitze.
 - **Wartung:** `jahre` 8 ms, `igdb_physisch` 6 ms (1 angefragt, 0 gesetzt), Leerlauf 1–6.
 
