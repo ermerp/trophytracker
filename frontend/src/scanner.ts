@@ -302,6 +302,16 @@ export function reihenName(name: string): string {
 }
 
 /**
+ * Von einem schon erfassten Spiel aus (Nachtrag f1j) sucht man meist die
+ * Collection: Bundles stehen dann vorn, sonst bleibt die Reihenfolge der
+ * Suche (`ordneKandidaten` im Worker). Der erste Treffer ist vorgewählt –
+ * ein Tipp weniger.
+ */
+export function bundlesZuerst<K extends { typ: string | null }>(treffer: readonly K[]): K[] {
+  return [...treffer.filter((k) => istBundle(k.typ)), ...treffer.filter((k) => !istBundle(k.typ))]
+}
+
+/**
  * Der Suchbegriff für IGDB von einem schon erfassten Spiel aus („+ weiteres
  * Spiel dieser Hülle" → „Bei IGDB suchen", Nachtrag f1j): die Reihe, damit
  * die Collection unter den Treffern steht – ohne eine Angabe in Klammern am
@@ -327,8 +337,12 @@ export function bundleHinweis(l: BundleLage): string {
   if (l.spiele === 0 && (l.fehlend ?? 0) > 0) return `Keines der ${l.imBundle} Spiele steht in deiner Sammlung – kreuz an, was auf der Disc ist.`
   if (l.spiele === 0) return `Keines der ${l.imBundle} Spiele steht in deiner Sammlung – such sie hier.`
   const anteil = `${l.spiele} von ${l.imBundle} Spielen in deiner Sammlung`
-  if (l.gewaehlt === 0) return `${anteil}, auf ${l.plattform === 'PSVITA' ? 'Vita' : l.plattform} schon im Regal.`
-  return `${anteil}.`
+  // Die fehlenden stehen unter der Suche, auf dem Handy oft erst nach dem
+  // Scrollen in der Karte – der Satz sagt, dass dort noch etwas kommt (f1j).
+  const n = l.fehlend ?? 0
+  const unten = n > 0 ? ` – ${n} ${n === 1 ? 'weiteres' : 'weitere'} unten.` : '.'
+  if (l.gewaehlt === 0) return `${anteil}, auf ${l.plattform === 'PSVITA' ? 'Vita' : l.plattform} schon im Regal${unten}`
+  return `${anteil}${unten}`
 }
 
 // --- Der Rahmen des Kamerabilds --------------------------------------------------

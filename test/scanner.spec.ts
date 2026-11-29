@@ -6,6 +6,7 @@ import {
 	anderePlattformen,
 	bundleHinweis,
 	bundleVorwahl,
+	bundlesZuerst,
 	istBundle,
 	reihenName,
 	erfassungAus,
@@ -546,6 +547,18 @@ describe("Collections vollstaendig (Nachtrag f1j)", () => {
 		expect(bundleHinweis({ art: "inhalt", imBundle: 3, spiele: 0, gewaehlt: 0, plattform: "PS4", fehlend: 3 })).toBe(
 			"Keines der 3 Spiele steht in deiner Sammlung – kreuz an, was auf der Disc ist.",
 		);
-		expect(bundleHinweis({ art: "inhalt", imBundle: 3, spiele: 2, gewaehlt: 2, plattform: "PS4", fehlend: 1 })).toBe("2 von 3 Spielen in deiner Sammlung.");
+		expect(bundleHinweis({ art: "inhalt", imBundle: 3, spiele: 2, gewaehlt: 2, plattform: "PS4", fehlend: 1 })).toBe("2 von 3 Spielen in deiner Sammlung – 1 weiteres unten.");
+		expect(bundleHinweis({ art: "inhalt", imBundle: 8, spiele: 2, gewaehlt: 0, plattform: "PS3", fehlend: 6 })).toBe("2 von 8 Spielen in deiner Sammlung, auf PS3 schon im Regal – 6 weitere unten.");
+	});
+
+	it("bundlesZuerst stellt Collections vor die Einzelspiele, sonst bleibt die Reihenfolge", () => {
+		const t = [
+			{ id: 1, typ: "Hauptspiel" },
+			{ id: 2, typ: "Bundle" },
+			{ id: 3, typ: null },
+			{ id: 4, typ: "Bundle" },
+		];
+		expect(bundlesZuerst(t).map((x) => x.id)).toEqual([2, 4, 1, 3]);
+		expect(bundlesZuerst([])).toEqual([]);
 	});
 });

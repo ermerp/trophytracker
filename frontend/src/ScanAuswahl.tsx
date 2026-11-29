@@ -37,6 +37,7 @@ export function ScanAuswahl({
   laeuft,
   wahl,
   vorgegeben,
+  anderswo = [],
   onUmschalten,
 }: {
   ean: string
@@ -47,6 +48,8 @@ export function ScanAuswahl({
   laeuft: boolean
   /** Die gewählten Spiele dieser Hülle. */
   wahl: readonly HuellenWahl[]
+  /** Spiele, die die Karte an anderer Stelle zeigt (die fehlenden einer Collection, Nachtrag f1j) – nicht noch einmal unter „Gewählt". */
+  anderswo?: readonly number[]
   onUmschalten: (w: HuellenWahl) => void
 }) {
   const [suchtext, setSuchtext] = useState(vorgabe)
@@ -78,7 +81,7 @@ export function ScanAuswahl({
   const sichtbar: readonly SuchSpiel[] | null = suchtext.trim() === '' ? (vorgegeben ?? null) : spiele
   const gewaehlt = (spielId: number, ziel: HuellenWahl['ziel']) => wahl.some((w) => w.spielId === spielId && gleichesZiel(w.ziel, ziel))
   /** Gewählte Spiele, die die aktuelle Suche nicht zeigt – sonst sähe man sie nicht mehr. */
-  const ausserhalb = wahl.filter((w) => !sichtbar?.some((s) => s.id === w.spielId))
+  const ausserhalb = wahl.filter((w) => !sichtbar?.some((s) => s.id === w.spielId) && !anderswo.includes(w.spielId))
 
   return (
     <div className="scan-suche">

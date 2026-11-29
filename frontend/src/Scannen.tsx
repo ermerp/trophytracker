@@ -11,6 +11,7 @@ import {
   PLATTFORM_FOLGE,
   anderePlattformen,
   bundleHinweis,
+  bundlesZuerst,
   bundleVorwahl,
   erfassungAus,
   fehlendWahl,
@@ -20,6 +21,7 @@ import {
   igdbVorgabe,
   istBundle,
   kandidatenOrdnen,
+  neuesSpielId,
   rahmenFuer,
   reihenName,
   scanZurueck,
@@ -1046,6 +1048,7 @@ function SuchKarte({
         laeuft={laeuft}
         wahl={wahl}
         vorgegeben={huelle && huelle.spiele.length > 0 ? huelle.spiele : undefined}
+        anderswo={huelle ? huelle.fehlend.map((f) => f.gleichnamig?.spielId ?? neuesSpielId(f.igdbId)) : undefined}
         onUmschalten={(w) => setWahl((alt) => wahlUmschalten(alt, w))}
       />
       {huelle && huelle.fehlend.length > 0 && (
@@ -1294,9 +1297,10 @@ function NeuKarte({
     setSucht(true)
     setSuchfehler(null)
     try {
-      const antwort = await anfrage<{ treffer: IgdbKandidat[] }>(`/api/igdb/search?q=${encodeURIComponent(text.trim())}&plattformen=`)
-      setTreffer(antwort.treffer)
-      setGewaehlt(antwort.treffer[0]?.igdbId ?? null)
+      const roh = await anfrage<{ treffer: IgdbKandidat[] }>(`/api/igdb/search?q=${encodeURIComponent(text.trim())}&plattformen=`)
+      const liste = vorgabe ? bundlesZuerst(roh.treffer) : roh.treffer
+      setTreffer(liste)
+      setGewaehlt(liste[0]?.igdbId ?? null)
     } catch (f) {
       setSuchfehler(meldungAus(f, 'Suche fehlgeschlagen.'))
       setTreffer([])
@@ -1382,7 +1386,8 @@ function NeuKarte({
             optionen={PLATTFORMEN.map((p) => ({ wert: p, text: `„${begriff.trim()}" als ${p} anlegen` }))}
             onWahl={(p) => a.anlegen({ titel: begriff.trim() }, false, p)}
           />
-          <Leise onClick={() => onModus('suche')}>In Sammlung suchen</Leise>
+          {/* Beim Anhängen zurück in die Mehrfachwahl, sonst in die Suche, die umhängt (Nachtrag f1j). */}
+          <Leise onClick={() => onModus(vorgabe ? 'weitere' : 'suche')}>In Sammlung suchen</Leise>
         </>
       }
     >
@@ -1393,9 +1398,11 @@ function NeuKarte({
             ? `Kein Titel von eBay: ${online.grund}`
             : online?.art === 'da' && online.o.titel === null
               ? 'eBay kennt diesen Code nicht.'
-              : titel
-                ? <>{t.angebot && online === null ? 'Händler' : 'eBay'}: <b>„{titel}"</b> – nicht in deiner Sammlung.</>
-                : 'Titel bei IGDB suchen.'}
+              : online === null && !t.angebot && vorgabe
+                ? 'Weiteres Spiel oder die Collection bei IGDB suchen.'
+                : titel
+                  ? <>{t.angebot && online === null ? 'Händler' : 'eBay'}: <b>„{titel}"</b> – nicht in deiner Sammlung.</>
+                  : 'Titel bei IGDB suchen.'}
       </p>
       <form
         className="scan-suchzeile"
