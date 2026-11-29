@@ -448,7 +448,7 @@ describe("Dichtheitsprüfung", () => {
 				body: JSON.stringify({ discFassung: "nein" }),
 			}),
 			await ruf(app, "/api/export/luecken.csv"),
-			// Barcode (Stufe 17): Treffer, offener Scan, Zuordnen und die Fehlerpfade.
+			// Barcode (Stufe 17): Treffer, unbekannter Code, Zuordnen und die Fehlerpfade.
 			await ruf(app, "/api/scan", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -459,7 +459,6 @@ describe("Dichtheitsprüfung", () => {
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ ean: "4006381333913" }),
 			}),
-			await ruf(app, "/api/scan/unresolved"),
 			// Stufe 17c: die Live-Aufloesung, Erfolg und Fehlerpfade.
 			await ruf(app, "/api/scan/4006381333931/online"),
 			await ruf(app, "/api/scan/4006381333931/assign", {
@@ -473,7 +472,6 @@ describe("Dichtheitsprüfung", () => {
 				body: JSON.stringify({ spielId: 999, plattform: "PS4" }),
 			}),
 			await ruf(app, "/api/scan/4006381333931", { method: "DELETE" }),
-			await ruf(app, "/api/scan/unresolved/4006381333931", { method: "DELETE" }),
 			await ruf(app, "/api/deviations"),
 			await ruf(app, "/api/review/queue"),
 			await ruf(app, "/api/review/progress"),

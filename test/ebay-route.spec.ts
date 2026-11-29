@@ -8,7 +8,8 @@ import { fakeFetch, jsonAntwort } from "./psn-fake";
 /**
  * GET /api/scan/:ean/online - der Code wird beim Scannen live aufgeloest
  * (Stufe 17c, Abschnitt 9.2). Geprueft wird der Vorschlag, nicht eine
- * Zuordnung: Geschrieben wird ausschliesslich der Titel am offenen Scan.
+ * Zuordnung: Die Route schreibt nichts (seit Stufe 17d auch keinen Titel
+ * mehr - die Tabelle der offenen Scans fasst seit Nachtrag f1k kein Code an).
  */
 
 const psnStumm = () => erstellePsnClient(fakeFetch([]).fetch);
@@ -24,20 +25,11 @@ async function spiel(id: number, titel: string, plattformen: string[]) {
 	}
 }
 
-const offenerScan = (ean: string) =>
-	env.DB.prepare("SELECT title_raw, title_source, checked_at FROM unresolved_scan WHERE ean = ?").bind(ean).first<{
-		title_raw: string | null;
-		title_source: string | null;
-		checked_at: string | null;
-	}>();
-
 beforeEach(async () => {
 	await env.DB.batch([
-		env.DB.prepare("DELETE FROM unresolved_scan"),
 		env.DB.prepare("DELETE FROM ean_mapping"),
 		env.DB.prepare("DELETE FROM release"),
 		env.DB.prepare("DELETE FROM game"),
-		env.DB.prepare("INSERT INTO unresolved_scan (ean, scan_count) VALUES (?, 1)").bind(EAN),
 	]);
 });
 
@@ -84,15 +76,6 @@ describe("GET /api/scan/:ean/online", () => {
 		});
 	});
 
-	it("speichert nichts - weder Vorschlag noch offenen Scan (Stufe 17d)", async () => {
-		await spiel(1, "Killzone 3", ["PS3"]);
-		await app(fakeEbay([["Killzone 3 PS3 PAL"]]).client).request(`/api/scan/${EAN}/online`, undefined, env);
-
-		// Seit die offenen Scans weg sind, ist ein Titel ohne Zuordnung kein
-		// Datum, das aufzubewahren waere: Die Disc liegt in der Hand.
-		expect(await offenerScan(EAN)).toMatchObject({ title_raw: null, checked_at: null });
-	});
-
 	it("meldet einen Titel ohne Spiel der Sammlung - die Vorlage zum Anlegen", async () => {
 		const antwort = await app(fakeEbay([["Ein Spiel das ich nicht besitze PS4"]]).client).request(
 			`/api/scan/${EAN}/online`,
@@ -137,11 +120,10 @@ describe("GET /api/scan/:ean/online", () => {
 		expect([mapping?.n, discs?.n]).toEqual([0, 0]);
 	});
 
-	it("antwortet ohne Zugangsdaten mit 503, ohne etwas zu schreiben", async () => {
+	it("antwortet ohne Zugangsdaten mit 503", async () => {
 		const antwort = await app(fakeEbay([[]], { zugang: null }).client).request(`/api/scan/${EAN}/online`, undefined, env);
 
 		expect(antwort.status).toBe(503);
-		expect(await offenerScan(EAN)).toMatchObject({ checked_at: null });
 	});
 
 	it("reicht ein Ratenlimit als 503 weiter und einen Abrufsfehler als 502", async () => {
@@ -150,8 +132,6 @@ describe("GET /api/scan/:ean/online", () => {
 
 		const kaputt = await app(fakeEbay([new Response("{}", { status: 500 })]).client).request(`/api/scan/${EAN}/online`, undefined, env);
 		expect(kaputt.status).toBe(502);
-		// Ohne Antwort kein Vermerk - der naechtliche Job versucht es erneut.
-		expect(await offenerScan(EAN)).toMatchObject({ checked_at: null });
 	});
 
 	it("weist eine unsinnige EAN ab, bevor eBay gefragt wird", async () => {
