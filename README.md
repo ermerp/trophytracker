@@ -776,8 +776,7 @@ im selben Fenster anlegen. Wer gerade nicht zuordnen will, drückt
 **Überspringen** – gespeichert wird nichts, die Disc steht im Regal, ein
 erneuter Scan holt den Code zurück.
 
-Die Tabelle `unresolved_scan` bleibt vorerst leer bestehen; ein `DROP TABLE`
-bräuchte zwei Deployments und hat keine Eile.
+Die frühere Tabelle `unresolved_scan` ist seit Migration 0044 entfernt.
 
 ## Wunschliste und Absichten
 

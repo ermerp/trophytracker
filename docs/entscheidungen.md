@@ -426,5 +426,6 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 28.11.2026 | Scanner: **IGDB-Bundle in Fall 3 führt zu den Spielen der Sammlung**, vorab angekreuzt; eigenes Spiel nur als leiser Weg | [9.1](spec/09-1-scanner-am-handy.md) |
 | 28.11.2026 | **Keine Optimierung der Lesekosten von Dashboard und Sammlung** trotz 80 % des D1-Tageskontingents – der Scan-Tag war ein Ausnahmefall | [16.2](spec/16-2-offene-stufen.md) |
 | 29.11.2026 | Stufe 18t-b: **gemerkte Käufe lassen sich auch mehrere auf einmal ausblenden** (Mehrfachauswahl), dauerhaft und zurücknehmbar | [16.2](spec/16-2-kaeufe-ohne-spiel.md) |
+| 29.11.2026 | Der letzte offene Code war ein Fehlscan und **fällt mit der Tabelle `unresolved_scan`** | [9.3](spec/09-3-ean-quellen.md) |
 | 29.11.2026 | Scanner f1j: **fehlende Spiele eines Bundles sind ankreuzbar, aber nie vorgewählt** – IGDB führt auch Download-Beigaben | [9.1](spec/09-1-scanner-am-handy.md) |
 | 29.11.2026 | Stufe 18t-b nach Prototyp: **eigene Ansicht „Käufe ohne Spiel"** statt Block in den Einstellungen; Glocke als gelber Posten; „Spiel schon da" als Gruppe oben; „ohne IGDB-Eintrag übernehmen" leise; bei IGDB-Zweifel „als eigenes Spiel" als Hauptknopf | [16.2](spec/16-2-kaeufe-ohne-spiel.md) |
