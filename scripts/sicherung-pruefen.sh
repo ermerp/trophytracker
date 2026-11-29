@@ -29,7 +29,11 @@ echo "Dump: $(wc -c < "$dump") Byte, $(grep -c 'INSERT INTO' "$dump" || true) IN
 # trophy und trophy_group kamen mit Stufe 19b dazu (Migration 0027). Sie sind
 # die mit Abstand groesste Tabelle der Sicherung - rund 18 400 Zeilen -, und
 # eine abgeschnittene Sicherung faellt gerade dort am ehesten auf.
-tabellen="trophy_progress trophy trophy_group game release physical_copy digital_entitlement play_status review_queue plan_entry app_setting psn_zugang"
+# unresolved_scan kam mit Nachtrag f1k-b dazu: Migration 0044 loescht die
+# Tabelle samt ihrer letzten Zeile, und eine Datenmigration prueft vorher die
+# Sicherung. Danach gibt es sie nicht mehr; sie faellt dann unter "nicht in
+# der Datenbank" unten und wird uebersprungen.
+tabellen="trophy_progress trophy trophy_group game release physical_copy digital_entitlement play_status review_queue plan_entry app_setting psn_zugang unresolved_scan"
 
 # NUR pruefen, was es in der Datenbank schon gibt.
 #
@@ -41,7 +45,9 @@ tabellen="trophy_progress trophy trophy_group game release physical_copy digital
 # stehen, bevor die Migration lief. Fehlende Tabellen werden deshalb genannt
 # und uebersprungen - beim naechsten Deploy sind sie da und werden gezaehlt.
 # Eine Tabelle, die aus der Produktion VERSCHWINDET, faellt in dieser Zeile
-# genauso auf.
+# genauso auf. Die Meldung sagt deshalb nur, dass sie fehlt, nicht warum:
+# Kommen (neue Migration) und Gehen (unresolved_scan seit 0044) sehen hier
+# gleich aus.
 vorhanden=$(npx wrangler d1 execute "$datenbank" --remote --json \
   --command "SELECT name FROM sqlite_master WHERE type = 'table'" | jq -r '.[0].results[].name')
 
@@ -50,7 +56,7 @@ fehlend=""
 for t in $tabellen; do
   if echo "$vorhanden" | grep -qx "$t"; then zu_pruefen="$zu_pruefen $t"; else fehlend="$fehlend $t"; fi
 done
-[ -z "$fehlend" ] || echo "Noch nicht in der Datenbank (kommt mit einer Migration):$fehlend"
+[ -z "$fehlend" ] || echo "Nicht in der Datenbank, übersprungen:$fehlend"
 tabellen="$zu_pruefen"
 
 abfrage=""

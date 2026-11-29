@@ -38,7 +38,7 @@ Stufen 1, 4 und 5 laufen ohne Fremddaten. Der Barcode-Scan hängt damit **nicht*
 
 **Offene Scans gibt es seit Stufe 17d nicht mehr** (9.3). Ein Code, der gerade nicht zugeordnet wird, hinterlässt keine Spur; die Disc steht im Regal, ein erneuter Scan holt ihn zurück.
 - Ein falsch gelesener Code ist trotzdem korrigierbar: Die EAN steht auf jeder Karte und im Spieldetail am Exemplar, ein erneutes Zuordnen überschreibt das Mapping, und „verwerfen" räumt einen offenen Scan weg.
-- Keine Migration: `ean_mapping` und `unresolved_scan` bestehen seit 0001 und sind exportiert. `ean_mapping` bekommt kein eigenes Ereignis: Es ist dieselbe Nutzerentscheidung wie das Exemplar, das im selben Zug entsteht.
+- Keine Migration: `ean_mapping` besteht seit 0001 und ist exportiert (`unresolved_scan` ist seit Migration 0044 entfernt, 9.3). `ean_mapping` bekommt kein eigenes Ereignis: Es ist dieselbe Nutzerentscheidung wie das Exemplar, das im selben Zug entsteht.
 
 **Titel beim Scannen, nicht erst nachts** (Stufe 17c, Entscheidung des Nutzers vom 21.09.2026). Der Worker fragt eBay **im Moment des Scannens** (`GET /api/scan/:ean/online`); ein unbekannter Code fällt damit auf, solange die Hülle in der Hand liegt. Warum ein nächtlicher Job das nicht leisten konnte: 9.3.
 
@@ -64,14 +64,6 @@ CREATE TABLE ean_mapping (
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Damit unbekannte Codes nicht verloren gehen, wenn beim Scannen
--- nicht sofort zugeordnet werden soll.
-CREATE TABLE unresolved_scan (
-  ean           TEXT PRIMARY KEY,
-  scan_count    INTEGER NOT NULL DEFAULT 1,
-  first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-  last_seen_at  TEXT NOT NULL DEFAULT (datetime('now'))
-);
 ```
 
 ---

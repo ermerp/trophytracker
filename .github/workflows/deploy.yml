@@ -144,6 +144,9 @@ jobs:
       #                        zwoelfstellig und reine Ziffern, 350 bzw. 357 verschieden, 6).
       #                        price_snapshot bekommt KEINEN Backfill - dort steht keine URL;
       #                        die Altzeilen bleiben ohne Kennung, und das ist kein Fehler.
+      #   unresolved_scan (0044): Tabelle entfernt; erwartet: existiert nicht mehr. Vor dem DROP
+      #                        1 Zeile (ein Fehlscan, Stand 29.11.2026) - im Dump gegengeprueft
+      #                        von scripts/sicherung-pruefen.sh.
       - name: Datenmigrationen protokollieren
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -188,7 +191,8 @@ jobs:
                     (SELECT COUNT(*) FROM market_offer WHERE source = 'ebay' AND ebay_item_id IS NOT NULL) AS mit_kennung,
                     (SELECT COUNT(DISTINCT ebay_item_id) FROM market_offer WHERE ebay_item_id IS NOT NULL) AS kennungen,
                     (SELECT COUNT(*) FROM price_snapshot WHERE ebay_item_id IS NULL) AS punkte_ohne_kennung,
-                    (SELECT COUNT(*) FROM market_offer_verworfen) AS verworfen" \
+                    (SELECT COUNT(*) FROM market_offer_verworfen) AS verworfen,
+                    (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'unresolved_scan') AS offene_scans_tabelle" \
             | jq -r '.[0].results[0] |
                 "zugeordnete Listen: \(.zugeordnet)",
                 "play_status: \(.play_status) Zeilen, erwartet mindestens \(.ps_erwartet) (zugeordnete Listen mit Fortschritt)",
@@ -204,7 +208,8 @@ jobs:
                 "Zugaenge: \(.zugaenge) aufgezeichnet, davon \(.zugaenge_gestorben) gestorben - erwartet 1 und 1 beim ersten Lauf nach Migration 0026 (der Zugang vom 04.09., gestorben in der Nacht zum 29.09.)",
                 "Marktdaten: \(.angebote) Angebote (\(.angebote_ebay) aus eBay), \(.markt_geprueft) Releases gefragt, \(.disc_aus_ebay) Disc-Fassungen aus eBay belegt - erwartet 0/0/0/0 beim ersten Lauf nach Migration 0028",
                 "Angebotskennung: \(.mit_kennung) von \(.angebote_ebay) eBay-Zeilen mit Kennung (\(.kennungen) verschiedene) - ERWARTET GLEICHHEIT beider Zahlen, Migration 0033; Stand 11.10.2026: 372 und 357",
-                "Preisverlauf: \(.punkte_ohne_kennung) Punkte ohne Kennung - erwartet die Altzeilen (1 383 am 11.10.2026), kein Backfill moeglich; Sperrliste: \(.verworfen), erwartet 0"'
+                "Preisverlauf: \(.punkte_ohne_kennung) Punkte ohne Kennung - erwartet die Altzeilen (1 383 am 11.10.2026), kein Backfill moeglich; Sperrliste: \(.verworfen), erwartet 0",
+                "Offene Scans: Tabelle unresolved_scan \(if .offene_scans_tabelle == 0 then "entfernt" else "NOCH DA" end) - erwartet entfernt (Migration 0044); vor dem DROP 1 Zeile, Stand 29.11.2026"'
 
       - name: Worker und Assets deployen
         uses: cloudflare/wrangler-action@v4

@@ -24,11 +24,11 @@ samt Einstellungen-Kachel, der Job `scripts/scans-aufloesen.mjs` mit
 `DELETE /api/scan/unresolved/:ean`).
 
 **Geblieben ist** `upcitemdb` als Rückfall hinter eBay, jetzt live im Worker (9.2) – die Quelle war
-nie das Problem, nur ihr Platz. Und die Tabelle `unresolved_scan`: Sie trägt noch die **12 Zeilen**
-aus der Zeit davor und wird von keinem Schreibpfad mehr gefüllt; `src/db/scan.ts` löscht nur noch
-daraus. Ein `DROP TABLE` bräuchte zwei Deployments (Abschnitt 15.2), sie bleibt deshalb in
-`EXPORT_TABELLEN`, bis sie fällt – die Zeilen sind Material für die finale Stufe 1 und die
-Tabelle geht danach, vor Stufe 4 ([16.4](16-4-finale-stufen.md)).
+nie das Problem, nur ihr Platz. Die Tabelle `unresolved_scan` ist **entfernt** (Nachtrag f1k, 29.11.2026, zwei Deployments nach 15.2: erst
+der Code ohne sie, dann Migration 0044). Von ihren 12 Zeilen aus der Zeit vor 17d hat der Nutzer im
+Scan-Durchgang alle bis auf eine zugeordnet; die letzte war ein Fehlscan und fiel mit der Tabelle
+(Entscheidung des Nutzers vom 29.11.2026). Alte Sicherungen mit der Tabelle bleiben einspielbar, der
+nächste Deploy entfernt sie wieder.
 
 **Der Preis, bewusst bezahlt:** Es gibt keinen Notausgang für eine Disc, die man gerade weder
 zuordnen noch anlegen will. Weil sie in der Hand liegt und ein erneuter Scan nichts kostet, ist das

@@ -151,8 +151,8 @@ export type OffenerScan = {
 
 /**
  * Barcode-Erfassung (Abschnitt 9, Stufe 17): Zuordnungstabelle `ean_mapping`.
- * Offene Scans gibt es seit Stufe 17d nicht mehr; die Tabelle
- * `unresolved_scan` fasst seit Nachtrag f1k kein Code mehr an (9.3).
+ * Offene Scans gibt es seit Stufe 17d nicht mehr; ihre Tabelle hat
+ * Migration 0044 entfernt (Nachtrag f1k, 9.3).
  * Die Disc selbst legt OwnershipRepository.addPhysicalCopy an - mit dem
  * Protokolleintrag; hier entsteht kein game_event, weil das Mapping
  * dieselbe Nutzerentscheidung ist wie das Exemplar.
