@@ -1,0 +1,237 @@
+/* ===========================================================================
+   Kaeufe ohne Spiel (Stufe 18t-b, Abschnitt 7.7): eine Werkzeug-Ansicht mit
+   den Reitern "Offen" und "Ausgeblendet" (Prototyp vom 29.11.2026).
+
+   Gebaut aus vorhandenen Teilen: Zeilenmenue, Hauptaktion und `.segmente`
+   aus listen.css, `.wahltafel` aus spieldetail.css, `.rueck` und
+   `.knopf.gross.betont` aus einstellungen.css, `.kandidaten` aus igdb.css.
+   Neu sind nur die Zeile ohne Cover, der Auswahlmodus und die
+   Auswahlleiste. Alle Namen vorher ueber css/*.css gegrept; `.kasten` ist
+   vergeben (dashboard.css), deshalb `.waehlkasten`.
+
+   Die Datei steht am Ende der Kaskade: Sie darf `.kandidat` (igdb.css, mit
+   einer Regel fuer schmale Schirme) und `.rueck` (einstellungen.css) im
+   Kontext dieser Ansicht nachschaerfen.
+   =========================================================================== */
+
+/* Am Desktop ohne Spalten: die Zeile nicht ueber 80 rem ziehen, sonst
+   stehen die Pillen weit weg vom Titel. */
+.kaeufe {
+  max-width: 48rem;
+}
+
+/* "Spiel schon da" oben, "Weitere Kaeufe" darunter - die Schrift der
+   Tafelnamen, als Ueberschrift einer Gruppe in der Liste. */
+.kaufgruppe {
+  margin: var(--a4) 0 0;
+  padding-bottom: var(--a1);
+  border-bottom: 1px solid var(--linie);
+  font-family: var(--schrift-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-still);
+}
+
+.kaufgruppe .zahl {
+  margin-left: var(--a1);
+  letter-spacing: 0;
+  color: var(--text-leise);
+}
+
+/* Die Zeile eines Kaufs: gebaut wie `.preiszeile` (listen.css), nur ohne
+   Cover - ein Kauf ohne Spiel hat keins. Handy: Text | "...".
+   Desktop: Text | Pillen | "...". */
+.kaufzeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+  column-gap: var(--a3);
+  row-gap: var(--a2);
+  padding: var(--a2) 0;
+  border-bottom: 1px solid var(--linie);
+}
+
+.kaufzeile > .menueanker {
+  grid-column: -2;
+  justify-self: end;
+}
+
+.kaufzeile .menueanker .ikone {
+  width: 32px;
+  height: 40px;
+}
+
+/* Tafel und Platzhalter ueber die ganze Zeile. */
+.kaufzeile > .wahltafel,
+.kaufzeile > .rueck {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.kaufzeile > .rueck {
+  flex-wrap: wrap;
+}
+
+/* Der Text ist der Knopf zum Aufklappen. */
+.kauftext {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+span.kauftext {
+  cursor: default;
+}
+
+.kaufzeile.offen .preistitel {
+  -webkit-line-clamp: unset;
+}
+
+/* Reiter "Ausgeblendet": Text | "Zurueckholen". */
+.kaufzeile.weg {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* --- Auswahlmodus ------------------------------------------------------- */
+
+/* Links ein Kasten, die ganze Zeile schaltet. Die Aussage des Gewaehlten ist
+   die des Scanners (Nachtrag f1h): heller Rand, angehobene Flaeche, Haken. */
+.kaufzeile.waehlbar {
+  grid-template-columns: 28px minmax(0, 1fr);
+  padding-left: var(--a1);
+  padding-right: var(--a1);
+  cursor: pointer;
+}
+
+.kaufzeile.gewaehlt {
+  background: var(--flaeche-hoch);
+}
+
+.waehlkasten {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--text-still);
+  border-radius: var(--r1);
+  color: var(--text);
+}
+
+.kaufzeile.gewaehlt .waehlkasten {
+  border-color: var(--text-leise);
+  background: var(--flaeche);
+}
+
+/* Die Leiste klebt ueber der Navigation, solange gewaehlt wird; danach
+   traegt sie das Rueckgaengig. Flaeche und Schatten der `.tafel`. */
+.auswahlleiste {
+  position: sticky;
+  bottom: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + var(--a2));
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: var(--a2);
+  margin-top: var(--a3);
+  padding: var(--a2) var(--a2) var(--a2) var(--a3);
+  border: 1px solid var(--linie);
+  border-radius: var(--r2);
+  background: var(--flaeche-hoch);
+  box-shadow: var(--schatten-2);
+  font-size: 0.9rem;
+}
+
+.auswahlleiste > span,
+.auswahlleiste > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.auswahlleiste > .fueller {
+  flex: 1 1 0;
+}
+
+.auswahlleiste .knopf.betont {
+  border-color: var(--gold-rand);
+  background: var(--gold-flaeche);
+  color: var(--gold);
+  font-family: var(--schrift-display);
+  font-weight: 600;
+}
+
+.auswahlleiste .knopf.betont:disabled {
+  border-color: var(--linie);
+  background: none;
+  color: var(--aus);
+}
+
+/* --- Die Tafel zum Uebernehmen ------------------------------------------ */
+
+.kaufzeile .wahltafel p {
+  margin: 0;
+}
+
+.kaufzeile .wahltafel .knopf.gross {
+  margin-top: 0;
+}
+
+.kaufzeile .wahltafel .knopfzeile,
+.kaufzeile .wahltafel .suchzeile,
+.kaufzeile .wahltafel .kandidaten {
+  margin: 0;
+}
+
+.kaufzeile .knopf.gross.betont:disabled {
+  border-color: var(--linie);
+  background: none;
+  color: var(--aus);
+}
+
+/* Der Kandidat als Wahl statt als Sofort-Knopf: Der Hauptknopf darunter
+   meint ihn. Drei Spalten auch am Handy - igdb.css nimmt dort die dritte
+   weg, die hier den Haken traegt. */
+.kaufzeile button.kandidat {
+  width: 100%;
+  grid-template-columns: 3rem minmax(0, 1fr) 22px;
+  background: var(--flaeche);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.kaufzeile button.kandidat.gewaehlt {
+  border-color: var(--text-leise);
+  background: var(--grund);
+}
+
+.kaufzeile .kandidat strong {
+  overflow-wrap: anywhere;
+}
+
+/* --- Desktop: die Aktionen als Pillen in der Zeile ---------------------- */
+
+@media (min-width: 48rem) {
+  .kaufzeile {
+    grid-template-columns: minmax(0, 1fr) auto 32px;
+  }
+
+  .kaufzeile > .wahltafel {
+    max-width: 40rem;
+  }
+
+  .auswahlleiste {
+    bottom: var(--a4);
+    max-width: 40rem;
+  }
+}

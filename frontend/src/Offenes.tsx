@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { anfrage, type IgdbStatus, type ImportLauf, type Preisalarm, type ReviewFortschritt } from './api'
+import { KAEUFE_PFAD } from './kaeufeansicht'
 import { preisalarmText } from './preisalarm'
 import { PlattformChip } from './SpielTeile'
 import { Zeichen } from './Symbole'
@@ -24,9 +25,9 @@ import { Zeichen } from './Symbole'
  *
  * Rot und „zur Kenntnis" urteilt der Server (`GET /api/betrieb/warnungen`) –
  * bis 18m setzte diese Datei drei Warnungen selbst aus drei Antworten
- * zusammen. Die eine Ausnahme sind die Käufe ohne Spiel in der Sammlung
- * (Stufe 18t): eine Zahl aus `GET /api/psn/kaeufe-offen`, die kein Urteil
- * braucht. Die Glocke zählt die höchste Stufe, die da ist; ein Punkt in der
+ * zusammen. Die Käufe ohne Spiel in der Sammlung (Stufe 18t) standen bis
+ * 18t-b zur Kenntnis; seitdem sind sie ein gelber Posten, weil es etwas zu
+ * tun gibt. Die Glocke zählt die höchste Stufe, die da ist; ein Punkt in der
  * Farbe der nächsten sagt, dass darunter noch etwas wartet. Die Kopfzeile
  * klebt oben, das Alarmzeichen bleibt deshalb über die ganze Seite sichtbar,
  * während der Block wegscrollt.
@@ -103,7 +104,11 @@ export type OffeneKaeufe = {
 	ausgeblendet: KaufOhneSpiel[]
 }
 
-/** Der Anker der Liste in den Einstellungen – der Posten verlinkt dorthin. */
+/**
+ * Der Anker der früheren Liste in den Einstellungen (Stufe 18t). Seit 18t-b
+ * hat die Liste eine eigene Ansicht; die Einstellungen leiten einen alten
+ * Link mit diesem Anker dorthin um.
+ */
 export const ANKER_KAEUFE = 'kaeufe-offen'
 
 const ZIELE: Record<NonNullable<Betriebswarnung['ziel']>, string> = { einstellungen: '/einstellungen' }
@@ -182,20 +187,6 @@ export function useOffenePosten(): OffeneDaten {
 	// --- Betriebswarnungen: geurteilt vom Server (Stufe 18m) ----------------
 	const rot = betrieb.filter((w) => w.stufe === 'rot').map(alsPosten)
 	const kenntnis = betrieb.filter((w) => w.stufe === 'kenntnis').map(alsPosten)
-	// Käufe ohne Spiel in der Sammlung (Stufe 18t): zur Kenntnis, nicht als
-	// Posten – zu tun ist noch nichts, übernommen wird erst in einer späteren
-	// Stufe. Die Liste steht in den Einstellungen.
-	if (kaeufe > 0) {
-		kenntnis.push({
-			key: 'kaeufe-offen',
-			inhalt: (
-				<>
-					<strong>{kaeufe}</strong> {kaeufe === 1 ? 'Kauf' : 'Käufe'} ohne Spiel in der Sammlung.{' '}
-					<Link to={`/einstellungen#${ANKER_KAEUFE}`}>Ansehen</Link>
-				</>
-			),
-		})
-	}
 	const posten: Posten[] = []
 
 	// --- Information: etwas wartet ------------------------------------------
@@ -245,6 +236,20 @@ export function useOffenePosten(): OffeneDaten {
 				<>
 					<strong>{listenOffen}</strong> {listenOffen === 1 ? 'Trophäenliste ist' : 'Trophäenlisten sind'} noch nicht zugeordnet.{' '}
 					<Link to="/zuordnung">Zuordnung</Link>
+				</>
+			),
+		})
+	}
+	// Käufe ohne Spiel in der Sammlung (Stufe 18t, seit 18t-b ein Posten): Es
+	// gibt etwas zu tun – übernehmen oder ausblenden (Entscheidung des
+	// Nutzers vom 29.11.2026). Gezählt werden nur die nicht ausgeblendeten.
+	if (kaeufe > 0) {
+		posten.push({
+			key: 'kaeufe-offen',
+			inhalt: (
+				<>
+					<strong>{kaeufe}</strong> {kaeufe === 1 ? 'Kauf hat' : 'Käufe haben'} kein Spiel in der Sammlung.{' '}
+					<Link to={KAEUFE_PFAD}>Ansehen</Link>
 				</>
 			),
 		})

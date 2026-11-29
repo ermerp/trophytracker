@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   HERKUNFTTEXT,
@@ -65,6 +65,35 @@ export function useZeilenmenue() {
       navigate({ pathname: location.pathname, search: location.search }, { state: stateZumZeilenmenue(location.state, schluessel) }),
     schliessen: () => navigate(-1),
   }
+}
+
+/**
+ * Ein Tipp daneben schließt das Menü und tut sonst nichts – dasselbe Muster
+ * wie die Sortierung (`Sortierung.tsx`): Ginge er durch, liefe sein Ziel
+ * gegen das Zurück, das noch unterwegs ist. Seit Stufe 18t-b auch für die
+ * Zeilen der Käufe ohne Spiel (`Kaeufe.tsx`).
+ */
+export function useDanebenSchliesst(offen: boolean, anker: RefObject<HTMLElement | null>, schliessen: () => void) {
+  useEffect(() => {
+    if (!offen) return
+    const daneben = (ev: Event) => !anker.current?.contains(ev.target as Node)
+    const halten = (ev: MouseEvent) => {
+      if (daneben(ev)) ev.preventDefault()
+    }
+    const zu = (ev: MouseEvent) => {
+      if (!daneben(ev)) return
+      ev.preventDefault()
+      ev.stopPropagation()
+      schliessen()
+    }
+    document.addEventListener('mousedown', halten, true)
+    document.addEventListener('click', zu, true)
+    return () => {
+      document.removeEventListener('mousedown', halten, true)
+      document.removeEventListener('click', zu, true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offen])
 }
 
 /** „Wertung 94" – die Beschriftung leise, der Wert betont. */
@@ -203,29 +232,7 @@ export function PreisZeile({
   const ziel = spielId !== null ? `/spiel/${spielId}` : undefined
   const haupt = menue.find((m) => m.haupt)
 
-  // Ein Tipp daneben schließt das Menü und tut sonst nichts – dasselbe Muster
-  // wie die Sortierung (`Sortierung.tsx`): Ginge er durch, liefe sein Ziel
-  // gegen das Zurück, das noch unterwegs ist.
-  useEffect(() => {
-    if (!offen) return
-    const daneben = (ev: Event) => !anker.current?.contains(ev.target as Node)
-    const halten = (ev: MouseEvent) => {
-      if (daneben(ev)) ev.preventDefault()
-    }
-    const zu = (ev: MouseEvent) => {
-      if (!daneben(ev)) return
-      ev.preventDefault()
-      ev.stopPropagation()
-      zm.schliessen()
-    }
-    document.addEventListener('mousedown', halten, true)
-    document.addEventListener('click', zu, true)
-    return () => {
-      document.removeEventListener('mousedown', halten, true)
-      document.removeEventListener('click', zu, true)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offen])
+  useDanebenSchliesst(offen, anker, zm.schliessen)
 
   useEffect(() => {
     if (!offen) setPlattformOffen(false)
