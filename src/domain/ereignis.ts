@@ -301,8 +301,25 @@ const sekunden = (zeitpunkt: string): number => Date.parse(`${zeitpunkt.replace(
  * dieselbe Quelle, hoechstens BUENDEL_SEKUNDEN auseinander. Ohne Spiel wird
  * nie gebuendelt - dann gibt es nichts, was die Zeilen zusammenhielte.
  */
-export function gehoertDazu(a: Ereignis, b: Ereignis): boolean {
-	return a.game_id !== null && a.game_id === b.game_id && a.source === b.source && Math.abs(sekunden(a.occurred_at) - sekunden(b.occurred_at)) <= BUENDEL_SEKUNDEN;
+export function gehoertDazu(a: Ereignis, b: Ereignis, optionen: BuendelOptionen = {}): boolean {
+	const nah = a.source === b.source && Math.abs(sekunden(a.occurred_at) - sekunden(b.occurred_at)) <= BUENDEL_SEKUNDEN;
+	if (optionen.kaeufe && istKaufBuendel(a, b)) return nah;
+	return a.game_id !== null && a.game_id === b.game_id && nah;
+}
+
+/**
+ * Wie gebuendelt wird. `kaeufe` (Stufe 18t-b, nur der Dashboard-Feed): Ein
+ * Ausblenden oder Zurueckholen mehrerer Kaeufe ohne Spiel schreibt je Kauf
+ * ein Ereignis ohne Spiel - im Feed waere das eine Zeile je Kauf, und 40
+ * Apps auf einmal verdraengten alles andere. Dort wird es EINE Zeile. Das
+ * Aenderungsprotokoll buendelt ohne diese Option und behaelt jede Zeile
+ * (CLAUDE.md: wer den Feed erweitert, erweitert nicht das Protokoll).
+ */
+export type BuendelOptionen = { kaeufe?: boolean };
+
+/** Zwei `kauf_ausgeblendet` derselben Richtung - die Richtung steht im gesetzten Wert. */
+function istKaufBuendel(a: Ereignis, b: Ereignis): boolean {
+	return a.kind === "kauf_ausgeblendet" && b.kind === "kauf_ausgeblendet" && (a.new_value === null) === (b.new_value === null);
 }
 
 /**
@@ -312,11 +329,11 @@ export function gehoertDazu(a: Ereignis, b: Ereignis): boolean {
  * Schreibpfad sich selbst protokolliert (8.5). Die Reihenfolge bleibt die der
  * Eingabe; ein anderes Spiel dazwischen trennt.
  */
-export function buendele(ereignisse: readonly Ereignis[]): Ereignis[][] {
+export function buendele(ereignisse: readonly Ereignis[], optionen: BuendelOptionen = {}): Ereignis[][] {
 	const buendel: Ereignis[][] = [];
 	for (const e of ereignisse) {
 		const letztes = buendel.at(-1);
-		if (letztes && gehoertDazu(letztes[letztes.length - 1], e)) letztes.push(e);
+		if (letztes && gehoertDazu(letztes[letztes.length - 1], e, optionen)) letztes.push(e);
 		else buendel.push([e]);
 	}
 	return buendel;
@@ -373,6 +390,7 @@ export type Buendel = {
  * einem neuen Spiel ein Schritt.
  */
 export function beschreibeBuendel(buendel: readonly Ereignis[]): Buendel {
+	if (buendel.length > 1 && buendel.every((e) => e.kind === "kauf_ausgeblendet")) return kaufBuendel(buendel);
 	const haupt = [...buendel].sort((a, b) => rang(a.kind) - rang(b.kind) || b.id - a.id)[0];
 	const uebrige = buendel.filter((e) => e !== haupt).sort((a, b) => a.id - b.id);
 	const arten = new Set(uebrige.map((e) => e.kind));
@@ -397,6 +415,32 @@ export function beschreibeBuendel(buendel: readonly Ereignis[]): Buendel {
 		titel,
 		text: beschreibeEreignis(haupt),
 		zusatz: zusatzAus(teile, beschreibeEreignis(haupt)),
+	};
+}
+
+/**
+ * Mehrere Kaeufe ohne Spiel, auf einmal aus- oder eingeblendet (Stufe 18t-b,
+ * nur mit `kaeufe` gebuendelt): "40 Käufe ohne Spiel ausgeblendet", die
+ * ersten Titel im Zusatz. Gezaehlt wird, was im Buendel steht - der Feed
+ * liest hoechstens `feedEreignisse(anzahl)` Ereignisse, ein groesseres
+ * Ausblenden zaehlt dort also nur bis zu dieser Grenze.
+ */
+const KAUF_TITEL_IM_ZUSATZ = 3;
+
+function kaufBuendel(buendel: readonly Ereignis[]): Buendel {
+	const haupt = [...buendel].sort((a, b) => b.id - a.id)[0];
+	const ids = buendel.map((e) => e.id);
+	const n = buendel.length;
+	const titel = [...buendel].sort((a, b) => a.id - b.id).map((e) => e.label);
+	const rest = n - KAUF_TITEL_IM_ZUSATZ;
+	return {
+		haupt,
+		id: Math.min(...ids),
+		ids,
+		zuletzt: buendel.reduce((z, e) => (e.occurred_at > z ? e.occurred_at : z), buendel[0].occurred_at),
+		titel: "Käufe ohne Spiel",
+		text: haupt.new_value === null ? `${n} ausgeblendete Käufe ohne Spiel zurückgeholt` : `${n} Käufe ohne Spiel ausgeblendet`,
+		zusatz: titel.slice(0, KAUF_TITEL_IM_ZUSATZ).join(" · ") + (rest > 0 ? ` · und ${rest} weitere` : ""),
 	};
 }
 

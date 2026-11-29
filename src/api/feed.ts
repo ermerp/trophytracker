@@ -73,7 +73,8 @@ export const feedRoutes = new Hono<AppEnv>().get("/", async (c) => {
 	]);
 
 	const zeilen: Zeile[] = [
-		...buendele(ereignisse.ereignisse)
+		// Mehrere Kaeufe ohne Spiel auf einmal sind hier EINE Zeile (Stufe 18t-b).
+		...buendele(ereignisse.ereignisse, { kaeufe: true })
 			.map(beschreibeBuendel)
 			.slice(0, anzahl)
 			.map((b) => ({

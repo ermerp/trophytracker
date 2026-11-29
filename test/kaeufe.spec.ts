@@ -202,6 +202,30 @@ describe("Ausblenden und Zurueckholen (Stufe 18t-b)", () => {
 		expect([nachher.anzahl, nachher.ausgeblendetAnzahl]).toEqual([1, 1]);
 	});
 
+	it("steht im Feed als EINE Zeile je Aktion, im Protokoll als Zeile je Kauf", async () => {
+		await env.DB.batch(
+			Array.from({ length: 40 }, (_, i) =>
+				env.DB.prepare(
+					"INSERT INTO psn_purchase_open (entitlement_id, platform, title_name, first_seen_at, last_seen_at) VALUES (?, 'PS4', ?, 'x', 'x')",
+				).bind(`E${i}`, `App ${i}`),
+			),
+		);
+		const a = app();
+		const alle = Array.from({ length: 40 }, (_, i) => ({ entitlementId: `E${i}`, plattform: "PS4" }));
+		await ruf(a, "/api/psn/kaeufe/ausblenden", "POST", { kaeufe: alle.slice(0, 39) });
+		// Die zweite Aktion kommt spaeter - eine Minute, wie von Hand.
+		await env.DB.prepare("UPDATE game_event SET occurred_at = datetime(occurred_at, '-60 seconds')").run();
+		await ruf(a, "/api/psn/kaeufe/ausblenden", "POST", { kaeufe: alle.slice(39) });
+
+		const feed = (await ruf(a, "/api/feed?anzahl=20")).json.zeilen;
+		expect(feed.map((z: any) => [z.titel, z.text])).toEqual([
+			["App 39 (PS4)", "Kauf ohne Spiel ausgeblendet"],
+			["Käufe ohne Spiel", "39 Käufe ohne Spiel ausgeblendet"],
+		]);
+		const protokoll = (await ruf(a, "/api/events?limit=50")).json.ereignisse;
+		expect(protokoll).toHaveLength(40);
+	});
+
 	it("ueberlebt den Wochenlauf: Der Upsert laesst die Sperrliste stehen", async () => {
 		await kauf("E-1", "PS4", "Netflix");
 		const a = app();
@@ -382,6 +406,19 @@ describe("POST /api/psn/kaeufe/uebernehmen (Stufe 18t-b)", () => {
 		expect(ohne.status).toBe(201);
 		expect(ohne.json).toMatchObject({ spielNeu: true, titel: "Die Zwerge", igdbVerknuepft: false });
 		expect(await env.DB.prepare("SELECT title, igdb_id FROM game").first()).toEqual({ title: "Die Zwerge", igdb_id: null });
+		// "Ohne IGDB" ist "gibt es bei IGDB nicht": Der Nachtlauf nimmt es nicht,
+		// und das Protokoll sagt es mit dem Ereignis des Knopfs.
+		const { createRepositories } = await import("../src/db");
+		expect(await createRepositories(env.DB, env.NPSSO_KEY).igdb.naechsteUngeprueft(10)).toEqual([]);
+		expect(await env.DB.prepare("SELECT igdb_declined_at IS NOT NULL AS abgelehnt FROM game").first("abgelehnt")).toBe(1);
+		expect((await ereignisse()).map((e) => e.kind)).toEqual(["spiel_angelegt", "igdb_abgelehnt", "berechtigung_angelegt"]);
+	});
+
+	it("laesst die IGDB-Pruefung eines vorhandenen Spiels beim Ergaenzen unberuehrt", async () => {
+		await spiel(1, "Dishonored", "dishonored", ["PS3"]);
+		await kauf("E-DI", "PS4", "Dishonored");
+		await ruf(app(), "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId: "E-DI", plattform: "PS4", ziel: { art: "ergaenzen", gameId: 1 } });
+		expect(await env.DB.prepare("SELECT igdb_declined_at FROM game WHERE id = 1").first("igdb_declined_at")).toBeNull();
 	});
 
 	it("ergaenzt das vorhandene Spiel, wenn die Sammlung den IGDB-Eintrag schon kennt", async () => {

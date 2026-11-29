@@ -573,7 +573,18 @@ export class IgdbRepository {
 
 	/** Entscheidung des Nutzers: Diesen Titel gibt es bei IGDB nicht. */
 	async ablehnen(gameId: number): Promise<boolean> {
-		const [, update] = await this.db.batch([
+		const [, update] = await this.db.batch(this.ablehnenAnweisungen(gameId));
+		return (update.meta.changes ?? 0) > 0;
+	}
+
+	/**
+	 * Die drei Anweisungen von "gibt es bei IGDB nicht", das UPDATE an Index 1
+	 * - fuer `ablehnen` und fuer das Uebernehmen eines Kaufs mit
+	 * `igdbId: null` (Stufe 18t-b), das sie in SEINEN Batch legt, hinter das
+	 * Spiel, das dort entsteht.
+	 */
+	ablehnenAnweisungen(gameId: number): D1PreparedStatement[] {
+		return [
 			this.events.insertSelect(
 				"SELECT 'nutzer', id, NULL, title, 'igdb_abgelehnt', NULL, NULL, NULL, NULL FROM game " +
 					"WHERE id = ? AND igdb_id IS NULL AND igdb_declined_at IS NULL",
@@ -587,8 +598,7 @@ export class IgdbRepository {
 				)
 				.bind(gameId),
 			this.db.prepare("DELETE FROM igdb_candidate WHERE game_id = ?").bind(gameId),
-		]);
-		return (update.meta.changes ?? 0) > 0;
+		];
 	}
 
 	/**

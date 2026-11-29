@@ -49,6 +49,33 @@ describe("buendele", () => {
 	});
 });
 
+describe("Kaeufe ohne Spiel im Feed (Stufe 18t-b)", () => {
+	const kauf = (teil: Partial<Ereignis>) => e({ game_id: null, kind: "kauf_ausgeblendet", new_value: "ausgeblendet", ...teil });
+
+	it("buendelt nur mit der Option des Feeds, und nur in derselben Richtung", () => {
+		const drei = [kauf({ label: "A (PS4)" }), kauf({ label: "B (PS4)" }), kauf({ label: "C (PS5)" })];
+		expect(buendele(drei).map((x) => x.length)).toEqual([1, 1, 1]);
+		expect(buendele(drei, { kaeufe: true }).map((x) => x.length)).toEqual([3]);
+		// Ausblenden und gleich wieder zurueckholen sind zwei Handgriffe.
+		expect(buendele([kauf({ new_value: null, old_value: "ausgeblendet" }), kauf({})], { kaeufe: true }).map((x) => x.length)).toEqual([1, 1]);
+		// Zwei Aktionen mehr als eine Sekunde auseinander bleiben zwei Zeilen.
+		expect(buendele([kauf({ occurred_at: "2026-11-27 10:00:05" }), kauf({})], { kaeufe: true })).toHaveLength(2);
+		// Andere Ereignisse ohne Spiel bleiben einzeln, auch mit der Option.
+		expect(buendele([e({ game_id: null }), e({ game_id: null })], { kaeufe: true })).toHaveLength(2);
+	});
+
+	it("sagt die Zahl und nennt die ersten Titel", () => {
+		const b = beschreibeBuendel(Array.from({ length: 5 }, (_, i) => kauf({ label: `App ${i} (PS4)` })));
+		expect(b.text).toBe("5 Käufe ohne Spiel ausgeblendet");
+		expect(b.titel).toBe("Käufe ohne Spiel");
+		expect(b.zusatz).toBe("App 4 (PS4) · App 3 (PS4) · App 2 (PS4) · und 2 weitere");
+		expect(beschreibeBuendel([kauf({ new_value: null }), kauf({ new_value: null })]).text).toBe("2 ausgeblendete Käufe ohne Spiel zurückgeholt");
+		// Ein einzelner Kauf behaelt seinen Satz und seinen Titel.
+		const eins = beschreibeBuendel([kauf({ label: "Netflix (PS4)" })]);
+		expect([eins.text, eins.titel, eins.zusatz]).toEqual(["Kauf ohne Spiel ausgeblendet", "Netflix (PS4)", null]);
+	});
+});
+
 describe("beschreibeBuendel", () => {
 	it("traegt das Erfassen vorn, erledigte Listen im Zusatz", () => {
 		const b = beschreibeBuendel([

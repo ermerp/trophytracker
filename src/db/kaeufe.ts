@@ -302,7 +302,8 @@ export class KaeufeRepository {
 	 *    frei ist - ein gesetztes `release_id` ueberschreibt kein Prozess);
 	 * 3. die IGDB-Verknuepfung (`verknuepfenAnweisungen`) - HINTER der Liste:
 	 *    Ein Spiel mit Liste behaelt seinen Titel (7.6), und die Regel fragt den
-	 *    Stand zum Zeitpunkt der Anweisung;
+	 *    Stand zum Zeitpunkt der Anweisung. Ein neues Spiel ohne IGDB bekommt
+	 *    stattdessen "gibt es bei IGDB nicht" (`ablehnenAnweisungen`);
 	 * 4. die Berechtigung `kauf` (`berechtigungAnweisungen`, Herkunft `psn` -
 	 *    Sony hat den Kauf genannt);
 	 * 5. die erledigten Kauf- und Wunscheintraege (Abschnitt 5, `besitz`);
@@ -336,6 +337,10 @@ export class KaeufeRepository {
 			liste = a.length - 1;
 		}
 		if (p.igdb !== null) a.push(...this.igdb.verknuepfenAnweisungen(p.spiel.id, p.igdb, "manuell"));
+		// Ein neues Spiel ausdruecklich ohne IGDB (`igdbId: null`, Entscheidung
+		// des Nutzers vom 29.11.2026) ist "gibt es bei IGDB nicht" - sonst
+		// suchte der naechste Abgleich es doch. Derselbe Baustein wie der Knopf.
+		else if (p.spiel.neu) a.push(...this.igdb.ablehnenAnweisungen(p.spiel.id));
 		a.push(...this.ownership.berechtigungAnweisungen(p.releaseId, "kauf", null, "psn", "psn_kauf"));
 		const berechtigung = a.length - 1;
 		const erledigtAb = a.length;
