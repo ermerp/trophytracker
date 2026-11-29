@@ -7,6 +7,8 @@ import { Backlog } from './Backlog'
 import { Luecken } from './Luecken'
 import { Einstellungen } from './Einstellungen'
 import { ErscheintBald } from './ErscheintBald'
+import { Kaeufe } from './Kaeufe'
+import { KAEUFE_PFAD } from './kaeufeansicht'
 import { Kaufliste } from './Kaufliste'
 import { Igdb } from './Igdb'
 import { IgdbZuordnung } from './IgdbZuordnung'
@@ -78,6 +80,7 @@ function Werkzeuge() {
         <li><Link to="/igdb">IGDB-Zuordnung</Link> – Spiele ohne eindeutigen IGDB-Treffer nachziehen</li>
         <li><Link to="/import">Wunschliste importieren</Link> – Textdateien einlesen, abgleichen, durchsehen</li>
         <li><Link to="/ohne-zuordnung">Ohne Zuordnung</Link> – alles ohne IGDB-Eintrag, listenübergreifend nachziehen</li>
+        <li><Link to={KAEUFE_PFAD}>Käufe ohne Spiel</Link> – was Sony als gekauft nennt, ohne Release in der Sammlung</li>
         <li><Link to="/erscheint-bald">Erscheint bald</Link> – vorgemerkte Titel, die noch nicht erschienen sind</li>
         <li><Link to="/aenderungen">Änderungen</Link> – wer wann was geschrieben hat, nach Quelle</li>
         <li><Link to="/pruefen">Sammlung prüfen</Link> – alle Zuordnungen als Tabelle</li>
@@ -127,6 +130,7 @@ function App() {
           <Route path="/import" element={<WunschlisteImport />} />
           <Route path="/import/:id" element={<WunschlisteImport />} />
           <Route path="/ohne-zuordnung" element={<OhneZuordnung />} />
+          <Route path={KAEUFE_PFAD} element={<Kaeufe />} />
           <Route path="/pruefen" element={<SammlungPruefen />} />
           <Route path="/aenderungen" element={<Aenderungen />} />
           <Route path="*" element={<Navigate to="/start" replace />} />

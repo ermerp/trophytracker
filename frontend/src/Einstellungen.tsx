@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { alsDatum, anfrage, datumMitJahr } from './api'
 import { ANKER_KAEUFE, type BetriebAntwort, type OffeneKaeufe } from './Offenes'
 import { ortsstunde, ortszeit } from './ortszeit'
-import { PlattformChip } from './SpielTeile'
+import { KAEUFE_PFAD } from './kaeufeansicht'
 
 /**
  * Einstellungen: NPSSO hinterlegen und Sync auslösen.
@@ -488,6 +488,7 @@ export function Einstellungen() {
   const [storeOffen, setStoreOffen] = useState<StoreOffen[] | null>(null)
   const [kaeufe, setKaeufe] = useState<OffeneKaeufe | null>(null)
   const { hash } = useLocation()
+  const navigate = useNavigate()
 
   const statusLaden = useCallback(async () => {
     const antwort = await fetch('/api/sync/status')
@@ -524,14 +525,12 @@ export function Einstellungen() {
     void kaeufeLaden()
   }, [statusLaden, trophaeenStandLaden, marktStandLaden, storeStandLaden, kaeufeLaden])
 
-  // Die Glocke verlinkt auf die Liste der offenen Käufe (Stufe 18t). Der
-  // Router scrollt nicht von selbst zu einem Anker, und die Liste steht erst
-  // da, wenn sie geladen ist – deshalb hier, nach dem Laden.
+  // Bis Stufe 18t-b stand die Liste der Käufe hier, und die Glocke
+  // verlinkte auf ihren Anker. Seitdem hat sie eine eigene Ansicht; ein alter
+  // Link landet dort statt auf einem Anker, den es nicht mehr gibt.
   useEffect(() => {
-    if (hash === `#${ANKER_KAEUFE}` && kaeufe && kaeufe.anzahl > 0) {
-      document.getElementById(ANKER_KAEUFE)?.scrollIntoView({ block: 'start' })
-    }
-  }, [hash, kaeufe])
+    if (hash === `#${ANKER_KAEUFE}`) navigate(KAEUFE_PFAD, { replace: true })
+  }, [hash, navigate])
 
   /**
    * Normalisierung erneut ausführen – ohne PSN-Zugriff.
@@ -838,21 +837,18 @@ export function Einstellungen() {
         wöchentlich mit und zusätzlich in der Nacht, in der eine neue Trophäenliste ohne Spiel in der Sammlung
         auftaucht; der Knopf holt sie sofort.
       </p>
-      {kaeufe !== null && kaeufe.anzahl > 0 && (
-        <>
-          <p className="zeile" id={ANKER_KAEUFE}>
-            <strong>{kaeufe.anzahl}</strong> {kaeufe.anzahl === 1 ? 'Kauf hat' : 'Käufe haben'} kein Spiel in der
-            Sammlung. Übernommen wird davon noch nichts – die Liste zeigt nur, was Sony als gekauft nennt.
-          </p>
-          <ul className="offene-kaeufe">
-            {kaeufe.eintraege.map((k, i) => (
-              <li key={`${k.titel}-${k.plattform}-${i}`}>
-                {k.titel} <PlattformChip plattform={k.plattform} />{' '}
-                <span className="still">seit {datumMitJahr(k.seit)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
+      {kaeufe !== null && (kaeufe.anzahl > 0 || kaeufe.ausgeblendetAnzahl > 0) && (
+        <p className="zeile">
+          {kaeufe.anzahl > 0 ? (
+            <>
+              <strong>{kaeufe.anzahl}</strong> {kaeufe.anzahl === 1 ? 'Kauf' : 'Käufe'} ohne Spiel in der Sammlung
+            </>
+          ) : (
+            'Keine offenen Käufe ohne Spiel'
+          )}
+          {kaeufe.ausgeblendetAnzahl > 0 && `, ${kaeufe.ausgeblendetAnzahl} ausgeblendet`}.{' '}
+          <Link to={KAEUFE_PFAD}>Ansehen</Link>
+        </p>
       )}
       <h3>Gebrauchtpreise</h3>
       <p className="zeile">

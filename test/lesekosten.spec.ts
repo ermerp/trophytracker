@@ -162,6 +162,30 @@ async function routeGelesen(pfad: string): Promise<number> {
 	return zaehler.gelesen();
 }
 
+/** Wie routeGelesen, aber mit allem, was die Route tut (Stufe 18t-b): Status, Aufrufe, Anweisungen, Zeilen. */
+async function routeGemessen(
+	pfad: string,
+	optionen: { method?: string; body?: unknown; igdb?: ReturnType<typeof fakeIgdb>["client"] } = {},
+): Promise<{ status: number; aufrufe: number; anweisungen: number; gelesen: number; geschrieben: number }> {
+	const app = createApp(
+		() => erstellePsnClient(fakeFetch([]).fetch),
+		() => optionen.igdb ?? fakeIgdb([[]], { zugang: null }).client,
+	);
+	const zaehler = zaehlendeDb(env.DB);
+	const antwort = await app.request(
+		pfad,
+		optionen.method === undefined
+			? undefined
+			: {
+					method: optionen.method,
+					...(optionen.body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(optionen.body) }),
+				},
+		{ ...env, DB: zaehler.db },
+	);
+	expect(antwort.status, pfad).toBeLessThan(300);
+	return { status: antwort.status, aufrufe: zaehler.aufrufe(), anweisungen: zaehler.anweisungen(), gelesen: zaehler.gelesen(), geschrieben: zaehler.geschrieben() };
+}
+
 describe("Der Testbestand selbst (Stufe 18s)", () => {
 	it("hat die Zahlen der Produktion", async () => {
 		await marktGestempelt().run();
@@ -566,12 +590,66 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(wieder.gelesen).toBeLessThan(1_500);
 
 		// Die Route der Liste (Glocke und Einstellungen) mit den 16 gemerkten
-		// Kaeufen: Die Tabelle ist klein und wird ganz gelesen.
-		const kaeufeOffen = await routeGelesen("/api/psn/kaeufe-offen");
+		// Kaeufen: Die Tabelle ist klein und wird ganz gelesen. Seit 18t-b
+		// kommt "Spiel schon da" dazu - ein zweiter Aufruf, der die frisch
+		// berechneten Schluessel ueber idx_game_sort_title nachschlaegt. Hier
+		// trifft JEDER der 16 Schluessel ein Spiel (der teuerste Fall): rund
+		// sieben Zeilen je Kauf (gemessen 29.11.2026: 114, vor 18t-b unter 40).
+		const kaeufeOffen = await routeGemessen("/api/psn/kaeufe-offen");
 		console.info({ kaeufeOffen });
-		expect(kaeufeOffen).toBeLessThan(40);
+		expect(kaeufeOffen.aufrufe).toBe(2);
+		expect(kaeufeOffen.gelesen).toBeLessThan(8 * 16);
 
-		await env.DB.batch([env.DB.prepare("DELETE FROM digital_entitlement"), env.DB.prepare("DELETE FROM psn_purchase_open")]);
+		// Stufe 18t-b: Ausblenden, Liste mit Ausgeblendeten, Zurueckholen,
+		// Uebernehmen, Kandidaten und das Rueckgaengig - als Route gemessen.
+		const offen = await env.DB.prepare("SELECT entitlement_id, platform FROM psn_purchase_open ORDER BY entitlement_id").all<{ entitlement_id: string; platform: string }>();
+		expect(offen.results).toHaveLength(16);
+		const acht = { kaeufe: offen.results.slice(0, 8).map((z) => ({ entitlementId: z.entitlement_id, plattform: z.platform })) };
+		const ausblenden = await routeGemessen("/api/psn/kaeufe/ausblenden", { method: "POST", body: acht });
+		const mitAusgeblendeten = await routeGemessen("/api/psn/kaeufe-offen");
+		const einblenden = await routeGemessen("/api/psn/kaeufe/einblenden", { method: "POST", body: acht });
+		console.info({ ausblenden, mitAusgeblendeten, einblenden });
+		// Ein Batch je Weg, ein Protokoll-INSERT und ein Schreiber je Stueck.
+		expect([ausblenden.aufrufe, ausblenden.anweisungen]).toEqual([1, 2]);
+		expect([einblenden.aufrufe, einblenden.anweisungen]).toEqual([1, 2]);
+		expect(ausblenden.gelesen).toBeLessThan(60);
+		expect(einblenden.gelesen).toBeLessThan(60);
+		// Je Kauf sechs Zeilen: die Sperrzeile mit ihrem Primaerschluessel und
+		// das Ereignis mit seinen drei Indizes (gemessen 29.11.2026: 48).
+		expect(ausblenden.geschrieben).toBeLessThanOrEqual(8 * 6);
+		expect(mitAusgeblendeten.gelesen).toBeLessThan(8 * 16 + 20);
+
+		// Spiel 4 (PS3) bekommt sein PS4-Release aus dem gemerkten Kauf.
+		const kauf4 = "EP0000-CUSA00004_00-ERFUNDEN";
+		const uebernehmen = await routeGemessen("/api/psn/kaeufe/uebernehmen", {
+			method: "POST",
+			body: { entitlementId: kauf4, plattform: "PS4", ziel: { art: "ergaenzen", gameId: 4 } },
+		});
+		expect(uebernehmen.status).toBe(201);
+		const neuesRelease = (await env.DB.prepare("SELECT release_id FROM psn_purchase_open WHERE entitlement_id = ?").bind(kauf4).first<{ release_id: number }>())!.release_id;
+		const zurueck = await routeGemessen(`/api/releases/${neuesRelease}`, { method: "DELETE" });
+		expect(await env.DB.prepare("SELECT release_id FROM psn_purchase_open WHERE entitlement_id = ?").bind(kauf4).first("release_id")).toBeNull();
+		const kandidaten = await routeGemessen(`/api/psn/kaeufe/kandidaten?entitlementId=${kauf4}&plattform=PS4`, {
+			igdb: fakeIgdb([[spielRoh({ id: 5004, name: "Spiel 0004", platforms: [48] })]]).client,
+		});
+		expect(kandidaten.status).toBe(200);
+		console.info({ uebernehmen, zurueck, kandidaten });
+		// Lage-Batch, Absichten am Spiel, Schreib-Batch - ohne wartende Liste
+		// keine Vorbelegung. Der Schreib-Batch: Release, Ereignis, Berechtigung
+		// mit Ereignis, Marke.
+		expect(uebernehmen.aufrufe).toBeLessThanOrEqual(3);
+		expect(uebernehmen.anweisungen).toBeLessThanOrEqual(12);
+		// Die wartenden Listen kommen ueber den Teilindex, die naechsten Ids
+		// ueber die Primaerschluessel - kein Scan ueber 490 Releases.
+		expect(uebernehmen.gelesen).toBeLessThan(100);
+		expect(kandidaten.aufrufe).toBeLessThanOrEqual(3);
+		expect(kandidaten.gelesen).toBeLessThan(40);
+
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare("DELETE FROM psn_purchase_hidden"),
+			env.DB.prepare("DELETE FROM psn_purchase_open"),
+		]);
 	});
 
 	it("misst einen Auffrisch-Aufruf als Schritt (Nachtrag 18n-c)", async () => {

@@ -57,6 +57,14 @@ describe("beschreibeEreignis", () => {
 		).toBe("Verworfenes Angebot zurückgenommen: 11-11: Memories Retold (6,98 €) (ebay)");
 	});
 
+	/** Kaeufe ohne Spiel (Stufe 18t-b): eine Art, die Richtung im gesetzten Wert. */
+	it("unterscheidet Ausblenden und Zurueckholen eines Kaufs am gesetzten Wert", () => {
+		expect(beschreibeEreignis(ereignis({ kind: "kauf_ausgeblendet", new_value: "ausgeblendet" }))).toBe("Kauf ohne Spiel ausgeblendet");
+		expect(beschreibeEreignis(ereignis({ kind: "kauf_ausgeblendet", old_value: "ausgeblendet", new_value: null }))).toBe(
+			"Ausgeblendeten Kauf ohne Spiel zurückgeholt",
+		);
+	});
+
 	it("uebersetzt Statuswerte und nennt alt → neu", () => {
 		expect(beschreibeEreignis(ereignis({ kind: "status_geaendert", old_value: "am_spielen", new_value: "durchgespielt" }))).toBe(
 			"Status: am Spielen → durchgespielt",
