@@ -88,3 +88,39 @@ mehr durch die zwei Disc-Aufrufe), Stunde 04 weiter 960. **`rows_read_24h` um 08
 (f1f gemergt gegen 21:45 UTC, davor brach die Import-Durchsicht mit `exceededCpu` ab). Mit Import kein Alarm
 nach CLAUDE.md, aber eine Stunde mit rund 38 % des Tageslimits; welche Abfrage, ist **nicht zerlegt**
 (`d1QueriesAdaptiveGroups`, Anteile).
+
+#### Nacht zum 29.11.2026 – der erste Kaufliste-Lauf mit 18t, die erste nach dem NPSSO-Ende
+
+**Alle 60 Cron-Aufrufe `ok`**, neun Standorte. Sync `erfolg` (00:00–00:50, 432 Titel, nichts eingereiht),
+dreimal `anmeldung=refresh` (00:00, 00:55, 01:45). Ausgewertet am 29.11.2026 um 08:00 UTC.
+
+| Nacht | Sync Median (min–max), über 15 | Spielzeit | Kaufliste Median (min–max), über 10 / 15 | Level | Leerlauf PSN / Wartung, Median |
+|---|---|---|---|---|---|
+| 29.11. | 9 (6–14), 0 | 18 (AMS) / 15 (DEN), `lauf=neu` | **9 (5–20), 7 / 1** (n = 15) | 7 | 4 / 3 |
+
+- **Kaufliste (`lauf=woche`):** 735 Einträge (14 × 50, 1 × 35), `kauf=1`, `plus=14`, `entfallen=0`. CPU
+  Median 9 (01.11.: 13, 25.10.: 19), einer über 15 (01:50 ORD, 20 ms); die Aufrufe, in denen gemerkt wurde
+  (02:05–02:15), lagen bei 11, 15 und 7 ms. Weiter über dem Budget (Median ≤ 8), aber kein Abbruch.
+- **Gemerkt: `offen=62`, `konzept=0`.** Kein einziger Kauf trägt eine Concept-Id, alle eine `productId`
+  (lesend gezählt). Die Kaufliste ist eine feste Abfrage-Kennung, ob das Feld fehlt oder leer ist, ist ohne
+  Rohablage nicht zu sehen. Nach Titel eingeteilt, nicht nach einem Merkmal von Sony: rund 23 Spiele, 10
+  kostenlos spielbare, 14 Demos und Betas, 13 Apps und Videos, 2 Beigaben (Soundtrack, Artbook). **5 der 62
+  haben ein Spiel mit gleichem Titelschlüssel auf einer anderen Plattform** (drei PS4-Käufe zu einem
+  PS5-Release, je einer zu PS3 und Vita), keiner passt zu der einen wartenden Trophäenliste. Folgen für 18t-b in
+  [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md).
+- **Spielzeit** wieder als Volllauf (`lauf=neu`), 15 und 18 ms – der offene Punkt Spielzeit-Spitze.
+- **Wartung:** `jahre` 8 ms, `igdb_physisch` 6 ms (1 angefragt, 0 gesetzt), Leerlauf 1–6.
+
+**Anmeldung:** Das NPSSO endete laut Sony am 28.11. um 17:58 UTC; der Refresh trug die Nacht trotzdem.
+`refreshLaeuftAbUm` **07.12. 00:55:45** – kein Sprung nach dem 28.11., das passt zur NPSSO-Erklärung
+([7.1](07-1-psn-trophaeen.md)). Die Beobachtung läuft bis zum ersten Fehlschlag oder bis zum 08.12.
+
+**Preisläufe:** alle `success`, keiner im Cron-Fenster.
+
+| Tag | Markt 13:17 | Markt 15:17 | Store 13:47 | Store 15:47 |
+|---|---|---|---|---|
+| 28.11. | 20:55 (7 h 38), 12 min 15 | 22:09 (6 h 52) | 21:21 (7 h 34), 2 min 50 | 22:14 (6 h 27) |
+
+**Gelesene Zeilen:** PSN 21 936, Wartung 25 021, Preisläufe 28 445. **Der UTC-Tag 28.11. endete bei
+4 262 513** (85 % des Tageslimits, davon 4,19 Mio. von 07 bis 11 UTC, der Scan-Durchgang, 16.2);
+`rows_read_24h` um 07:50 UTC 4 253 198, `rows_written_24h` 5 875.
