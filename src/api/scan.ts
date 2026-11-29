@@ -19,8 +19,8 @@ import { liesJson } from "./validierung";
  * (Stufe 2, ab Stufe 20 gefuellt), seit Stufe 17c eBay live
  * (GET /:ean/online, Stufe 3); die Titelsuche in der Sammlung macht die
  * Oberflaeche ueber GET /api/games?search=, das Anlegen ueber
- * POST /api/games wie in der Sammlung. Ein unbekannter Code bleibt als
- * offener Scan stehen, bis er zugeordnet oder verworfen wird.
+ * POST /api/games wie in der Sammlung. Ein unbekannter Code wird seit
+ * Stufe 17d nicht gespeichert (9.3).
  *
  * Zuordnen legt die Disc UND das Mapping an: Wer einen Code zuordnet, hat die
  * Disc in der Hand. Die Disc laeuft durch OwnershipRepository.addPhysicalCopy

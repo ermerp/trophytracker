@@ -4,7 +4,7 @@
  * Pur und ohne Datenbank: Die Kamera liefert gepruefte EAN-13-Codes, das
  * Textfeld als Notnagel liefert Tippfehler. Beide laufen durch dieselbe
  * Normalisierung; die Pruefziffer faengt den vertippten Code ab, bevor er
- * als offener Scan in der Datenbank landet.
+ * zugeordnet wird.
  */
 
 /** Dieselbe Regel wie fuer physical_copy.ean: 8 bis 14 Ziffern. */

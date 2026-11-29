@@ -150,11 +150,12 @@ export type OffenerScan = {
 };
 
 /**
- * Barcode-Erfassung (Abschnitt 9, Stufe 17): Zuordnungstabelle und offene
- * Scans. Die Disc selbst legt OwnershipRepository.addPhysicalCopy an -
- * mit dem Protokolleintrag; hier entsteht kein game_event, weil das Mapping
- * dieselbe Nutzerentscheidung ist wie das Exemplar und die offenen Scans
- * kein Spiel kennen.
+ * Barcode-Erfassung (Abschnitt 9, Stufe 17): Zuordnungstabelle `ean_mapping`.
+ * Offene Scans gibt es seit Stufe 17d nicht mehr; die Tabelle
+ * `unresolved_scan` fasst seit Nachtrag f1k kein Code mehr an (9.3).
+ * Die Disc selbst legt OwnershipRepository.addPhysicalCopy an - mit dem
+ * Protokolleintrag; hier entsteht kein game_event, weil das Mapping
+ * dieselbe Nutzerentscheidung ist wie das Exemplar.
  *
  * Beide Auflösungen sind Index-Lookups (ean ist Primaerschluessel,
  * idx_market_offer_ean); die Titelsuche der Stufe 3 laeuft ueber die
@@ -247,7 +248,7 @@ export class ScanRepository {
 	 * 4. je Release das Erledigen seiner Kauf- und Wunscheintraege mit Ereignis;
 	 * 5. das Mapping auf `mappingRelease` - mit `mappingBehalten` nur, wenn der
 	 *    Code noch keines hat (`ON CONFLICT DO NOTHING`, "+ weiteres Spiel
-	 *    dieser Huelle", Nachtrag f1j) - und das Loeschen eines offenen Scans.
+	 *    dieser Huelle", Nachtrag f1j).
 	 *
 	 * Ein Batch ist eine Transaktion: Scheitert eine Anweisung, entsteht
 	 * nichts davon - kein Spiel ohne Disc, keine Disc ohne ihre erledigten
@@ -304,7 +305,7 @@ export class ScanRepository {
 	/**
 	 * Code einem Release zuordnen. Ein vorhandenes Mapping wird ueberschrieben:
 	 * Das ist die Korrektur einer Nutzerentscheidung durch den Nutzer, kein
-	 * automatischer Prozess. Der offene Scan ist damit erledigt.
+	 * automatischer Prozess.
 	 */
 	async zuordnen(ean: string, releaseId: number, quelle: "manuell" | "feed" = "manuell"): Promise<void> {
 		await this.db.batch(this.mappingAnweisungen(ean, releaseId, quelle));
@@ -319,7 +320,6 @@ export class ScanRepository {
 						(behalten ? "ON CONFLICT(ean) DO NOTHING" : "ON CONFLICT(ean) DO UPDATE SET release_id = excluded.release_id, source = excluded.source"),
 				)
 				.bind(ean, releaseId, quelle),
-			this.db.prepare("DELETE FROM unresolved_scan WHERE ean = ?").bind(ean),
 		];
 	}
 

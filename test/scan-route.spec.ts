@@ -7,7 +7,7 @@ import { fakeIgdb, spielRoh } from "./igdb-fake";
 import { fakeFetch } from "./psn-fake";
 
 /**
- * Barcode-Erfassung (Abschnitt 9, Stufe 17): Aufloesungskette, offene Scans,
+ * Barcode-Erfassung (Abschnitt 9, Stufe 17): Aufloesungskette,
  * Zuordnen mit Disc + Mapping + Protokoll + erledigten Absichten.
  */
 
@@ -26,7 +26,7 @@ const scan = (ean: unknown) => sende("POST", "/api/scan", { ean });
 
 async function leeren() {
 	await env.DB.batch(
-		["game_event", "ean_mapping", "unresolved_scan", "market_offer", "plan_entry", "physical_copy", "release", "game"].map((t) =>
+		["game_event", "ean_mapping", "market_offer", "plan_entry", "physical_copy", "release", "game"].map((t) =>
 			env.DB.prepare(`DELETE FROM ${t}`),
 		),
 	);
@@ -40,7 +40,6 @@ async function release(id = 1, plattform = "PS4"): Promise<number> {
 	return id;
 }
 
-const offene = () => env.DB.prepare("SELECT ean, scan_count FROM unresolved_scan ORDER BY ean").all().then((r) => r.results);
 const mappings = () => env.DB.prepare("SELECT ean, release_id, source FROM ean_mapping ORDER BY ean").all().then((r) => r.results);
 
 beforeEach(leeren);
@@ -55,19 +54,17 @@ describe("POST /api/scan", () => {
 		const a = await scan(ean);
 		expect(a.status).toBe(400);
 		expect((await a.json() as any).fehler).toMatch(meldung);
-		expect(await offene()).toEqual([]);
 	});
 
-	it("schreibt einen unbekannten Code nicht mehr weg (Stufe 17d)", async () => {
+	it("meldet einen unbekannten Code ohne ihn wegzuschreiben (Stufe 17d)", async () => {
 		// Bis Stufe 17c blieb er als offener Scan stehen. Ein Code ohne seine
 		// Huelle liess sich aber spaeter nicht zuordnen - die Liste erzeugte
 		// Arbeit statt Nutzen (Entscheidung des Nutzers vom 21.09.2026).
 		expect(await (await scan(EAN)).json()).toEqual({ ean: EAN, treffer: "keiner", scans: 0 });
 		expect(await (await scan(` ${EAN} `)).json()).toEqual({ ean: EAN, treffer: "keiner", scans: 0 });
-		expect(await offene()).toEqual([]);
 	});
 
-	it("trifft ein Mapping mit Titel, Cover und Exemplaren, ohne offenen Scan", async () => {
+	it("trifft ein Mapping mit Titel, Cover und Exemplaren", async () => {
 		const r = await release();
 		await env.DB.prepare("INSERT INTO ean_mapping (ean, release_id) VALUES (?, ?)").bind(EAN, r).run();
 		await env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (?, ?)").bind(r, EAN).run();
@@ -78,7 +75,6 @@ describe("POST /api/scan", () => {
 			huelle: [{ releaseId: r, spielId: 1, titel: "Spiel 1", plattform: "PS4", bild: "https://bilder/1.jpg", exemplare: 1 }],
 			scans: 0,
 		});
-		expect(await offene()).toEqual([]);
 	});
 
 	it("nennt ein Haendlerangebot als Vorschlag (Stufe 2 der Kette)", async () => {
@@ -95,7 +91,7 @@ describe("POST /api/scan/:ean/assign", () => {
 			.bind(kind, ziel.release ?? null, ziel.game ?? null)
 			.first<{ id: number }>();
 
-	it("legt Disc und Mapping an, erledigt den offenen Scan und Kauf/Wunsch, protokolliert 'scan'", async () => {
+	it("legt Disc und Mapping an, erledigt Kauf/Wunsch, protokolliert 'scan'", async () => {
 		const r = await release();
 		const kauf = await eintrag("kauf", { release: r });
 		const wunsch = await eintrag("wunsch", { game: 1 });
@@ -117,7 +113,6 @@ describe("POST /api/scan/:ean/assign", () => {
 
 		expect(await env.DB.prepare("SELECT release_id, ean FROM physical_copy").all().then((x) => x.results)).toEqual([{ release_id: r, ean: EAN }]);
 		expect(await mappings()).toEqual([{ ean: EAN, release_id: r, source: "manuell" }]);
-		expect(await offene()).toEqual([]);
 		const ereignis = await env.DB.prepare("SELECT kind, detail, source FROM game_event WHERE kind = 'exemplar_angelegt'").first();
 		expect(ereignis).toEqual({ kind: "exemplar_angelegt", detail: "scan", source: "nutzer" });
 		const texte = ((await hole("/api/games/1/events")).ereignisse as Array<{ text: string }>).map((e) => e.text);

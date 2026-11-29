@@ -123,3 +123,26 @@ describe("fuerWiederherstellungOrdnen", () => {
 		for (const a of zerlegt(DUMP)) expect(sql).toContain(a);
 	});
 });
+
+/**
+ * Eine Sicherung aus einer frueheren Fassung traegt Tabellen, die der heutige
+ * Code nicht mehr kennt - etwa `unresolved_scan` bis Nachtrag f1k (9.3, 14.3).
+ * Das Umordnen arbeitet ohne Tabellenliste: Was im Dump steht, kommt mit
+ * Schema und Zeilen wieder heraus. Ob eine Tabelle in backup.json gehoert,
+ * entscheidet erst `EXPORT_TABELLEN`, nicht die Wiederherstellung.
+ */
+describe("fuerWiederherstellungOrdnen mit einer Tabelle, die es heute nicht mehr gibt", () => {
+	const ALT = [
+		"CREATE TABLE game (id INTEGER PRIMARY KEY, title TEXT);",
+		`INSERT INTO "game" VALUES(1,'Bloodborne');`,
+		"CREATE TABLE unresolved_scan (ean TEXT PRIMARY KEY, scan_count INTEGER NOT NULL DEFAULT 1);",
+		`INSERT INTO "unresolved_scan" VALUES('4006381333931',1);`,
+	].join("\n");
+	const { sql, zahlen } = fuerWiederherstellungOrdnen(ALT) as { sql: string; zahlen: Record<string, number> };
+
+	it("behaelt Schema und Zeilen der alten Tabelle", () => {
+		expect(sql).toContain("CREATE TABLE unresolved_scan");
+		expect(sql).toContain(`INSERT INTO "unresolved_scan" VALUES('4006381333931',1);`);
+		expect(zahlen).toMatchObject({ tabellen: 2, datenzeilen: 2 });
+	});
+});

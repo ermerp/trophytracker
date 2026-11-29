@@ -41,6 +41,11 @@
  *   Nutzers, und der naechste Lauf der Kaufliste stellt sie vollstaendig
  *   wieder her. Verloren ginge nur `first_seen_at` - und seit Migration 0043
  *   die Marke `release_id` eines uebernommenen Kaufs.
+ * - `unresolved_scan` - funktionslos seit Stufe 17d, seit Nachtrag f1k von
+ *   keinem Code mehr gelesen oder geschrieben. Sie steht nur noch im Schema,
+ *   weil ein DROP TABLE zwei Deployments braucht (der alte Worker loescht beim
+ *   Zuordnen noch daraus); die Migration danach entfernt sie, und mit ihr
+ *   faellt dieser Eintrag. Der SQL-Dump traegt sie bis dahin weiter.
  */
 export const EXPORT_TABELLEN = [
 	"game",
@@ -52,7 +57,6 @@ export const EXPORT_TABELLEN = [
 	"plan_entry",
 	"review_queue",
 	"ean_mapping",
-	"unresolved_scan",
 	"market_offer",
 	// Die Sperrliste der verworfenen Angebote (Migration 0033). Sie wird
 	// exportiert, weil sie eine ENTSCHEIDUNG DES NUTZERS haelt, die kein Sync
@@ -96,6 +100,8 @@ export const NICHT_EXPORTIERT = [
 	"wishlist_import_line",
 	"wishlist_import_candidate",
 	"psn_purchase_open",
+	// Bis zum DROP TABLE im zweiten Deployment (Nachtrag f1k, 9.3).
+	"unresolved_scan",
 ] as const;
 
 export type Exporttabelle = (typeof EXPORT_TABELLEN)[number];
