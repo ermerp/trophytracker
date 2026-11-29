@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 219 | 29.11.2026 | **Stufe 18t-b: Käufe ohne Spiel ausblenden und übernehmen** – eigene Ansicht, Mehrfachauswahl, Sperrliste `psn_purchase_hidden` (Migration 0043), Übernehmen als Ergänzung oder neues Spiel mit IGDB-Auswahl, Marke statt Löschen, Rückgängig wie im Scanner, Feed bündelt Käufe, Glocke als Posten, Zuordnung gleicht IGDB sofort ab (7.6, 7.7, 8.5, 12, 13.1, 13.2, 14, 16.2) |
 | 218 | 29.11.2026 | **Nacht zum 29.11. und Plan 18t-b:** erster Kaufliste-Lauf mit 18t (62 gemerkt, keiner mit Concept-Id), Refresh trägt nach dem NPSSO-Ende; Weg über die Concept-Id verworfen, IGDB-Titelsuche gemessen (24 von 62 eindeutig), Ausblenden mit Mehrfachauswahl; 18t in eigene Datei (16.2, 7.7) |
 | 217 | 28.11.2026 | **Abschluss 28.11.:** Stand des Scan-Durchgangs und sechs offene Befunde (16.4), D1-Kontingent über 80 % mit Lesekosten von Dashboard und Sammlung, keine Optimierung (16.2), eine Lehre |
 | 216 | 28.11.2026 | **Nachtrag f1i: Collection über das IGDB-Bundle** – Fall 3 mit Bundle-Treffer führt zur Mehrfachwahl, Inhalt über `GET /api/igdb/bundle/:id/inhalt`, gemessen 8 von 8 (9.1) |

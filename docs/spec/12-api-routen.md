@@ -32,8 +32,16 @@ GET    /api/games/uebersicht           Alle Zuordnungen als Tabelle, filter- und
 POST   /api/games/release/:id/abtrennen  Release in ein neues Spiel herauslösen
 POST   /api/games/schluessel-neu-berechnen  sort_title aller Spiele aus dem Titel neu ableiten
 GET    /api/zuordnung/offen            Gruppenvorschläge, seitenweise
-POST   /api/zuordnung/gruppe           Gruppe bestätigen: ein Spiel, mehrere Releases
+POST   /api/zuordnung/gruppe           Gruppe bestätigen: ein Spiel, mehrere Releases; gleicht das neue
+                                      Spiel gleich mit IGDB ab, Antwort `igdb` (18t-b, 7.6)
 POST   /api/zuordnung/liste/:npCommId  Einzelne Liste einem Release zuordnen
+
+GET    /api/psn/kaeufe-offen           Käufe ohne Spiel (18t, 7.7): offen, ausgeblendet, je Eintrag `spielDa`
+POST   /api/psn/kaeufe/ausblenden      { kaeufe: [{ entitlementId, plattform }] }, 1–100 (18t-b)
+POST   /api/psn/kaeufe/einblenden      dasselbe zurück, auch das Rückgängig des Ausblendens
+GET    /api/psn/kaeufe/kandidaten      ?entitlementId&plattform[&q] – IGDB-Kandidaten, `eindeutig`, `zweifel`
+POST   /api/psn/kaeufe/uebernehmen     { entitlementId, plattform, ziel: {art:'ergaenzen',gameId} |
+                                      {art:'neu',igdbId} | {art:'neu',igdbId:null} } – fehlendes igdbId 400
 
 GET    /api/plans?kind=wunsch|todo|backlog|kauf&status=offen|alle&sort=favorit|wertung|preis|titel|release|angelegt|position&favorit=1&plattform=PS4,PS5&suche=
                                       `richtung=auf|ab` nur, wenn sie von der natürlichen des Kriteriums
