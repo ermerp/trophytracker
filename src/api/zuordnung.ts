@@ -16,7 +16,7 @@ import { heuteIso, metadatenAus, normalisiereTrefferliste, type IgdbKandidat } f
 import { istPlayStatus } from "../domain/play-status";
 import { anzeigeTitel, istErlaubtePlattform, titelSchluessel } from "../domain/titel";
 import { IgdbKonfigError } from "../igdb/client";
-import { meldungFuer } from "../sync/igdb";
+import { meldungFuer, spielAbgleichen } from "../sync/igdb";
 import type { AppEnv } from "../types";
 import { platinAus } from "./antwort";
 import { igdbAntwort, kritikAntwort, ohneZugang, spielerAntwort } from "./igdb";
@@ -96,8 +96,23 @@ export const zuordnungRoutes = new Hono<AppEnv>()
 		// und landen in der Pruefliste (8.1).
 		await c.var.repos.playStatus.vorbelegen();
 		await c.var.repos.review.einreihen();
+		// Seit Stufe 18t-b gleich der IGDB-Abgleich fuer dieses eine Spiel
+		// (Plan 16.2, Punkt 3) - derselbe Schritt wie nachts, also nur ein
+		// eindeutiger Treffer wird verknuepft, sonst stehen die Kandidaten in
+		// der Pruefansicht. Scheitert IGDB oder fehlt der Zugang, bleibt das
+		// Spiel ungeprueft und der naechste Abgleich holt es; die Zuordnung
+		// selbst gelingt trotzdem (7.6: IGDB-Fehler betreffen nur IGDB).
+		let igdb: "verknuepft" | "vorgeschlagen" | "ohne_treffer" | "nicht_geprueft" = "nicht_geprueft";
+		if (c.var.igdb.konfiguriert()) {
+			try {
+				igdb = await spielAbgleichen(c.var.repos, c.var.igdb, { id: ergebnis.gameId, title: titel, plattformen: plattformen.join(",") });
+			} catch {
+				igdb = "nicht_geprueft";
+			}
+		}
 		return c.json({
 			...ergebnis,
+			igdb,
 			nochOffen: await c.var.repos.games.anzahlUnzugeordnet(),
 		});
 	})

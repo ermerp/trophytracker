@@ -110,6 +110,35 @@ export type AbgleichErgebnis = {
 	meldung?: string;
 };
 
+/**
+ * Der Abgleich EINES Spiels - der Schritt, den `igdbAbgleichSchritt` je Spiel
+ * der Portion geht, und seit Stufe 18t-b auch die Zuordnung gleich nach dem
+ * Anlegen eines Spiels aus einer Trophaeenliste (Plan 16.2, Punkt 3).
+ * Verknuepft wird nur ein eindeutiger Treffer; sonst stehen die Kandidaten
+ * in der Pruefansicht (kein vollautomatisches Matching). Fehler von IGDB
+ * fliegen durch - der Aufrufer entscheidet, was dann gilt.
+ */
+export async function spielAbgleichen(
+	repos: Repositories,
+	igdb: IgdbClient,
+	spiel: { id: number; title: string; plattformen: string | null },
+	heute = heuteIso(),
+): Promise<"verknuepft" | "vorgeschlagen" | "ohne_treffer"> {
+	const { kandidaten, begriff } = await kandidatenSuchen(igdb, spiel.title);
+	const plattformen = plattformenAus(spiel.plattformen ?? "");
+	// Schluessel frisch aus dem bereinigten Titel, nicht aus sort_title:
+	// Die Spalte ist abgeleitet und veraltet still (CLAUDE.md), und der
+	// bereinigte Begriff traegt weder Jahr noch angeklebte Ziffern.
+	const schluessel = titelSchluessel(begriff);
+	const treffer = eindeutigerTreffer(schluessel, plattformen, kandidaten);
+	if (treffer) {
+		await repos.igdb.verknuepfen(spiel.id, metadatenAus(treffer, heute), "automatisch");
+		return "verknuepft";
+	}
+	await repos.igdb.kandidatenSetzen(spiel.id, ordneKandidaten(schluessel, plattformen, kandidaten).slice(0, KANDIDATEN_JE_SPIEL));
+	return kandidaten.length === 0 ? "ohne_treffer" : "vorgeschlagen";
+}
+
 export async function igdbAbgleichSchritt(
 	repos: Repositories,
 	igdb: IgdbClient,
@@ -124,25 +153,10 @@ export async function igdbAbgleichSchritt(
 
 	try {
 		for (const spiel of spiele) {
-			const { kandidaten, begriff } = await kandidatenSuchen(igdb, spiel.title);
-			const plattformen = plattformenAus(spiel.plattformen ?? "");
-			// Schluessel frisch aus dem bereinigten Titel, nicht aus sort_title:
-			// Die Spalte ist abgeleitet und veraltet still (CLAUDE.md), und der
-			// bereinigte Begriff traegt weder Jahr noch angeklebte Ziffern.
-			const schluessel = titelSchluessel(begriff);
-			const treffer = eindeutigerTreffer(schluessel, plattformen, kandidaten);
-
-			if (treffer) {
-				await repos.igdb.verknuepfen(spiel.id, metadatenAus(treffer, heute), "automatisch");
-				verknuepft++;
-			} else {
-				await repos.igdb.kandidatenSetzen(
-					spiel.id,
-					ordneKandidaten(schluessel, plattformen, kandidaten).slice(0, KANDIDATEN_JE_SPIEL),
-				);
-				if (kandidaten.length === 0) ohneTreffer++;
-				else vorgeschlagen++;
-			}
+			const ausgang = await spielAbgleichen(repos, igdb, spiel, heute);
+			if (ausgang === "verknuepft") verknuepft++;
+			else if (ausgang === "ohne_treffer") ohneTreffer++;
+			else vorgeschlagen++;
 			geprueft++;
 		}
 	} catch (fehler) {

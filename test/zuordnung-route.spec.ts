@@ -3,6 +3,10 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRepositories } from "../src/db";
 import { normalisiereSeite } from "../src/domain/normalize";
 import { fakeSeite, fakeTitel } from "./trophy-fixtures";
+import { createApp } from "../src/index";
+import { erstellePsnClient } from "../src/psn/client";
+import { fakeIgdb, spielRoh } from "./igdb-fake";
+import { fakeFetch, jsonAntwort } from "./psn-fake";
 
 const repos = () => createRepositories(env.DB, env.NPSSO_KEY);
 const B = "https://example.com";
@@ -134,6 +138,57 @@ describe("POST /api/zuordnung/gruppe", () => {
 
 	it("weist ungueltiges JSON ab", async () => {
 		expect((await sende("/api/zuordnung/gruppe", "kaputt")).status).toBe(400);
+	});
+});
+
+/**
+ * Stufe 18t-b (Plan 16.2, Punkt 3): Die Zuordnung nimmt den IGDB-Abgleich
+ * fuer das neue Spiel gleich mit - derselbe Schritt wie nachts.
+ */
+describe("POST /api/zuordnung/gruppe mit IGDB-Abgleich (Stufe 18t-b)", () => {
+	const mitIgdb = (antworten: Parameters<typeof fakeIgdb>[0]) => {
+		const { client } = fakeIgdb(antworten);
+		return createApp(() => erstellePsnClient(fakeFetch([]).fetch), () => client);
+	};
+	const gruppe = async (app: ReturnType<typeof createApp>, np: string) => {
+		const antwort = await app.request(
+			`${B}/api/zuordnung/gruppe`,
+			{ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ titel: "Bloodborne", releases: [{ npCommunicationId: np, plattform: "PS4" }] }) },
+			env,
+		);
+		expect(antwort.status).toBe(200);
+		return (await antwort.json()) as { gameId: number; igdb: string };
+	};
+	beforeEach(async () => {
+		await env.DB.prepare("DELETE FROM igdb_candidate").run();
+	});
+
+	it("verknuepft einen eindeutigen Treffer", async () => {
+		const [a] = await listen({ name: "Bloodborne", platform: "PS4", nr: 1 });
+		const r = await gruppe(mitIgdb([[spielRoh({ id: 1001, name: "Bloodborne", platforms: [48] })]]), a);
+		expect(r.igdb).toBe("verknuepft");
+		expect(await env.DB.prepare("SELECT igdb_id, igdb_matched_source FROM game WHERE id = ?").bind(r.gameId).first()).toEqual({
+			igdb_id: 1001,
+			igdb_matched_source: "automatisch",
+		});
+	});
+
+	it("legt bei zwei Schluesseltreffern nur Kandidaten ab, verknuepft nichts", async () => {
+		const [a] = await listen({ name: "Bloodborne", platform: "PS4", nr: 1 });
+		const r = await gruppe(
+			mitIgdb([[spielRoh({ id: 1001, name: "Bloodborne", platforms: [48] }), spielRoh({ id: 1002, name: "Bloodborne", platforms: [48] })]]),
+			a,
+		);
+		expect(r.igdb).toBe("vorgeschlagen");
+		expect(await env.DB.prepare("SELECT igdb_id FROM game WHERE id = ?").bind(r.gameId).first("igdb_id")).toBeNull();
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM igdb_candidate WHERE game_id = ?").bind(r.gameId).first("n")).toBe(2);
+	});
+
+	it("gelingt auch, wenn IGDB scheitert - das Spiel bleibt ungeprueft fuer den naechsten Abgleich", async () => {
+		const [a] = await listen({ name: "Bloodborne", platform: "PS4", nr: 1 });
+		const r = await gruppe(mitIgdb([jsonAntwort({ fehler: "kaputt" }, 500)]), a);
+		expect(r.igdb).toBe("nicht_geprueft");
+		expect(await env.DB.prepare("SELECT igdb_checked_at FROM game WHERE id = ?").bind(r.gameId).first("igdb_checked_at")).toBeNull();
 	});
 });
 
