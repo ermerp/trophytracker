@@ -137,28 +137,54 @@ fragt in sich nur zweimal und gewinnt allein durch 18q. 18p wird **nach der Kauf
 Schreib-Batch des Schritts zu legen – er muss auch bei einem Fehler im Schritt stehen und bräuchte
 einen Rückfallweg, mehr Risiko als ein D1-Aufruf wert ist.
 
-#### Die Spielzeit-Spitze: Was kostet, ist die Anmeldung (gemessen am 27.11.2026)
+#### Die Spielzeit-Spitze: nicht die Anmeldung, sondern Grundkosten, Datenmenge und Standort (gezählt am 04.12.2026)
 
-**Seit 18q ist die Spitze in sich so schlank wie Level** (4 D1-Aufrufe gegen 3), und trotzdem ist sie jede
-Nacht der teuerste Aufruf. Der Unterschied ist die Anmeldung bei Sony: Das Access Token von 00:00 hat um
-00:55 knapp sechs Minuten Rest, `ACCESS_RESTZEIT_MS` verlangt zehn (`src/db/credentials.ts`), also erneuert
-die Spitze jede Nacht. Nächte zum 23. bis 27.11., aus den Cron-Zeilen (`anmeldung=` seit 18q-c, 25.11.):
+**Vermutung vom 27.11.2026, widerlegt:** Aus einem Wertepaar am selben Standort (ORD, Sync 15 ms mit, 6 ms ohne
+Anmeldung) war geschlossen, die Anmeldung bei Sony koste 5–10 ms, und die Spitze erneuere jede Nacht, weil das
+Token von 00:00 um 00:55 knapp sechs Minuten Rest hat und `ACCESS_RESTZEIT_MS` zehn verlangt
+(`src/db/credentials.ts`). Nächte zum 23. bis 27.11.: Spitze 28, 14, 20, 15, 11 ms; Sync 00:00 mit Anmeldung
+25, 11, 15 ms; übriger Sync meist 4–10; Level 3–9.
 
-| Aufruf | mit Anmeldung | ohne Anmeldung |
-|---|---|---|
-| Spitze 00:55 | 28, 14, 20, 15, 11 ms | – |
-| Sync 00:00 | 25, 11, 15 ms (23./24.11.: 9, 13, ohne Angabe) | – |
-| übriger Sync | – | meist 4–10, Median rund 7 |
-| Level 01:00 (auch eine Seite bei Sony) | – | 3–9 ms |
+**Gezählt über die Nächte zum 28.11. bis 04.12.** (Telemetry je Aufruf, 114 arbeitende Aufrufe im PSN-Fenster,
+Median / Spanne in ms):
 
-Am selben Standort (ORD, 27.11.) Sync 15 ms mit, 6 ms ohne Anmeldung. **Dass die Anmeldung 5–10 ms kostet,
-ist aus diesem Vergleich geschlossen, nicht je Aufruf gemessen.** Das Bündeln der vier D1-Aufrufe erklärte
-die Spanne nicht und brächte rund 1–2 ms.
+| Aufruf | n | Median | Spanne |
+|---|---|---|---|
+| Sync-Abruf, 100 Titel, mit Anmeldung (00:00) | 7 | 10 | 9–21 |
+| Sync-Abruf, 100 Titel, ohne Anmeldung | 21 | 9 | 5–17 |
+| Sync-Abruf und Normalisierung der letzten Seite (32 Titel) | 14 | 6 | 3–8 |
+| Normalisierung, 100 Titel | 28 | 8 | 5–20 |
+| Spitze, 25 Titel, mit Anmeldung | 4 | 11,5 | 11–17 |
+| Spielzeit-Volllauf, Seiten zu 200 und 180 Titeln | 6 | 17 | 12–35 |
+| Level | 7 | 6 | 4–7 |
+| Leerlauf im PSN-Fenster | 138 | 3 | 1–11 |
 
-**Vorschlag, nicht gebaut:** `ACCESS_RESTZEIT_MS` von zehn auf drei Minuten – die Spitze verwendet dann das
-Token von 00:00 wieder, eine Anmeldung je Nacht statt zwei. Lehnt Sony es ab, erneuert `psnSitzung` einmal
-und wiederholt den Abruf. Erwartet: die Spitze bei Level; belegt erst über mehrere Nächte, je Standort.
-**Termin: nach dem Ende der NPSSO-Beobachtung** (Entscheidung des Nutzers vom 27.11.2026) – **beendet am
-04.12.2026:** Der Punkt sprang in der Nacht zum 03.12. auf den 13.12. ([7.1](07-1-psn-trophaeen.md)).
-Vorher änderte sie die beobachtete Größe: Der Sprung des Refresh-Tokens auf den 07.12. kam aus der
-Erneuerung um 00:55.
+Alle arbeitenden Aufrufe: Median 8, **P90 15, elf über 15 ms** – davon vier im Volllauf (drei Nächte mit Anlass
+`neu` nach dem Wunschlisten-Import), fünf Sync-Aufrufe in DEN, je einer Spitze und Kaufliste. In DEN P90 18,
+an den übrigen Standorten 14. Alle Aufrufe `ok`.
+
+- **Die Anmeldung kostet rund 1 ms:** Der Abruf um 00:00 meldet sich jede Nacht an und liegt 1 ms über den
+  übrigen Abrufen (AMS 10 gegen 8,5).
+- **Die Datenmenge rund 3 ms je Seite zu 75 kB:** Abruf wie Normalisierung liegen bei 32 Titeln (25 kB) bei 6,
+  bei 100 Titeln (70–77 kB) bei 8–9 ms. Der Abruf parst nicht (die Gesamtzahl kommt per Regex) – die Zeit geht
+  ins Bewegen der Bytes, nicht ins Rechnen: JSON.parse und Normalisierung einer Seite brauchen in Node 0,2 ms
+  warm, 0,7–1 ms kalt.
+- **Grundkosten rund 3 ms** (Leerlauf), **D1-Aufrufe** schon am Minimum (lokal gezählt am echten Einstieg:
+  Abruf 3, Normalisierung 4 mit 39 Anweisungen und 1 500 gebundenen Werten je Seite, Abschluss 4–5, Spitze 4,
+  mit Anmeldung je einer mehr).
+- **Der Standort verschiebt mehr als jeder Schritt** (DEN beim Abruf 13 gegen ORD 9).
+
+Hergeleitet aus Vergleichen, nicht je Aufruf zerlegt – innerhalb eines Aufrufs misst die Laufzeit keine Zeit.
+
+**Entschieden am 04.12.2026** (Nutzer): Der Anlass `neu` des Volllaufs entfällt, eine lokale Zuordnung im
+Wartungsfenster übernimmt ihn, und der Volllauf holt 100 statt 200 Titel je Seite (Nachtrag 18o-b,
+[7.7](07-7-psn-weitere-daten.md)). **Verworfen:** Sync-Seiten zu 50 Titeln – rund 1,5 ms je Aufruf, aber zehn
+Aufrufe mehr je Nacht, also mehr CPU insgesamt, und das PSN-Fenster würde in Kaufliste-Nächten knapp.
+**Zurückgestellt, nicht vor dem 13.12.2026:** `ACCESS_RESTZEIT_MS` von zehn auf drei Minuten. Ein Token gilt
+eine Stunde; die Anmeldung wandert dann von der Spitze um 00:55 zum Aufruf um 01:00, je Nacht bleibt es bei
+derselben Zahl – und sie verschiebt den Sprung der Refresh-Frist (der Sprung auf den 07.12. kam aus der
+Erneuerung um 00:55), solange die Frist vom 13.12. beobachtet wird. **Offen, Entscheidung des Nutzers:** ob die
+Abweichung vom Budget durch den Standort (DEN) als bekannt gilt oder kleinere Portionen erzwingt.
+**Offen, gefunden beim Bau von 18o-b:** Spitze und Volllauf der Spielzeit ordnen gespielte Titel zu, ohne ein
+Ereignis zu schreiben (`spielzeitSchreiben`); CLAUDE.md verlangt eines, 8.5 nennt den Fall nicht. Die lokale
+Zuordnung aus 18o-b protokolliert (Entscheidung des Nutzers vom 04.12.2026).

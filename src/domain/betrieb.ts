@@ -214,6 +214,7 @@ const SCHRITT: Record<string, string> = {
 	level: "Level",
 	store: "Store-Preise",
 	jahre: "Trophäen je Jahr",
+	spielzeit_zuordnen: "Spielzeit-Zuordnung",
 	igdb_auffrischen: "IGDB-Auffrischen",
 	igdb_physisch: "Disc-Fassungen",
 	markt: "Gebrauchtpreise",

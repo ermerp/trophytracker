@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 228 | 04.12.2026 | **Nachtrag 18o-b:** Spielzeit-Volllauf ohne Anlass `neu`, nur noch bei Frist und Sortierung, mit 100 statt 200 Titeln je Seite; neuer Wartungsschritt 10b ordnet gespielte Titel ohne Release lokal zu, mit Ereignis `zugeordnet`; Befund vom 04.12.: Anmeldung rund 1 ms, Sync-Seiten bleiben bei 100, Restzeit zurückgestellt (7.7, 8.5, 10.1, 16.2) |
 | 227 | 04.12.2026 | **Abschluss 04.12.:** Spielzeit-Spitze mit Sync als nächster Schritt vermerkt (16.2) |
 | 226 | 04.12.2026 | **Nachtrag 18m-c:** Warnung `zugang_endet` entfällt samt `zugangsende` in `/api/betrieb/warnungen` und der Goldstufe „läuft bald ab"; Einstellungen nennen nach Sonys Datum „hält darüber hinaus … (zuletzt bis …)"; Route 9 statt 11 Zeilen (7.1, 12, 13.2, 13.3, 16.2) |
 | 225 | 04.12.2026 | **Nächte zum 30.11. bis 04.12.:** 300 Cron-Aufrufe `ok`; Refresh-Frist sprang nach dem NPSSO-Ende auf den 13.12. – NPSSO-Beobachtung beendet, Vermutung „Sonys Datum gilt für die Kette“ widerlegt; Preisläufe bis 22 h 31 verspätet, ein Tag ausgefallen, `automatik_still` (Markt) rechnerisch rund zehn Minuten (7.1, 16.2) |

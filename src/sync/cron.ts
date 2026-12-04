@@ -16,11 +16,13 @@ import {
 import {
 	besitzSchritt,
 	spielzeitSchritt,
+	spielzeitZuordnenSchritt,
 	zeitpunkt,
 	type BesitzAnlass,
 	type BesitzErgebnis,
 	type SpielzeitErgebnis,
 	type SpielzeitLauf,
+	type ZuordnungErgebnis,
 } from "./besitz";
 import { FEHLVERSUCHE_HOECHSTENS, psnSitzung, syncSchritt, type Anmeldung, type AnmeldungMelder, type SyncErgebnis } from "./run";
 import type { ZugangsZeile } from "../db/credentials";
@@ -50,8 +52,9 @@ import {
  *   und damit alles, was viele Aufrufe braucht.
  * - `wartung` (alle fuenf Minuten 03:00-04:59 UTC, 24 Aufrufe; seit 18r
  *   vorgezogen, vorher 06:00-08:59 mit 36): erschienene
- *   Titel freigeben, Trophaeen je Jahr, alte Rohantworten, IGDB-Auffrischen,
- *   Disc-Fassungen, Gebrauchtpreise. Nichts davon fasst PSN an.
+ *   Titel freigeben, Trophaeen je Jahr, Spielzeit lokal zuordnen (18o-b),
+ *   alte Rohantworten, IGDB-Auffrischen, Disc-Fassungen. Nichts davon fasst
+ *   PSN an.
  *
  * Der Grund ist gemessen: Eine Nacht mit Kaufliste braucht elf Aufrufe fuer
  * den Sync, zwei fuer die Spielzeit, fuenfzehn fuer die Kaufliste und - nach
@@ -162,6 +165,8 @@ const SCHLUESSEL_SPIELZEIT = "psn_spielzeit_stand";
 /** Was ueber die Naechte hinweg bleibt (Stufe 18o) - `SpielzeitRunde` als JSON. */
 const SCHLUESSEL_SPIELZEIT_RUNDE = "psn_spielzeit_runde";
 export const SCHLUESSEL_BESITZ = "psn_besitz_stand";
+/** Stand der lokalen Spielzeit-Zuordnung (Nachtrag 18o-b) - `ZuordnungStand` als JSON. */
+export const SCHLUESSEL_SPIELZEIT_ZUORDNUNG = "psn_spielzeit_zuordnung";
 
 export type CronErgebnis = {
 	getan:
@@ -171,6 +176,7 @@ export type CronErgebnis = {
 		| "trophaeen"
 		| "level"
 		| "jahre"
+		| "spielzeit_zuordnen"
 		| "igdb_auffrischen"
 		| "igdb_physisch"
 		| "nichts";
@@ -192,6 +198,8 @@ export type CronErgebnis = {
 	trophaeen?: ListenErgebnis;
 	level?: number;
 	jahre?: number;
+	/** Lokale Spielzeit-Zuordnung (Nachtrag 18o-b). */
+	zuordnung?: ZuordnungErgebnis;
 	auffrischen?: AuffrischErgebnis;
 	/** Auffrischen waere faellig, aber die Grenze der Nacht ist erreicht (Stufe 18n). */
 	auffrischenGekappt?: { aufrufe: number; grenze: number };
@@ -207,6 +215,7 @@ export type CronKandidat =
 	| "trophaeen"
 	| "level"
 	| "jahre"
+	| "spielzeit_zuordnen"
 	| "igdb_auffrischen"
 	| "igdb_physisch";
 
@@ -218,6 +227,7 @@ export const CRON_STAENDE = [
 	SCHLUESSEL_LEVEL,
 	SCHLUESSEL_JAHRE,
 	SCHLUESSEL_AUFFRISCHEN,
+	SCHLUESSEL_SPIELZEIT_ZUORDNUNG,
 ] as const;
 
 /**
@@ -256,8 +266,19 @@ export function entscheide(
 		}
 	}
 	if (lage.wartung) {
-		const { zumAuffrischen, zurDisc } = lage.wartung;
+		const { zumAuffrischen, zurDisc, neuestesRelease } = lage.wartung;
 		if (jahreStandAus(stand(SCHLUESSEL_JAHRE))?.standAm !== k.heute) raus.push("jahre");
+		// 10b. Nach den Jahren, vor IGDB (Nachtrag 18o-b): einmal je neuem
+		//      Release ein Aufruf - wie die Jahre vor dem, was das Fenster fuellt.
+		if (
+			zuordnungFaellig(
+				zuordnungStandAus(stand(SCHLUESSEL_SPIELZEIT_ZUORDNUNG)),
+				spielzeitRundeAus(stand(SCHLUESSEL_SPIELZEIT_RUNDE)),
+				neuestesRelease,
+				k.heute,
+			)
+		)
+			raus.push("spielzeit_zuordnen");
 		if (k.igdbKonfiguriert && zumAuffrischen.length > 0 && !auffrischenGekappt(stand(SCHLUESSEL_AUFFRISCHEN), k.heute))
 			raus.push("igdb_auffrischen");
 		if (k.igdbKonfiguriert && zurDisc.length > 0) raus.push("igdb_physisch");
@@ -410,6 +431,21 @@ async function cronArbeit(
 				break;
 			}
 
+			// 10b. Spielzeit lokal zuordnen (Nachtrag 18o-b). Zaehlt immer als
+			//      getan, auch ohne Treffer: Der Schritt hat dann gelesen und
+			//      seinen Stand geschrieben (zwei bis drei D1-Aufrufe), und IGDB
+			//      im selben Aufruf waeren zwei Arbeiten in einem (10.1). Er
+			//      laeuft nur einmal je neuem Release - der Aufruf fehlt dem
+			//      Fenster nicht.
+			case "spielzeit_zuordnen": {
+				const zuordnung = await spielzeitZuordnenLauf(repos, heute, {
+					gespeichert: zuordnungStandAus(stand(SCHLUESSEL_SPIELZEIT_ZUORDNUNG)),
+					runde: spielzeitRundeAus(stand(SCHLUESSEL_SPIELZEIT_RUNDE)),
+					neuestesRelease: lage.wartung?.neuestesRelease ?? 0,
+				});
+				return { ...basis, getan: "spielzeit_zuordnen", zuordnung };
+			}
+
 			// 10./11. IGDB nur mit Zugang, in try/catch: Eine Ausnahme riss
 			//         bis 18b den ganzen Aufruf.
 			case "igdb_auffrischen":
@@ -453,7 +489,12 @@ export const VOLLLAUF_FRIST_TAGE = 30;
 export type SpielzeitRunde = {
 	/** Tag des letzten vollstaendigen Volllaufs. */
 	vollAm: string;
-	/** Die hoechste Release-Id zu dem Zeitpunkt. */
+	/**
+	 * Die hoechste Release-Id zu dem Zeitpunkt. Seit Nachtrag 18o-b steuert
+	 * sie keinen Volllauf mehr; sie wird weiter geschrieben, damit
+	 * `spielzeitRundeAus` alte und neue Staende gleich liest, und dient der
+	 * lokalen Zuordnung als Startwert, solange deren eigener Stand fehlt.
+	 */
 	release: number;
 	/** Letzte Nacht, die fertig wurde - bis dahin reicht die Spitze zurueck. */
 	spitzeAm: string;
@@ -474,18 +515,18 @@ export function spielzeitRundeAus(wert: string | null): SpielzeitRunde | null {
 /**
  * Braucht diese Nacht einen Volllauf? `null` heisst: nur die Spitze.
  *
- * "neu": Nur ein neues Release kann einem Titel ohne Zuordnung noch ein Ziel
- * geben - seit Ende September kam keins dazu. "frist": auch ohne Runde, also
- * in der ersten Nacht. Der dritte Anlass, "sortierung", entsteht erst beim
- * Holen (`spielzeitSchritt`).
+ * "frist": auch ohne Runde, also in der ersten Nacht. Der zweite Anlass,
+ * "sortierung", entsteht erst beim Holen (`spielzeitSchritt`).
+ *
+ * **Ein neues Release ist seit Nachtrag 18o-b kein Anlass mehr.** Es kann
+ * nur einem Titel ohne Zuordnung ein Ziel geben, und dafuer braucht es Sony
+ * nicht: Name und Plattform stehen in `psn_played_title`, die Wartung ordnet
+ * lokal zu (`spielzeitZuordnenLauf`). Der Volllauf "neu" lief bis dahin in 3
+ * von 7 Naechten und war mit 12-35 ms der teuerste Cron-Aufruf (04.12.2026).
  */
-export function spielzeitAnlass(
-	runde: SpielzeitRunde | null,
-	neuestesRelease: number,
-	heute: string,
-): "neu" | "frist" | null {
+export function spielzeitAnlass(runde: SpielzeitRunde | null, heute: string): "frist" | null {
 	if (!runde || tageSeit(runde.vollAm, heute) >= VOLLLAUF_FRIST_TAGE) return "frist";
-	return neuestesRelease > runde.release ? "neu" : null;
+	return null;
 }
 
 /** Der Spielzeit-Stand "datum:offset[:versuche[:lauf]]", gelesen. */
@@ -542,7 +583,8 @@ async function spielzeitLauf(
 	const { offset, bisher, faellig, lauf: gemerkt } = spielzeitStand(lage.stand, heute);
 	if (!faellig) return null;
 	const { runde, neuestesRelease } = lage;
-	const lauf: SpielzeitLauf = gemerkt ?? spielzeitAnlass(runde, neuestesRelease, heute) ?? "spitze";
+	// Ein gemerkter Lauf "neu" (Stand von vor 18o-b) laeuft als Volllauf zu Ende.
+	const lauf: SpielzeitLauf = gemerkt ?? spielzeitAnlass(runde, heute) ?? "spitze";
 	const voll = lauf !== "spitze";
 
 	const sitzung = psnSitzung(repos, psn, lage.zeile, lage.melder);
@@ -586,6 +628,87 @@ async function spielzeitLauf(
 		return { ...ergebnis, lauf, versuche };
 	}
 	return { ...ergebnis, lauf };
+}
+
+/**
+ * Der Stand der lokalen Spielzeit-Zuordnung (Nachtrag 18o-b): die hoechste
+ * Release-Id, bis zu der zugeordnet ist, und wie der letzte Lauf ausging.
+ * `fertigAm` gegen `fehlerAm` (10.1): Ein Fehler laesst `release` beim alten
+ * Wert, damit der naechste Tag es erneut versucht.
+ */
+export type ZuordnungStand = { release: number; fertigAm?: string; fehlerAm?: string };
+
+/** Der gespeicherte Stand, gelesen; unlesbar zaehlt wie keiner. */
+export function zuordnungStandAus(wert: string | null): ZuordnungStand | null {
+	if (!wert) return null;
+	try {
+		const roh = JSON.parse(wert) as Partial<ZuordnungStand>;
+		if (typeof roh.release !== "number") return null;
+		return {
+			release: roh.release,
+			...(typeof roh.fertigAm === "string" ? { fertigAm: roh.fertigAm } : {}),
+			...(typeof roh.fehlerAm === "string" ? { fehlerAm: roh.fehlerAm } : {}),
+		};
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Bis zu welcher Release-Id schon zugeordnet ist. Fehlt der eigene Stand,
+ * gilt die Runde des letzten Volllaufs - der hat bis dahin zugeordnet -, und
+ * ohne beides 0: Dann ist der Schritt faellig, sobald es ein Release gibt.
+ */
+function zugeordnetBis(gespeichert: ZuordnungStand | null, runde: SpielzeitRunde | null): number {
+	return gespeichert?.release ?? runde?.release ?? 0;
+}
+
+/**
+ * Ist die lokale Zuordnung faellig? Rein, ohne D1 - alles steht in der Lage.
+ * Ja, wenn seit dem letzten Lauf ein Release dazukam; nein am Tag eines
+ * Fehlers, dann ruht sie bis morgen (`fehlerAm`, 10.1).
+ */
+export function zuordnungFaellig(
+	gespeichert: ZuordnungStand | null,
+	runde: SpielzeitRunde | null,
+	neuestesRelease: number,
+	heute: string,
+): boolean {
+	if (gespeichert?.fehlerAm === heute) return false;
+	return neuestesRelease > zugeordnetBis(gespeichert, runde);
+}
+
+/**
+ * Ein Lauf der lokalen Zuordnung (Nachtrag 18o-b). Der Stand
+ * `{release, fertigAm}` steht im Schreib-Batch der Zuordnung
+ * (`BesitzRepository.spielzeitZuordnen`) und rueckt nur mit ihr vor.
+ *
+ * Scheitert ein D1-Aufruf, ist nichts geschrieben; dann ein eigener Aufruf
+ * mit `{release: <alter Wert>, fehlerAm}`, und die Verlaufszeile traegt einen
+ * festen Text. Scheitert auch der, faellt die Ausnahme in den `catch` von
+ * `scheduled` ("cron: abgebrochen") - ohne Marke versucht es der naechste
+ * Aufruf erneut.
+ */
+async function spielzeitZuordnenLauf(
+	repos: Repositories,
+	heute: string,
+	lage: { gespeichert: ZuordnungStand | null; runde: SpielzeitRunde | null; neuestesRelease: number },
+): Promise<ZuordnungErgebnis> {
+	const stand = (s: ZuordnungStand) => JSON.stringify(s);
+	try {
+		return await spielzeitZuordnenSchritt(repos, () => [
+			repos.sync.fortschrittAnweisung(
+				SCHLUESSEL_SPIELZEIT_ZUORDNUNG,
+				stand({ release: lage.neuestesRelease, fertigAm: heute }),
+			),
+		]);
+	} catch {
+		await repos.sync.fortschrittSetzenWert(
+			SCHLUESSEL_SPIELZEIT_ZUORDNUNG,
+			stand({ release: zugeordnetBis(lage.gespeichert, lage.runde), fehlerAm: heute }),
+		);
+		return { status: "fehler", geprueft: 0, zugeordnet: 0, meldung: "Die Zuordnung der Spielzeit ist fehlgeschlagen." };
+	}
 }
 
 /**
@@ -797,6 +920,7 @@ export function cronFakt(am: string, e: CronErgebnis): CronFakt {
 			e.sync?.meldung ||
 			e.spielzeit?.meldung ||
 			e.besitz?.meldung ||
+			e.zuordnung?.meldung ||
 			e.auffrischen?.meldung ||
 			e.physisch?.meldung,
 	);
@@ -853,6 +977,12 @@ export function cronLogzeile(e: CronErgebnis): string {
 	}
 	if (e.level) teile.push(`level=${e.level}`);
 	if (e.jahre) teile.push(`jahre=${e.jahre}`);
+	// Nur Zahlen (Nachtrag 18o-b); "zugeordnet=0" steht da, denn auch ein
+	// Lauf ohne Treffer hat seine Arbeit getan.
+	if (e.zuordnung) {
+		teile.push(`geprueft=${e.zuordnung.geprueft}`, `zugeordnet=${e.zuordnung.zugeordnet}`);
+		if (e.zuordnung.meldung) teile.push(`meldung="${e.zuordnung.meldung}"`);
+	}
 	if (e.spielzeit) {
 		teile.push(
 			`spielzeit=${e.spielzeit.status}`,

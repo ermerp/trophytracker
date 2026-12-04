@@ -3,7 +3,15 @@ import { BACKLOG_KANDIDATEN, KAUF_KANDIDATEN, OFFENE_WUNSCHTITEL, PLAN_AUSWAHL }
 import { describe, it, expect, beforeAll } from "vitest";
 import { EREIGNIS_AUSWAHL } from "../src/db/events";
 import { FEED_HOECHSTENS } from "../src/api/feed";
-import { AUFFRISCH_FRIST_TAGE, CRON_PSN, CRON_WARTUNG, cronFenster, SCHLUESSEL_AUFFRISCHEN } from "../src/sync/cron";
+import {
+	AUFFRISCH_FRIST_TAGE,
+	CRON_PSN,
+	CRON_WARTUNG,
+	cronFenster,
+	cronSchritt,
+	SCHLUESSEL_AUFFRISCHEN,
+	SCHLUESSEL_SPIELZEIT_ZUORDNUNG,
+} from "../src/sync/cron";
 import { createExecutionContext } from "cloudflare:test";
 import { createRepositories } from "../src/db";
 import { GLEICHE_HUELLE_SQL, IM_BESITZ_SQL, bestandNachIgdbSql } from "../src/db/ownership";
@@ -444,8 +452,9 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 	});
 
 	it("misst eine ganze Spielzeit-Seite als Schritt (Stufe 18k)", async () => {
-		// Gemessen wird der Schritt, nicht die Abfrage: 200 Titel wie eine
-		// volle Seite von Sony, die Haelfte mit passender Plattform. Bis 18k
+		// Gemessen wird der Schritt, nicht die Abfrage: eine volle Seite von
+		// Sony (GESPIELTE_JE_SEITE, seit 18o-b 100), die Haelfte mit passender
+		// Plattform. Bis 18k
 		// fragte der Schritt je Titel einzeln und schrieb je zwoelf Titel einen
 		// Batch - 217 D1-Aufrufe je Seite (16.2).
 		await env.DB.prepare("DELETE FROM psn_played_title").run();
@@ -480,8 +489,10 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		const wieder = await schritt();
 		console.info({ spielzeitSeite: { neu: { ...neu, e: undefined }, wieder: { ...wieder, e: undefined } } });
 
-		expect(neu.e).toMatchObject({ status: "erfolg", geholt: 200, geschrieben: 200, zugeordnet: 100 });
-		expect(wieder.e).toMatchObject({ status: "erfolg", geschrieben: 200, zugeordnet: 100 });
+		// Seit 18o-b 100 Titel je Seite; die Haelfte passt.
+		const S = GESPIELTE_JE_SEITE;
+		expect(neu.e).toMatchObject({ status: "erfolg", geholt: S, geschrieben: S, zugeordnet: S / 2 });
+		expect(wieder.e).toMatchObject({ status: "erfolg", geschrieben: S, zugeordnet: S / 2 });
 		// Ein Lese- und ein Schreib-Batch, gleich wie viele Titel.
 		expect(neu.aufrufe).toBe(2);
 		expect(wieder.aufrufe).toBe(2);
@@ -490,6 +501,68 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(wieder.gelesen).toBeLessThan(1_500);
 
 		await env.DB.prepare("DELETE FROM psn_played_title").run();
+	});
+
+	it("misst die lokale Spielzeit-Zuordnung als Schritt (Nachtrag 18o-b)", async () => {
+		// Wie in der Produktion am 04.12.2026: 304 gespielte Titel, 64 davon
+		// ohne Release. Hier passen 16 der 64 zu genau einem Release (PS4,
+		// `i % 4 === 1`), die uebrigen 48 kennt die Sammlung nicht. Gemessen
+		// durch `cronSchritt` mit dem Lage-Batch der Wartung - der ganze Aufruf.
+		await env.DB.prepare("DELETE FROM psn_played_title").run();
+		const gespielt = env.DB.prepare(
+			"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, release_id, synced_at) VALUES (?, ?, ?, 3600, ?, datetime('now'))",
+		);
+		const zeilen: D1PreparedStatement[] = [];
+		for (let k = 1; k <= 240; k++) {
+			// Zugeordnete: an ein beliebiges Release der Sammlung, Plattform egal.
+			zeilen.push(gespielt.bind(`CUSA${String(k).padStart(5, "0")}_00`, `Spiel ${String(k).padStart(4, "0")}`, "PS4", releaseVon(k)));
+		}
+		for (let k = 1; k <= 64; k++) {
+			const treffer = k <= 16;
+			const spiel = 4 * k + 1; // i % 4 === 1: PS4
+			zeilen.push(
+				gespielt.bind(
+					`PPSA${String(k).padStart(5, "0")}_00`,
+					treffer ? `Spiel ${String(spiel).padStart(4, "0")}` : `Unbekanntes Spiel ${k}`,
+					"PS4",
+					null,
+				),
+			);
+		}
+		for (let i = 0; i < zeilen.length; i += 100) await env.DB.batch(zeilen.slice(i, i + 100));
+		await env.DB.batch([
+			env.DB.prepare("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('trophaeen_jahre', ?), (?, ?)").bind(
+				JSON.stringify({ standAm: HEUTE_UTC, jahre: [] }),
+				SCHLUESSEL_SPIELZEIT_ZUORDNUNG,
+				JSON.stringify({ release: RELEASE_BASIS, fertigAm: "2026-12-01" }),
+			),
+		]);
+
+		const zaehler = zaehlendeDb(env.DB);
+		const e = await cronSchritt(createRepositories(zaehler.db, env.NPSSO_KEY), erstellePsnClient(fakeFetch([]).fetch), fakeIgdb([[]], { zugang: null }).client, {
+			heute: HEUTE_UTC,
+			bereich: "wartung",
+		});
+		const schritt = { aufrufe: zaehler.aufrufe(), anweisungen: zaehler.anweisungen(), gelesen: zaehler.gelesen(), geschrieben: zaehler.geschrieben() };
+		const ereignisse = (await env.DB.prepare("SELECT COUNT(*) AS n FROM game_event WHERE detail = 'spielzeit'").first<{ n: number }>())!.n;
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM game_event WHERE detail = 'spielzeit'"),
+			env.DB.prepare("DELETE FROM psn_played_title"),
+			env.DB.prepare("DELETE FROM app_setting WHERE key IN ('trophaeen_jahre', ?)").bind(SCHLUESSEL_SPIELZEIT_ZUORDNUNG),
+		]);
+		console.info({ spielzeitZuordnung: { ...schritt, zuordnung: e.zuordnung, ereignisse } });
+
+		expect(e).toMatchObject({ getan: "spielzeit_zuordnen", zuordnung: { status: "erfolg", geprueft: 64, zugeordnet: 16 } });
+		expect(ereignisse).toBe(16);
+		// Lage-Batch, Titel lesen, Kandidaten, Schreib-Batch.
+		expect(schritt.aufrufe).toBe(4);
+		// Ueber idx_played_release nur die 64, nicht die 304; je Schluessel ein
+		// Index-Lookup; im Schreib-Batch je Treffer ein Lookup ueber den
+		// Primaerschluessel. Dazu der Lage-Batch der Wartung (77 im Leerlauf).
+		// Gemessen am 04.12.2026: 406. Ohne das `+` vor `release_id IS NULL`
+		// (src/db/besitz.ts) waeren es 1 463.
+		expect(schritt.gelesen).toBeLessThan(500);
+		expect(schritt.anweisungen).toBeLessThan(50);
 	});
 
 	it("misst die naechtliche Spitze als Schritt (Stufe 18o)", async () => {
@@ -2065,7 +2138,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			// Die Einstellungen, die jeder Aufruf liest, stehen in der Produktion
 			// immer da - ohne sie laesen sie hier null Zeilen. Alle Staende von
 			// heute: Die Kette hat ihre Arbeit getan.
-			env.DB.prepare("INSERT OR REPLACE INTO app_setting (key, value) VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)").bind(
+			env.DB.prepare("INSERT OR REPLACE INTO app_setting (key, value) VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)").bind(
 				"cron_verlauf",
 				"",
 				"cron_stand",
@@ -2080,6 +2153,10 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 				// Seit Stufe 18t mit der Menge der Listen ohne Release, die der
 				// letzte Lauf sah - sonst waere die Kaufliste faellig.
 				JSON.stringify({ fertigAm: HEUTE_UTC, ohneRelease: ["NPWR1"] }),
+				// Seit 18o-b: Die lokale Spielzeit-Zuordnung hat jedes Release
+				// gesehen. Der Lage-Batch liest dafuer die hoechste Release-Id.
+				SCHLUESSEL_SPIELZEIT_ZUORDNUNG,
+				JSON.stringify({ release: Math.max(...RELEASE_IDS), fertigAm: HEUTE_UTC }),
 			),
 			// Wie in der Produktion am 27.11.2026: eine Liste ohne Release. Der
 			// Ausloeser der Kaufliste (Stufe 18t) liest sie in jedem PSN-Aufruf.
@@ -2173,7 +2250,9 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// ueber die Teilindizes aus Migration 0034 nichts mehr. Seit 18s tun es
 		// Auffrischen und Disc ebenso (0036, 0039): 74 statt 1 995 Zeilen je
 		// Wartungsaufruf, 3 288 statt 49 392 je Nacht. Die Grenzen reissen, wenn
-		// eine der beiden auf die alte Abfrage zurueckfaellt.
+		// eine der beiden auf die alte Abfrage zurueckfaellt. Seit 18o-b liest
+		// die Wartung dazu die hoechste Release-Id fuer die Spielzeit-Zuordnung:
+		// 77 statt 74 Zeilen, weiter zwei Aufrufe (gemessen am 04.12.2026).
 		expect(leerlaufPsn).toBeLessThan(100);
 		expect(leerlaufWartung).toBeLessThan(100);
 		expect(nacht).toBeLessThan(4_000);
@@ -2212,7 +2291,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			env.DB.prepare("DELETE FROM psn_raw_response"),
 			env.DB.prepare("DELETE FROM psn_sync_run"),
 			env.DB.prepare(
-				"DELETE FROM app_setting WHERE key IN ('cron_verlauf', 'cron_stand', 'trophaeen_jahre', 'trophaeen_level', 'psn_spielzeit_stand', 'psn_spielzeit_runde', 'psn_besitz_stand')",
+				"DELETE FROM app_setting WHERE key IN ('cron_verlauf', 'cron_stand', 'trophaeen_jahre', 'trophaeen_level', 'psn_spielzeit_stand', 'psn_spielzeit_runde', 'psn_besitz_stand', 'psn_spielzeit_zuordnung')",
 			),
 			env.DB.prepare("DELETE FROM app_setting WHERE key >= 'cron_begonnen' AND key < 'cron_begonnen;'"),
 			env.DB.prepare("DELETE FROM psn_credentials"),

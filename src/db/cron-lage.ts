@@ -62,7 +62,10 @@ export type CronLage = {
 		 */
 		zugangsdaten: ZugangsZeile | null;
 		naechsteListe: ZuFuellen | null;
-		/** Die hoechste Release-Id: Gab es Neues seit dem Volllauf? (Stufe 18o) */
+		/**
+		 * Die hoechste Release-Id (Stufe 18o). Seit 18o-b nur noch fuer
+		 * `SpielzeitRunde.release`; ob es Neues gibt, fragt die Wartung.
+		 */
 		neuestesRelease: number;
 		/**
 		 * Die Trophaeenlisten ohne Release (Stufe 18t): Ist eine dabei, die der
@@ -75,6 +78,12 @@ export type CronLage = {
 		geloescht: number;
 		zumAuffrischen: Array<{ id: number; igdb_id: number }>;
 		zurDisc: Array<{ id: number; igdb_id: number }>;
+		/**
+		 * Die hoechste Release-Id (Nachtrag 18o-b): Kam seit der letzten
+		 * lokalen Spielzeit-Zuordnung ein Release dazu? Eine Anweisung im
+		 * Batch, kein eigener Aufruf; mit PSN-Bereich ("alles") dieselbe Zahl.
+		 */
+		neuestesRelease: number;
 	};
 };
 
@@ -136,6 +145,8 @@ export class CronLageRepository {
 					geloescht: merke(this.q.sync.rohantwortenAufraeumenBaustein(o.rohantwortenLaeufe)),
 					auffrischen: merke(this.q.igdb.zumAuffrischenBaustein(o.igdbJeAufruf, o.auffrischFristTage)),
 					disc: merke(this.q.igdb.zurDiscPruefungBaustein(o.igdbJeAufruf)),
+					// Liest der Aufruf schon den PSN-Bereich, nicht ein zweites Mal.
+					neuestesRelease: p ? p.neuestesRelease : merke(this.q.games.neuestesReleaseBaustein()),
 				}
 			: null;
 
@@ -176,6 +187,7 @@ export class CronLageRepository {
 							geloescht: wert<number>(w.geloescht),
 							zumAuffrischen: wert<Array<{ id: number; igdb_id: number }>>(w.auffrischen),
 							zurDisc: wert<Array<{ id: number; igdb_id: number }>>(w.disc),
+							neuestesRelease: wert<number>(w.neuestesRelease),
 						},
 					}
 				: {}),

@@ -57,6 +57,22 @@ describe("beschreibeEreignis", () => {
 		).toBe("Verworfenes Angebot zurückgenommen: 11-11: Memories Retold (6,98 €) (ebay)");
 	});
 
+	/**
+	 * Nachtrag 18o-b: `zugeordnet` auch fuer einen gespielten Titel. Der Satz
+	 * der Trophaeenliste passte dort nicht - `detail='spielzeit'` unterscheidet,
+	 * Sonys Name mit Plattform steht im neuen Wert.
+	 */
+	it("unterscheidet die Zuordnung eines gespielten Titels von der einer Trophaeenliste", () => {
+		expect(
+			beschreibeEreignis(ereignis({ kind: "zugeordnet", source: "sync", new_value: "Erfundene Reise™ (PS4)", detail: "spielzeit" })),
+		).toBe("Spielzeit von PSN zugeordnet: Erfundene Reise™ (PS4)");
+		expect(
+			beschreibeEreignis(
+				ereignis({ kind: "zugeordnet", source: "sync", field: "matched_source", new_value: "automatisch", detail: "Erfundene Reise™" }),
+			),
+		).toBe("Trophäenliste zugeordnet (Erfundene Reise™)");
+	});
+
 	/** Kaeufe ohne Spiel (Stufe 18t-b): eine Art, die Richtung im gesetzten Wert. */
 	it("unterscheidet Ausblenden und Zurueckholen eines Kaufs am gesetzten Wert", () => {
 		expect(beschreibeEreignis(ereignis({ kind: "kauf_ausgeblendet", new_value: "ausgeblendet" }))).toBe("Kauf ohne Spiel ausgeblendet");
