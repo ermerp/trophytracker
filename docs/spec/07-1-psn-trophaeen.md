@@ -57,23 +57,22 @@ lange wie der erste – das Modell „kürzeste Lebensdauer" ist für ihn widerl
 auch bei nächtlich rollendem Refresh-Token: Der Sync lief in allen Nächten zum 29.11. bis 04.12., jede
 Anmeldung über den Refresh-Token, und in der Nacht zum 03.12. verschob Sony dessen Frist auf den 13.12.
 (unten). Warum der erste Zugang nach 25 Tagen endete, bleibt offen; der Nutzer erinnert sich an keinen
-Anlass. Die Beobachtung ist damit beendet, der Zugang läuft weiter bewusst aus. **Offen:** wie die Warnung
-umgebaut wird – das kommt jetzt dran (Entscheidung des Nutzers vom 21.11.2026: erst nach der Beobachtung).
+Anlass. Die Beobachtung ist damit beendet, der Zugang läuft weiter bewusst aus; die Vorhersage des Endes
+ist mit 18m-c entfallen (unten).
 Die Tabelle enthält ausschließlich Zeitpunkte und steht deshalb in
 `EXPORT_TABELLEN`; die Zeitreihe ist ihr ganzer Zweck und nach einem Verlust nicht
 wiederherstellbar.
 
-**Gewarnt wird nach dem früheren Ende** (Stufe 18m, Entscheidung des Nutzers vom 18.10.2026): das
-frühere von Sonys Ankündigung und „eingetragen + kürzeste gemessene Lebensdauer" aus `psn_zugang`
-(Kalendertage; heute 25). Zur Kenntnis ab **14 Tagen** davor, rot ab **3** – gezählt in Kalendertagen
-nach Ortszeit (Europe/Berlin): Am 19.10. ist der 24.10. „in 5 Tagen", rot wird es am 21.10. um 00:00
-(Entscheidung des Nutzers vom 19.10.2026; bis dahin abgerundete 24-Stunden-Spannen, einen Tag zu früh) – auf dem Dashboard und,
-mit derselben Rechnung (`zugangsende`, `src/domain/betrieb.ts`), als „Läuft bald ab" in den
-Einstellungen. Der Satz nennt, woher das Datum kommt: „hält vermutlich bis um den 24.10. – der bisher
-kürzeste hielt 25 Tage, Sony nennt den 28.11.". Nach Sonys Datum allein käme die Warnung für den
-Zugang vom 29.09.2026 drei Wochen nach dem wahrscheinlichen Ende. Mit jedem gemessenen Zugang zieht
-die Rechnung von selbst nach; bis 18m galt eine feste Schwelle von 18 Tagen Alter (sieben Tage
-Vorlauf auf den einen Messpunkt).
+**Das Ende des Zugangs wird nicht vorhergesagt** (Nachtrag 18m-c, Entscheidung des Nutzers vom
+04.12.2026). Bis dahin warnte `zugang_endet` nach dem früheren von Sonys Ankündigung und „eingetragen +
+kürzeste gemessene Lebensdauer" (25 Tage), zur Kenntnis ab 14, rot ab 3 Kalendertagen (Entscheidungen vom
+18. und 19.10.2026). Beide Grundlagen sind widerlegt: Der Zugang vom 29.09. lebte am 04.12. seit 66 Tagen,
+und Sonys Datum beendet die Kette nicht (oben). Wann Sony die Refresh-Frist verschiebt, ist offen (unten) –
+eine Schwelle darauf ruhte auf drei Messpunkten. Den echten Ablauf meldet `zugang_abgelaufen`, sofort rot;
+ein ausgefallener Abruf kostet keine Daten, die erste Nacht mit neuem NPSSO holt nach. Die Einstellungen
+sagen, was ist: Liegt Sonys Datum zurück, steht dort „Sony nannte den … – der Zugang hält darüber hinaus,
+solange die nächtliche Erneuerung gelingt (zuletzt bis …)" (`zugangHaeltWeiter`,
+`frontend/src/zugangsatz.ts`), und die Zeile „Sony nennt als Frist" entfällt. `psn_zugang` misst weiter.
 
 **Was nicht gebaut wird, und warum** (Entscheidung des Nutzers vom 29.09.2026, nach Abwägung): Sonys
 Anmeldung nachzubauen — Passwort und 2FA-Geheimnis hinterlegen, Headless-Browser gegen Akamais

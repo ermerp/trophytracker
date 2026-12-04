@@ -293,7 +293,8 @@ export function ZugangBlock({
           <b>{tageText(tage)}</b>
           <span>Letzter Abruf</span>
           <b>{zugang.letzterErfolgAm ? datumMitJahr(zugang.letzterErfolgAm) : 'noch keiner'}</b>
-          {zugang.npssoLaeuftAbUm && (
+          {/* Steht der Satz oben (Sonys Datum vorbei), nennt er das Datum schon (18m-c). */}
+          {zugang.npssoLaeuftAbUm && !haelt && (
             <>
               <span>Sony nennt als Frist</span>
               <b>{datumMitJahr(zugang.npssoLaeuftAbUm)}</b>

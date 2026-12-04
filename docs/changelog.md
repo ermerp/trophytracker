@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 226 | 04.12.2026 | **Nachtrag 18m-c:** Warnung `zugang_endet` entfällt samt `zugangsende` in `/api/betrieb/warnungen` und der Goldstufe „läuft bald ab"; Einstellungen nennen nach Sonys Datum „hält darüber hinaus … (zuletzt bis …)"; Route 9 statt 11 Zeilen (7.1, 12, 13.2, 13.3, 16.2) |
 | 225 | 04.12.2026 | **Nächte zum 30.11. bis 04.12.:** 300 Cron-Aufrufe `ok`; Refresh-Frist sprang nach dem NPSSO-Ende auf den 13.12. – NPSSO-Beobachtung beendet, Vermutung „Sonys Datum gilt für die Kette“ widerlegt; Preisläufe bis 22 h 31 verspätet, ein Tag ausgefallen, `automatik_still` (Markt) rechnerisch rund zehn Minuten (7.1, 16.2) |
 | 224 | 29.11.2026 | **Abschluss 29.11.:** vier Entscheidungen zu 18t-b und zum Prüfbericht nachgetragen, eine Lehre (Fälle an jedem Schlüssel zählen) |
 | 223 | 29.11.2026 | **Nachtrag f1k, Schritt 2:** Migration 0044 entfernt `unresolved_scan` samt dem letzten Fehlscan; Sicherung prüft die Tabelle vorher, der Deploy protokolliert „entfernt"; Scan-Durchgang abgeschlossen (9, 9.3, 14, 16.4, README) |
