@@ -1075,3 +1075,15 @@ Code ließ kein weiteres Spiel zu (God of War II). Gemessen hatte ich vor 18t-b 
 („5 haben ein Spiel auf anderer Plattform"); die Ansicht entscheidet aber auch über die **IGDB-Id**. → Wer vor
 dem Bau die Fälle zählt, zählt sie an **jedem** Schlüssel, über den die Oberfläche später entscheidet, und für
 jeden Knopf den Zustand, in dem er scheitern würde (CLAUDE.md, „Abgleichlogik gegen die echten Daten prüfen").
+
+## Ein Befund ist eine Liste von Messwerten, bis er geordnet ist
+
+**04.12.2026 – Zählung zu Spielzeit-Spitze und Sync.** Ich legte die Messung als Tabelle je Schritt mit fünf
+Folgerungen und vier Hebeln vor; der Nutzer fragte zurück, was genau das Problem sei, wodurch es entstehe und wie
+man es behebe. Erst die Ordnung zeigte, dass von elf Überschreitungen über 15 ms vier am Volllauf und fünf am
+Standort DEN hingen. Und ein Hebel (`ACCESS_RESTZEIT_MS` 10 → 3 min) hatte ich mit „rund 1 ms bei der Spitze"
+bewertet, ohne die Nacht durchzurechnen: Ein Token gilt eine Stunde, die Anmeldung wandert nur zum nächsten
+Aufruf. Dazu ruhte der alte Vorschlag auf einem einzigen Wertepaar (ORD, 27.11.), das sieben Nächte widerlegten
+(1 statt 5–10 ms). → Ein Befund wird als Problem (gegen welches Ziel, wie oft), Ursache und Behebung vorgelegt,
+und ein Hebel wird an der ganzen Nacht gerechnet, nicht am einen Aufruf (CLAUDE.md, „Was berichtet … wird,
+kommt aus der Sache selbst").
