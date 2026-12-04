@@ -77,7 +77,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-2-naechte-4.md](16-2-naechte-4.md) | Nachtmessungen ab dem 26.11.2026 |
 | 16 | [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md) | Stufe 18t (Käufe ohne Spiel) und der Plan für Stufe b |
 | 16 | [16-2-bewertung-02-11.md](16-2-bewertung-02-11.md) | Vorlagen für die Budget-Bewertung am 02.11.: Sicherung (`backup.json`), Kaufliste-Portion |
-| 16 | [16-2-betriebswarnungen.md](16-2-betriebswarnungen.md) | Betriebswarnungen (18m, 18m-b), Nachtläufe bis 05:00 UTC |
+| 16 | [16-2-betriebswarnungen.md](16-2-betriebswarnungen.md) | Betriebswarnungen (18m, 18m-b, 18m-c), Nachtläufe bis 05:00 UTC |
 | 16 | [16-2-endlos-scrollen.md](16-2-endlos-scrollen.md) | Endlos-Scrollen in der Sammlung und im Änderungsprotokoll (Stufe 22) |
 | 16 | [16-4-finale-stufen.md](16-4-finale-stufen.md) | die fünf finalen Stufen |
 | 16 | [16-4-scan-durchgang.md](16-4-scan-durchgang.md) | Finale Stufe 1: Stand des Scan-Durchgangs, offene Befunde |

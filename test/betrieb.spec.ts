@@ -6,7 +6,6 @@ import {
 	STORE_ZIEL_ALT_NACH_STUNDEN,
 	fensterOffen,
 	urteile,
-	zugangsende,
 	type BetriebFakten,
 	type StandFakt,
 	type ZugangFakt,
@@ -17,8 +16,8 @@ import { AUFFRISCH_FRIST_TAGE, auffrischGrenze } from "../src/sync/cron";
 
 /**
  * Die Regeln der Betriebswarnungen (Stufe 18m, 16.2) - rein, ohne D1. Die
- * Zahlen sind die echten Groessen vom 18.10.2026 (Zugang vom 29.09., erste
- * Lebensdauer 25 Tage, Sony nennt den 28.11.), die Faelle nachgebaut.
+ * Zahlen sind die echten Groessen vom 18.10.2026 (Zugang vom 29.09., Sony
+ * nennt den 28.11.), die Faelle nachgebaut.
  */
 
 const JETZT = new Date("2026-10-18T09:38:00Z");
@@ -30,7 +29,7 @@ const ZUGANG: ZugangFakt = {
 	npssoLaeuftAbUm: "2026-11-28T17:58:58.225Z",
 };
 
-/** Ein ruhiger Morgen: alles gelaufen, Sicherung frisch, Zugang weit weg vom Ende. */
+/** Ein ruhiger Morgen: alles gelaufen, Sicherung frisch, Zugang in Ordnung. */
 function ruhig(ueber: Partial<BetriebFakten> = {}): BetriebFakten {
 	return {
 		jetzt: JETZT,
@@ -46,7 +45,6 @@ function ruhig(ueber: Partial<BetriebFakten> = {}): BetriebFakten {
 			store_geprueft: { am: "2026-10-17 13:52", getan: "store", meldung: false, offen: 0, geprueft: 79 },
 		},
 		zugang: { ...ZUGANG, npssoHinterlegtAm: "2026-10-17 10:00:00" },
-		lebensdauerTage: 25,
 		syncLaeufe: [{ status: "erfolg", gestartetAm: "2026-10-18 03:00:41", meldung: null }],
 		sicherungAm: "2026-10-18T08:07:24Z",
 		kauflisteFehlerAm: null,
@@ -109,60 +107,19 @@ describe("Betriebswarnungen (Stufe 18m)", () => {
 	});
 
 	describe("Zugang", () => {
-		it("rechnet mit dem frueheren Ende: eingetragen + kuerzeste Lebensdauer vor Sonys Datum", () => {
-			const ende = zugangsende(ZUGANG, 25, JETZT)!;
-			expect(ende.am).toBe("2026-10-24T00:00:00.000Z");
-			expect(ende.quelle).toBe("gemessen");
-			expect(ende.tage).toBe(6);
-			expect(ende.stufe).toBe("kenntnis");
+		it("sagt nichts ueber das Ende eines laufenden Zugangs, auch wenn Sonys Datum lange vorbei ist (18m-c)", () => {
+			// Die Kette laeuft ueber den Refresh-Token weiter; Sonys Datum
+			// sagt nicht, wann der Zugang endet (Entscheidung vom 04.12.2026).
+			for (const sony of ["2026-08-01T00:00:00Z", "2026-10-17T00:00:00Z", "2026-10-18T09:00:00Z", "2026-10-19T00:00:00Z", "2026-10-25T00:00:00Z"]) {
+				expect(arten(ruhig({ zugang: { ...ZUGANG, npssoHinterlegtAm: "2026-06-01 10:00:00", npssoLaeuftAbUm: sony } })), sony).toEqual([]);
+			}
 		});
 
-		it("zaehlt Kalendertage in Ortszeit, nicht angebrochene Tage", () => {
-			const tage = (jetzt: string) => zugangsende(ZUGANG, 25, new Date(jetzt))!.tage;
-			expect(tage("2026-10-19T09:58:00Z")).toBe(5); // vorher Math.floor: 4
-			expect(tage("2026-10-19T21:59:59Z")).toBe(5); // 23:59 in Berlin, noch der 19.
-			expect(tage("2026-10-19T22:00:00Z")).toBe(4); // 00:00 in Berlin, schon der 20.
+		it("meldet auch Sonys Datum allein nicht als Warnung", () => {
+			expect(arten(ruhig({ zugang: ZUGANG }))).toEqual([]);
 		});
 
-		it("nimmt Sonys Datum, solange keine Lebensdauer gemessen ist", () => {
-			const ende = zugangsende(ZUGANG, null, JETZT)!;
-			expect(ende.quelle).toBe("sony");
-			expect(ende.stufe).toBeNull();
-			const spaet = urteile(ruhig({ zugang: ZUGANG, lebensdauerTage: null, jetzt: new Date("2026-11-20T12:00:00Z"), stand: {
-				psn: { am: "2026-11-20 05:55", getan: "store", meldung: false },
-				wartung: { am: "2026-11-20 08:56", getan: "nichts", meldung: false },
-				markt: { am: "2026-11-20 02:26", getan: "markt", meldung: false },
-				store: { am: "2026-11-19 20:52", getan: "store", meldung: false },
-			}, sicherungAm: "2026-11-20T08:00:00Z", syncLaeufe: [], auffrischenAeltester: "2026-11-14 06:15:00" }));
-			expect(spaet.map((w) => `${w.art}:${w.stufe}`)).toEqual(["zugang_endet:kenntnis"]);
-			expect(spaet[0].text).toBe("Der PlayStation-Zugang läuft laut Sony am 28.11. ab (in 8 Tagen).");
-		});
-
-		it("ist zur Kenntnis ab 14 Tagen vor dem Ende, rot ab 3 - Tageswechsel in Ortszeit", () => {
-			const stufe = (jetzt: string) => zugangsende(ZUGANG, 25, new Date(jetzt))?.stufe ?? null;
-			expect(stufe("2026-10-09T21:59:59Z")).toBeNull(); // 09.10. 23:59 in Berlin, 15 Tage
-			expect(stufe("2026-10-09T22:00:00Z")).toBe("kenntnis"); // 10.10. 00:00, 14
-			expect(stufe("2026-10-20T21:59:59Z")).toBe("kenntnis"); // 20.10. 23:59, 4
-			expect(stufe("2026-10-20T22:00:00Z")).toBe("rot"); // 21.10. 00:00, 3
-			expect(stufe("2026-10-25T00:00:00Z")).toBe("rot"); // vorbei, Zugang noch ok
-		});
-
-		it("wechselt den Tag nach der Zeitumstellung um 23:00 UTC", () => {
-			// Sonys 28.11. liegt in der Winterzeit: der 25.11. beginnt um 23:00 UTC.
-			const stufe = (jetzt: string) => zugangsende(ZUGANG, null, new Date(jetzt))?.stufe ?? null;
-			expect(stufe("2026-11-24T22:59:59Z")).toBe("kenntnis");
-			expect(stufe("2026-11-24T23:00:00Z")).toBe("rot");
-		});
-
-		it("sagt im Satz, woher das Datum kommt", () => {
-			const w = urteile(ruhig({ zugang: ZUGANG }));
-			expect(w.map((x) => x.art)).toEqual(["zugang_endet"]);
-			expect(w[0].text).toBe(
-				"Der PlayStation-Zugang hält vermutlich bis um den 24.10. (in 6 Tagen) – der bisher kürzeste hielt 25 Tage, Sony nennt den 28.11.",
-			);
-		});
-
-		it("ist abgelaufen sofort rot - und sagt dann nichts mehr ueber Ende und Sync", () => {
+		it("ist abgelaufen sofort rot - und sagt dann nichts mehr ueber den Sync", () => {
 			const w = urteile(
 				ruhig({
 					zugang: { ...ZUGANG, status: "abgelaufen" },
@@ -174,8 +131,14 @@ describe("Betriebswarnungen (Stufe 18m)", () => {
 			expect(w.map((x) => `${x.art}:${x.stufe}`)).toEqual(["zugang_abgelaufen:rot"]);
 		});
 
-		it("sagt ohne eingerichteten Zugang nichts ueber sein Ende", () => {
-			expect(zugangsende({ ...ZUGANG, eingerichtet: false }, 25, JETZT)).toBeNull();
+		it("ist abgelaufen sofort rot, auch beim ersten Lesen nach dem Ablauf ohne gescheiterten Sync", () => {
+			const w = urteile(ruhig({ zugang: { ...ZUGANG, status: "abgelaufen" } }));
+			expect(w.map((x) => `${x.art}:${x.stufe}`)).toEqual(["zugang_abgelaufen:rot"]);
+			expect(w[0].text).toBe("Der PlayStation-Zugang ist abgelaufen – der nächtliche Abruf steht still.");
+		});
+
+		it("sagt ohne eingerichteten Zugang nichts", () => {
+			expect(arten(ruhig({ zugang: { ...ZUGANG, eingerichtet: false, status: null } }))).toEqual([]);
 		});
 	});
 
@@ -477,7 +440,6 @@ describe("Betriebswarnungen (Stufe 18m)", () => {
 		);
 		expect(w.map((x) => `${x.art}:${x.stufe}`)).toEqual([
 			"sicherung:rot",
-			"zugang_endet:kenntnis",
 			"sync_gescheitert:kenntnis",
 			"kaufliste:kenntnis",
 		]);

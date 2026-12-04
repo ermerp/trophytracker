@@ -16,14 +16,13 @@ den Sicherungsstand und `fehlerAm` der Kaufliste in **einem** Batch aus Baustein
 Gespeichert wird nichts: Eine Warnung verschwindet, sobald ihre Fakten sie nicht mehr tragen, und ein
 ganz ausgefallener Cron fällt gerade deshalb auf. Die drei Warnungen, die bis 18m das Frontend aus
 drei Antworten zusammensetzte, kommen von hier. **Kosten, gemessen als Route im Stand nach einer
-Nacht** (`test/lesekosten.spec.ts`): ein D1-Aufruf, **11** gelesene Zeilen je Öffnen des Dashboards (10 bis 18n; die eine dazu ist der älteste Auffrischstempel).
+Nacht** (`test/lesekosten.spec.ts`): ein D1-Aufruf, **9** gelesene Zeilen je Öffnen des Dashboards (seit 18m-c ohne die Lebensdauer aus `psn_zugang`; davor 11, bis 18n 10).
 Die CPU der Route wird nach dem Deploy an `workersInvocationsAdaptive` gemessen.
 
 | Regel | Stufe |
 |---|---|
 | Ein Bereich – PSN oder Wartung – seit über **26 h** ohne vermerkten Ausgang, die Store-Action (20j) und die Markt-Action (seit 20i-c) seit über **30 h** (Normalabstand 24 h plus größte beobachtete Verspätung 5 h 30, Entscheidungen vom 22. und 23.10.2026 – ihr Rückfall liegt nur zwei Stunden nach dem Hauptlauf, 26 reichten nicht; nachgerechnet bei 18r-b, unten); fehlt der Stand ganz, eine Warnung | rot |
 | Zugang abgelaufen – **sofort**, unabhängig von der Zahl der Nächte; ein Sync, der daran scheitert, wird nicht zusätzlich gemeldet | rot |
-| Zugang endet in ≤ **3** / ≤ **14** Kalendertagen (Ortszeit) – das frühere von Sonys Ankündigung und „eingetragen + kürzeste gemessene Lebensdauer" (7.1) | rot / zur Kenntnis |
 | Nacht-Sync gescheitert, jünger als 24 h: **zwei aufeinanderfolgende UTC-Nächte** / eine | rot / zur Kenntnis |
 | Sicherung älter als acht Tage oder keine (14.2) | rot |
 | Kette ohne Ausgang, gemeldet in den letzten 24 h – und ein Lauf der Markt- oder Store-Action, der seit über einer Stunde begonnen ist und keinen Ausgang hat (20i, 20j) | zur Kenntnis |
@@ -34,10 +33,10 @@ Die CPU der Route wird nach dem Deploy an `workersInvocationsAdaptive` gemessen.
 | IGDB-Auffrischen hängt hinterher (`auffrischen_stau`, 18n): der älteste Auffrischstempel der verknüpften Spiele ist älter als **11 Tage** (Entscheidung des Nutzers vom 24.10.2026). Im Normalbetrieb ist er 7–8 Tage alt; ein voller Stau ist mit der Grenze ([10.1](10-1-cron-schritte.md) Schritt 12) knapp unter 10 Tagen abgebaut, mit einer ausgefallenen Nacht knapp unter 11 – erst zwei Ausfälle oder eine kaputte Grenze reichen darüber (ein Test hält die Summe für jede Bestandsgröße bis 3 000). Eigene Abfrage über den Teilindex aus Migration 0036 (`AELTESTER_AUFFRISCH_STEMPEL`), nicht die Auswahl des Schritts; Defektprobe am 24.10.2026: ohne den Index liest die Route 440 statt 11 Zeilen | zur Kenntnis |
 | Schritt nach Fensterschluss nicht fertig (`offen > 0`), bei Markt- und Store-Action nach ihrem Ausgang | zur Kenntnis, **scharf seit 20i** – bis dahin ruhte die Regel, weil die Wartung jede Nacht mit Rest schloss (`offen=18` am 18.10.) |
 
-**Das Zugangsende ist nicht Sonys Datum** (Entscheidung des Nutzers vom 18.10.2026, nachdem der Plan
-7.1 übersehen hatte): Sony kündigte rund 60 Tage an, der erste Zugang hielt 25. Für den Zugang vom
-29.09.2026 heißt das „hält vermutlich bis um den 24.10.", Sony nennt den 28.11. Die Einstellungen
-lesen dieselbe Rechnung. Zeiten und Daten im Satz stehen in Ortszeit (Europe/Berlin). **Kurze Fehler,
+**Kein Zugangsende vorab** (Nachtrag 18m-c, Entscheidung des Nutzers vom 04.12.2026): Die Warnung
+`zugang_endet` (früher von Sonys Datum und kürzester gemessener Lebensdauer, 14 / 3 Tage) ist entfallen –
+beide Grundlagen widerlegt, Begründung in [7.1](07-1-psn-trophaeen.md). Zeiten und Daten in den Sätzen
+stehen in Ortszeit (Europe/Berlin). **Kurze Fehler,
 die sich im nächsten Aufruf selbst beheben, zeigt 18m nicht:** `cron_stand` hält je Bereich nur den
 letzten Ausgang (Nachtrag 18m-b, unten) – mit den Ausnahmen `markt_geprueft` aus 20i-b und `store_geprueft` aus 20j.
 

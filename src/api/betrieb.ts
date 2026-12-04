@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { BetriebRoh } from "../db/betrieb";
 import { SCHLUESSEL_ERFOLG as SCHLUESSEL_SICHERUNG } from "../db/export";
-import { urteile, zugangsende, type BetriebFakten } from "../domain/betrieb";
+import { urteile, type BetriebFakten } from "../domain/betrieb";
 import { besitzStandAus, SCHLUESSEL_BESITZ } from "../sync/cron";
 import type { AppEnv } from "../types";
 
@@ -24,7 +24,6 @@ export function betriebFakten(roh: BetriebRoh, jetzt: Date): BetriebFakten {
 		jetzt,
 		stand: roh.stand,
 		zugang: roh.zugang,
-		lebensdauerTage: roh.lebensdauerTage,
 		syncLaeufe: roh.syncLaeufe.map((l) => ({ status: l.status, gestartetAm: l.started_at, meldung: l.error_message })),
 		sicherungAm: roh.einstellungen.get(SCHLUESSEL_SICHERUNG) ?? null,
 		kauflisteFehlerAm: besitzStandAus(roh.einstellungen.get(SCHLUESSEL_BESITZ) ?? null).fehlerAm ?? null,
@@ -35,9 +34,5 @@ export function betriebFakten(roh: BetriebRoh, jetzt: Date): BetriebFakten {
 export const betriebRoutes = new Hono<AppEnv>().get("/warnungen", async (c) => {
 	const jetzt = new Date();
 	const roh = await c.var.repos.betrieb.fakten(BETRIEB_SCHLUESSEL);
-	return c.json({
-		warnungen: urteile(betriebFakten(roh, jetzt)),
-		// Fuer die Einstellungen: dieselbe Rechnung, die die Warnung traegt.
-		zugangsende: zugangsende(roh.zugang, roh.lebensdauerTage, jetzt),
-	});
+	return c.json({ warnungen: urteile(betriebFakten(roh, jetzt)) });
 });

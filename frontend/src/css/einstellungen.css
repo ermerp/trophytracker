@@ -6,11 +6,9 @@
    Punkt und in seiner Farbe -, weil er die eine Frage beantwortet, wegen der
    man herkommt: Laeuft der naechtliche Abruf noch?
 
-   Dreistufig und in dieser Reihenfolge: Gruen laeuft, Gold kuemmer dich bald,
-   Rot steht still. Gold traegt hier ZUM ERSTEN MAL eine Handlungsaufforderung
-   statt einer Auszeichnung (Entscheidung des Nutzers vom 29.09.2026,
-   Abschnitt 13) - `--warnung` waere falsch, weil ein bald ablaufender Zugang
-   noch gar nicht stillsteht.
+   Zweistufig: Gruen laeuft, Rot steht still. Die Goldstufe "laeuft bald ab"
+   ist mit Nachtrag 18m-c entfallen (Entscheidung des Nutzers vom
+   04.12.2026) - es gibt keine Vorhersage des Zugangsendes mehr.
    -------------------------------------------------------------------------- */
 
 .zugangkopf {
@@ -37,8 +35,6 @@
 
 .zugang.ok .punkt { background: var(--st-am_spielen); }
 .zugang.ok .zugangwort { color: var(--st-am_spielen); }
-.zugang.bald .punkt { background: var(--gold); }
-.zugang.bald .zugangwort { color: var(--gold); }
 .zugang.weg .punkt { background: var(--gefahr); }
 .zugang.weg .zugangwort { color: var(--gefahr); }
 

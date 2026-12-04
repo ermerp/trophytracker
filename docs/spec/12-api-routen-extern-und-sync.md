@@ -31,7 +31,7 @@ POST   /api/imports/wishlist/:id/zeilen/:zeileId/aufteilen  Body: { titel: strin
 GET    /api/export/:liste.csv         sammlung|wunsch|todo|backlog|kauf|luecken|trophaeen; Semikolon und BOM (14.4)
 GET    /api/export/backup.json        Vollsicherung: die 19 Fachtabellen, ohne Rohantworten und Zugangsdaten (14.2)
 GET    /api/backup/status             { letzterErfolgAm, letzterCommit, tageSeit }
-GET    /api/betrieb/warnungen         { warnungen[]: art, stufe (rot|kenntnis), text, ziel?, zielText?; zugangsende } – ein D1-Aufruf (Stufe 18m, 16.2)
+GET    /api/betrieb/warnungen         { warnungen[]: art, stufe (rot|kenntnis), text, ziel?, zielText? } – ein D1-Aufruf (Stufe 18m; `zugangsende` entfällt seit 18m-c, 16.2)
 GET    /api/preisalarme               { alarme[]: id, releaseId, gameId, titel, plattform, kanal, art (tief|grenze), reihe, preisCents, vorherCents, aktualisiertAm } – offene Meldungen mit offener Absicht (Stufe 20g, 16.2)
 POST   /api/preisalarme/:id/quittieren  der Haken an der Meldung; 404, wenn sie nicht mehr offen ist (20g)
 POST   /api/preisalarme/:id/zuruecknehmen  nimmt den Haken zurück; 409, wenn es zu Release und Kanal eine neuere offene gibt

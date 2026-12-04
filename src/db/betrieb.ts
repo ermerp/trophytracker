@@ -20,7 +20,6 @@ export type BetriebRoh = {
 	/** Weitere Schluessel aus app_setting, roh - ihre Auswertung kennt der Aufrufer. */
 	einstellungen: Map<string, string>;
 	zugang: CredentialAnzeige;
-	lebensdauerTage: number | null;
 	syncLaeufe: SyncLauf[];
 	/** Aeltester Auffrischstempel der verknuepften Spiele (Stufe 18n). */
 	auffrischenAeltester: string | null;
@@ -36,24 +35,21 @@ export class BetriebRepository {
 		const teile = [
 			this.q.sync.einstellungenBaustein([CRON_SCHLUESSEL.stand, ...schluessel]),
 			this.q.credentials.anzeigeBaustein(),
-			this.q.credentials.lebensdauerBaustein(),
 			this.q.sync.cronLaeufeBaustein(2),
 			this.q.igdb.aeltesterAuffrischStempelBaustein(),
 		] as const;
 		// Jeder Teil ist genau eine Anweisung - das i-te Ergebnis gehoert dem i-ten Teil.
 		const ergebnisse = await this.db.batch(teile.flatMap((t) => (t as Baustein<unknown>).anweisungen));
-		const [einstellungen, zugang, lebensdauerTage, syncLaeufe, auffrischenAeltester] = [
+		const [einstellungen, zugang, syncLaeufe, auffrischenAeltester] = [
 			teile[0].lesen([ergebnisse[0]]),
 			teile[1].lesen([ergebnisse[1]]),
 			teile[2].lesen([ergebnisse[2]]),
 			teile[3].lesen([ergebnisse[3]]),
-			teile[4].lesen([ergebnisse[4]]),
 		];
 		return {
 			stand: standAus(einstellungen.get(CRON_SCHLUESSEL.stand)),
 			einstellungen,
 			zugang,
-			lebensdauerTage,
 			syncLaeufe,
 			auffrischenAeltester,
 		};

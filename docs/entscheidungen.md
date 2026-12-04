@@ -433,3 +433,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 29.11.2026 | Der letzte offene Code war ein Fehlscan und **fällt mit der Tabelle `unresolved_scan`** | [9.3](spec/09-3-ean-quellen.md) |
 | 29.11.2026 | Scanner f1j: **fehlende Spiele eines Bundles sind ankreuzbar, aber nie vorgewählt** – IGDB führt auch Download-Beigaben | [9.1](spec/09-1-scanner-am-handy.md) |
 | 29.11.2026 | Stufe 18t-b nach Prototyp: **eigene Ansicht „Käufe ohne Spiel"** statt Block in den Einstellungen; Glocke als gelber Posten; „Spiel schon da" als Gruppe oben; „ohne IGDB-Eintrag übernehmen" leise; bei IGDB-Zweifel „als eigenes Spiel" als Hauptknopf | [16.2](spec/16-2-kaeufe-ohne-spiel.md) |
+| 04.12.2026 | 18m-c: **keine Vorhersage des Zugangsendes** – `zugang_endet` entfällt, den Ablauf meldet nur `zugang_abgelaufen`; keine schwache Vorwarnung auf der Refresh-Frist | [7.1](spec/07-1-psn-trophaeen.md) |
+| 04.12.2026 | 18m-c: Liegt Sonys Datum zurück, **entfällt die Zeile „Sony nennt als Frist"** in den Einstellungen; der Satz oben nennt das Datum | [7.1](spec/07-1-psn-trophaeen.md) |

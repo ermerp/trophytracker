@@ -2181,15 +2181,8 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 
 		// Die Betriebswarnungen (Stufe 18m) laufen bei JEDEM Oeffnen des
 		// Dashboards - gemessen als Route, im Stand nach einer Nacht: Stand des
-		// Crons geschrieben, Zugang da, fuenf Nacht-Syncs, zwei Zugaenge in der
-		// Zeitreihe wie in der Produktion am 18.10.2026.
-		await env.DB.batch([
-			env.DB.prepare("DELETE FROM psn_zugang"),
-			env.DB.prepare(
-				"INSERT INTO psn_zugang (eingetragen_am, gestorben_am) VALUES ('2026-09-04 18:02:33', '2026-09-29 03:00:38')",
-			),
-			env.DB.prepare("INSERT INTO psn_zugang (eingetragen_am) VALUES ('2026-09-29 17:59:37')"),
-		]);
+		// Crons geschrieben, Zugang da, fuenf Nacht-Syncs. Die Zeitreihe der
+		// Zugaenge liest sie seit 18m-c nicht mehr (Lebensdauer entfallen).
 		const warnZaehler = zaehlendeDb(env.DB);
 		const warnAntwort = await createApp().request("/api/betrieb/warnungen", undefined, { ...env, DB: warnZaehler.db });
 		expect(warnAntwort.status).toBe(200);
