@@ -105,8 +105,8 @@ Bis 20j blieben dann acht für die Store-Preise, die zehn brauchten; seitdem lä
 Action, und die acht Aufrufe sind frei. In **einem** Fenster wären es 39 von 36 – dieselbe Rechnung wie 37 von 36 in 18e.
 
 **Die Decke des täglichen Preistakts**: 20 Releases je Aufruf × 26 bis 33 nutzbare Aufrufe =
-**520 bis 660 Releases**, im Zuschnitt sind **431**. Was das für den Wunschlisten-Import bedeutet,
-ist offen ([16.2](16-2-offene-stufen.md)).
+**520 bis 660 Releases**, im Zuschnitt sind **431**. Die Decke galt für den Worker-Weg und ist seit
+20i überholt; was die Action trägt, steht in [16.2](16-2-offene-stufen.md).
 
 **Wer dem Cron einen Schritt hinzufügt, rechnet gegen die *freien* Aufrufe der Hälfte, in die er
 gehört** – nicht gegen 36 für alles zusammen und nicht gegen deren Summe. Beide Fenster sind voll;
