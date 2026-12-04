@@ -162,6 +162,30 @@ describe("Die Wahl des Produkts auf einer Concept-Seite", () => {
 		expect(reihe(produkte, "Resident Evil 7: Biohazard", "PS4")).toEqual([]);
 	});
 
+	it("nimmt keine Demo, deren Name den Spieltitel enthaelt - auch nicht als Sonys Standard (20j-b)", () => {
+		// Resident Evil 2 (PS4) trug seit dem ersten Store-Lauf "RESIDENT EVIL 2
+		// R.P.D. Demo" fuer 0,25 EUR: Der Rueckfall "verwandt" liess sie durch,
+		// weil "resident evil 2" im Schluessel des Demo-Namens steckt.
+		const demo = "EP0102-CUSA09193_00-RE2RPDDEMO000000";
+		const spiel = "EP0102-CUSA09193_00-BIOHAZARDRE2EU01";
+		expect(reihe([{ id: demo, name: "RESIDENT EVIL 2 R.P.D. Demo" }], "Resident Evil 2", "PS4", demo)).toEqual([]);
+		expect(reihe([{ id: demo, name: "Resident Evil 3: Raccoon City Demo" }], "Resident Evil 3", "PS4")).toEqual([]);
+		expect(
+			reihe([{ id: demo, name: "RESIDENT EVIL 2 R.P.D. Demo" }, { id: spiel, name: "Resident Evil 2 Deluxe Edition" }], "Resident Evil 2", "PS4", demo),
+		).toEqual([spiel]);
+		// In Klammern ebenso, und jedes Wort der Liste.
+		for (const name of ["Resident Evil 2 [Trial]", "Resident Evil 2 (Testversion)", "Resident Evil 2 Beta", "Resident Evil 2 Prologue", "Resident Evil 2 Probeversion", "Resident Evil 2: Prolog"]) {
+			expect(reihe([{ id: demo, name }], "Resident Evil 2", "PS4"), name).toEqual([]);
+		}
+	});
+
+	it("laesst ein Probe-Wort zu, wenn der Spieltitel es selbst traegt, und verwechselt keine Wortteile (20j-b)", () => {
+		const id = "EP0102-CUSA00003_00-PROLOGUE00000001";
+		expect(reihe([{ id, name: "Prologue" }], "Prologue", "PS4")).toEqual([id]);
+		expect(reihe([{ id, name: "Demolition Racer" }], "Demolition Racer", "PS4")).toEqual([id]);
+		expect(reihe([{ id, name: "Trials Rising Gold Edition" }], "Trials Rising", "PS4")).toEqual([id]);
+	});
+
 	it("zieht das Basisspiel der Jubilaeumsausgabe vor", () => {
 		// SnowRunner: Sonys Standardprodukt ist die 5-Year Anniversary Edition
 		// fuer 129,99 - das Basisspiel kostet 39,99.

@@ -249,6 +249,10 @@ export type ProduktRoh = { id: string; name: string | null };
  *    der Rueckfall fuer Resident Evil 7 das Produkt "Kitchen [demo]" fuer
  *    0,25 EUR. Verwandt heisst: ein Schluessel steckt im anderen.
  *
+ * Vor allen drei Stufen fallen die Probespiele heraus (`PROBE_WOERTER`,
+ * 20j-b) - "verwandt" allein haelt eine Demo nicht auf, deren Name den
+ * Spieltitel enthaelt.
+ *
  * Alles andere bleibt ungefragt. Lieber "unbekannt" als der Preis eines
  * fremden Produkts - dieselbe Linie wie beim Titelabgleich in 7.3.
  *
@@ -268,6 +272,28 @@ export type ProduktRoh = { id: string; name: string | null };
  * "snowrunner 5 year anniversary" und landet gar nicht erst in der Gruppe.
  * Gemessen am 03.10.2026 ueber alle 57 Treffer: genau ein Fall.
  */
+/**
+ * Woerter, an denen ein Probespiel zu erkennen ist (Nachtrag 20j-b). Als
+ * ganzes Wort, gleich ob frei oder in Klammern ("Kitchen [demo]").
+ *
+ * Ein Produkt mit einem davon kommt weder in die Treffergruppe noch in den
+ * Rueckfall - es sei denn, der Spieltitel selbst traegt dasselbe Wort. Der
+ * Rueckfall "verwandt" liess sonst die Demo durch, sobald der Spieltitel im
+ * Demo-Namen steckt: "RESIDENT EVIL 2 R.P.D. Demo" fuer 0,25 EUR stand seit
+ * dem ersten Store-Lauf an Resident Evil 2 (PS4), und der erste Lauf nach
+ * 20j-b haette "Resident Evil 3: Raccoon City Demo" an Resident Evil 3
+ * gehaengt. Die Schranke aus 21 (Kitchen [demo]) fing nur Demos mit fremdem
+ * Namen.
+ */
+export const PROBE_WOERTER = ["demo", "trial", "testversion", "probeversion", "beta", "prologue", "prolog"] as const;
+
+const PROBE_MUSTER = new RegExp(`(?<![\\p{L}\\p{N}])(${PROBE_WOERTER.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+
+/** Die Probe-Woerter eines Namens, klein geschrieben. */
+export function probeMerkmale(name: string): Set<string> {
+	return new Set([...name.matchAll(PROBE_MUSTER)].map((m) => m[1]!.toLowerCase()));
+}
+
 export function produktReihe(
 	produkte: readonly ProduktRoh[],
 	spielTitel: string,
@@ -275,7 +301,11 @@ export function produktReihe(
 	standardId: string | null,
 ): ProduktRoh[] {
 	const praefixe = PLATTFORM_PRAEFIX[plattform] ?? [];
-	const kandidaten = produkte.filter((p) => praefixe.some((pre) => p.id.includes(`-${pre}`)));
+	// Probespiele raus, bevor gruppiert wird - es sei denn, der Titel traegt
+	// dasselbe Merkmal (20j-b).
+	const titelMerkmale = probeMerkmale(spielTitel);
+	const keineProbe = (p: ProduktRoh) => p.name === null || [...probeMerkmale(p.name)].every((w) => titelMerkmale.has(w));
+	const kandidaten = produkte.filter((p) => praefixe.some((pre) => p.id.includes(`-${pre}`)) && keineProbe(p));
 	const schluessel = titelSchluessel(spielTitel);
 	const gleich = kandidaten.filter((p) => p.name !== null && titelSchluessel(p.name) === schluessel);
 	const verwandt = (p: ProduktRoh) => {
