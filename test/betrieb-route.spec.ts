@@ -7,14 +7,12 @@ import { zaehlendeDb } from "./d1-zaehler";
 
 /**
  * GET /api/betrieb/warnungen (Stufe 18m) gegen die lokale D1: die Fakten aus
- * den echten Tabellen, ein D1-Aufruf, und dieselbe Rechnung fuer das Ende des
- * Zugangs, die die Einstellungen lesen. Die Regeln selbst prueft
+ * den echten Tabellen, ein D1-Aufruf. Die Regeln selbst prueft
  * test/betrieb.spec.ts ohne Datenbank.
  */
 
 type Antwort = {
 	warnungen: Array<{ art: string; stufe: string; text: string; ziel?: string }>;
-	zugangsende: { am: string; quelle: string; lebensdauerTage: number | null; stufe: string | null } | null;
 };
 
 const jetztUtc = (minusStunden = 0) =>
@@ -56,7 +54,8 @@ describe("GET /api/betrieb/warnungen (Stufe 18m)", () => {
 		const zaehler = zaehlendeDb(env.DB);
 		const a = await hole(zaehler.db);
 		expect(a.warnungen).toEqual([]);
-		expect(a.zugangsende).toBeNull();
+		// Seit 18m-c nur noch die Warnungen - keine Vorhersage des Zugangsendes.
+		expect(Object.keys(a)).toEqual(["warnungen"]);
 		expect(zaehler.aufrufe()).toBe(1);
 	});
 
@@ -78,26 +77,20 @@ describe("GET /api/betrieb/warnungen (Stufe 18m)", () => {
 		expect(a.warnungen.every((w) => w.ziel === "einstellungen")).toBe(true);
 	});
 
-	it("rechnet das Ende des Zugangs mit der kuerzesten gemessenen Lebensdauer", async () => {
+	it("sagt nichts ueber das Ende eines laufenden Zugangs - weder gemessene Lebensdauer noch Sonys Datum (18m-c)", async () => {
 		await ruhig();
-		// Zwei gestorbene Zugaenge, 25 und 40 Kalendertage - der kuerzere zaehlt.
-		await env.DB.batch([
-			env.DB.prepare(
-				"INSERT INTO psn_zugang (eingetragen_am, gestorben_am) VALUES ('2026-09-04 18:02:33', '2026-09-29 03:00:38')",
-			),
-			env.DB.prepare(
-				"INSERT INTO psn_zugang (eingetragen_am, gestorben_am) VALUES ('2026-06-01 10:00:00', '2026-07-11 03:00:00')",
-			),
-		]);
+		// Ein gestorbener Zugang mit 25 Tagen, der laufende seit 66 Tagen
+		// eingetragen, Sonys Datum lange vorbei: bis 18m-c war das rot.
+		await env.DB.prepare(
+			"INSERT INTO psn_zugang (eingetragen_am, gestorben_am) VALUES ('2026-09-04 18:02:33', '2026-09-29 03:00:38')",
+		).run();
 		const r = createRepositories(env.DB, env.NPSSO_KEY);
-		await r.credentials.npssoSpeichern(new Geheimnis("npsso-test"), "2099-01-01T00:00:00.000Z");
-		// Eingetragen vor 20 Tagen: Ende in 5 Tagen, also zur Kenntnis.
-		await env.DB.prepare("UPDATE psn_credentials SET npsso_stored_at = datetime('now', '-20 days')").run();
+		await r.credentials.npssoSpeichern(new Geheimnis("npsso-test"), "2020-01-01T00:00:00.000Z");
+		await env.DB.prepare("UPDATE psn_credentials SET npsso_stored_at = datetime('now', '-66 days')").run();
 
 		const a = await hole();
-		expect(a.zugangsende).toMatchObject({ quelle: "gemessen", lebensdauerTage: 25, stufe: "kenntnis" });
-		expect(a.warnungen.map((w) => `${w.art}:${w.stufe}`)).toEqual(["zugang_endet:kenntnis"]);
-		expect(a.warnungen[0].text).toMatch(/^Der PlayStation-Zugang hält vermutlich bis um den \d{2}\.\d{2}\. \(in (4|5) Tagen\) – der bisher kürzeste hielt 25 Tage, Sony nennt den 01\.01\.$/);
+		expect(a.warnungen).toEqual([]);
+		expect(Object.keys(a)).toEqual(["warnungen"]);
 	});
 
 	it("liest zwei Nacht-Syncs des Crons, Handlaeufe dazwischen zaehlen nicht", async () => {

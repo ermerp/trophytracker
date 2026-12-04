@@ -12,7 +12,12 @@
  * - `kenntnis`: zur Kenntnis. Nur hinter der Glocke, still.
  *
  * Rein, ohne D1 und ohne Uhr: `jetzt` kommt von aussen, damit die Grenzen
- * (26 Stunden, 14 und 3 Tage) im Test genau zu treffen sind.
+ * (26 und 30 Stunden, acht Tage) im Test genau zu treffen sind.
+ *
+ * Keine Vorhersage des Zugangsendes (Nachtrag 18m-c, Entscheidung des
+ * Nutzers vom 04.12.2026): Weder die kuerzeste gemessene Lebensdauer noch
+ * Sonys NPSSO-Datum sagen, wann der Zugang endet - die Kette laeuft ueber
+ * den Refresh-Token weiter. Den echten Ablauf meldet `zugang_abgelaufen`.
  */
 
 import { CRON_PSN, CRON_WARTUNG, cronFenster } from "./cron-fenster";
@@ -26,6 +31,7 @@ export type ZugangFakt = {
 	eingerichtet: boolean;
 	status: string | null;
 	npssoHinterlegtAm: string | null;
+	/** Sonys Ankuendigung - seit 18m-c keine Grundlage einer Warnung mehr. */
 	npssoLaeuftAbUm: string | null;
 };
 
@@ -70,7 +76,6 @@ export type BetriebStufe = "rot" | "kenntnis";
 export const BETRIEB_ARTEN = [
 	"automatik_still",
 	"zugang_abgelaufen",
-	"zugang_endet",
 	"sync_gescheitert",
 	"sicherung",
 	"ohne_ausgang",
@@ -108,8 +113,6 @@ export type BetriebFakten = {
 	jetzt: Date;
 	stand: StandFakt;
 	zugang: ZugangFakt;
-	/** Kuerzeste gemessene Lebensdauer eines Zugangs in Tagen (psn_zugang), oder null. */
-	lebensdauerTage: number | null;
 	/** Die juengsten Nacht-Syncs, neueste zuerst (zwei reichen). */
 	syncLaeufe: CronSyncLauf[];
 	/** Letzte erfolgreiche Sicherung (ISO), oder null fuer "noch nie". */
@@ -163,9 +166,6 @@ const STILL_NACH: Record<"psn" | "wartung" | "markt" | "store", number> = {
 	markt: ACTION_STILL_NACH_STUNDEN,
 	store: ACTION_STILL_NACH_STUNDEN,
 };
-/** Vorlauf vor dem erwarteten Ende des Zugangs: zur Kenntnis / rot. */
-export const ZUGANG_KENNTNIS_TAGE = 14;
-export const ZUGANG_ROT_TAGE = 3;
 /** Die Sicherung laeuft woechentlich; acht Tage, nicht sieben (14.2). */
 export const SICHERUNG_ROT_NACH_TAGEN = 8;
 /** Wie lange ein Hinweis auf eine Nacht stehen bleibt. */
@@ -235,82 +235,10 @@ const BERLIN = "Europe/Berlin";
 const datumFormat = new Intl.DateTimeFormat("de-DE", { timeZone: BERLIN, day: "2-digit", month: "2-digit" });
 const zeitFormat = new Intl.DateTimeFormat("de-DE", { timeZone: BERLIN, hour: "2-digit", minute: "2-digit" });
 
-const tagFormat = new Intl.DateTimeFormat("en-CA", { timeZone: BERLIN, year: "numeric", month: "2-digit", day: "2-digit" });
-
-/**
- * Der Kalendertag in Ortszeit als fortlaufende Zahl - die Differenz zweier
- * Ortstage sind die Tage, die der Nutzer im Kalender zaehlt. Bis zum Nachtrag
- * vom 19.10.2026 stand hier `Math.floor` ueber Stunden: Am 19.10. hiess der
- * 24.10. "in 4 Tagen", und rot wurde es einen Tag zu frueh.
- */
-function ortstag(d: Date): number {
-	const teile = Object.fromEntries(tagFormat.formatToParts(d).map((t) => [t.type, t.value]));
-	return Date.UTC(Number(teile.year), Number(teile.month) - 1, Number(teile.day)) / TAG_MS;
-}
-
 /** "24.10." - Ortszeit des Nutzers, nicht UTC. */
 export const datum = (d: Date) => `${datumFormat.format(d)}`;
 /** "06:30" - Ortszeit. */
 export const uhrzeit = (d: Date) => zeitFormat.format(d);
-
-/** Das erwartete Ende des Zugangs - fuer die Warnung und die Einstellungen dieselbe Rechnung. */
-export type Zugangsende = {
-	am: string;
-	/** Woher das Ende kommt: Sonys Ankuendigung oder die kuerzeste gemessene Lebensdauer. */
-	quelle: "sony" | "gemessen";
-	/** Sonys Ankuendigung, falls bekannt - auch wenn sie nicht das fruehere Ende ist. */
-	sonyAm: string | null;
-	lebensdauerTage: number | null;
-	/** Kalendertage bis zum Ende in Ortszeit (19.10. bis 24.10. sind 5); negativ, wenn es schon vorbei ist. */
-	tage: number;
-	stufe: BetriebStufe | null;
-};
-
-/**
- * Das fruehere von Sonys Ankuendigung und "eingetragen + kuerzeste gemessene
- * Lebensdauer" (Entscheidung des Nutzers vom 18.10.2026). Sony kuendigte
- * rund 60 Tage an, gehalten hat der erste Zugang 25 (7.1) - nach Sonys Datum
- * allein kaeme die Warnung Wochen zu spaet.
- *
- * Gerechnet in Kalendertagen ab dem Eintragungsdatum, wie die Lebensdauer
- * selbst gemessen ist: eingetragen am 29.09., 25 Tage, Ende um den 24.10.
- */
-export function zugangsende(
-	zugang: ZugangFakt,
-	lebensdauerTage: number | null,
-	jetzt: Date,
-): Zugangsende | null {
-	if (!zugang.eingerichtet || zugang.status === "abgelaufen") return null;
-	const sony = zugang.npssoLaeuftAbUm ? zeitAus(zugang.npssoLaeuftAbUm) : null;
-	const eingetragen = zugang.npssoHinterlegtAm ? zeitAus(zugang.npssoHinterlegtAm) : null;
-	let gemessen: Date | null = null;
-	if (eingetragen && lebensdauerTage !== null) {
-		const tag = Date.UTC(eingetragen.getUTCFullYear(), eingetragen.getUTCMonth(), eingetragen.getUTCDate());
-		gemessen = new Date(tag + lebensdauerTage * TAG_MS);
-	}
-	const ende = sony && gemessen ? (gemessen < sony ? gemessen : sony) : (gemessen ?? sony);
-	if (!ende) return null;
-	const tage = ortstag(ende) - ortstag(jetzt);
-	const stufe = tage <= ZUGANG_ROT_TAGE ? "rot" : tage <= ZUGANG_KENNTNIS_TAGE ? "kenntnis" : null;
-	return {
-		am: ende.toISOString(),
-		quelle: ende === gemessen ? "gemessen" : "sony",
-		sonyAm: sony ? sony.toISOString() : null,
-		lebensdauerTage,
-		tage,
-		stufe,
-	};
-}
-
-function inTagen(tage: number): string {
-	if (tage < 0) return "schon überschritten";
-	if (tage === 0) return "heute";
-	if (tage === 1) return "morgen";
-	return `in ${tage} Tagen`;
-}
-
-/** Ein Punkt ans Ende - aber keiner hinter "28.11.", das schon einen traegt. */
-const satz = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
 /** Ein UTC-Datum (YYYY-MM-DD) um einen Tag verschoben. */
 function tagDavor(isoDatum: string): string {
@@ -364,6 +292,8 @@ export function urteile(f: BetriebFakten): Betriebswarnung[] {
 	// --- Der Zugang ----------------------------------------------------------
 	// Abgelaufen oder von PSN abgelehnt: sofort rot, unabhaengig davon, wie
 	// viele Naechte der Sync daran gescheitert ist (Entscheidung vom 18.10.2026).
+	// Eine Vorwarnung davor gibt es nicht (18m-c): Sonys NPSSO-Datum und die
+	// gemessene Lebensdauer haben sich beide als falsche Grundlage erwiesen.
 	const zugangWeg = f.zugang.eingerichtet && f.zugang.status === "abgelaufen";
 	if (zugangWeg) {
 		raus.push({
@@ -373,18 +303,6 @@ export function urteile(f: BetriebFakten): Betriebswarnung[] {
 			ziel: "einstellungen",
 			zielText: "Neues NPSSO eintragen",
 		});
-	}
-	const ende = zugangsende(f.zugang, f.lebensdauerTage, f.jetzt);
-	if (ende?.stufe) {
-		const am = new Date(ende.am);
-		const sony = ende.sonyAm ? new Date(ende.sonyAm) : null;
-		const text =
-			ende.quelle === "gemessen"
-				? satz(
-						`Der PlayStation-Zugang hält vermutlich bis um den ${datum(am)} (${inTagen(ende.tage)}) – der bisher kürzeste hielt ${ende.lebensdauerTage} Tage${sony ? `, Sony nennt den ${datum(sony)}` : ""}`,
-					)
-				: `Der PlayStation-Zugang läuft laut Sony am ${datum(am)} ab (${inTagen(ende.tage)}).`;
-		raus.push({ art: "zugang_endet", stufe: ende.stufe, text, ziel: "einstellungen", zielText: "Neues NPSSO eintragen" });
 	}
 
 	// --- Der Nacht-Sync ------------------------------------------------------

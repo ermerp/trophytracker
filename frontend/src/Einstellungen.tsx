@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { alsDatum, anfrage, datumMitJahr } from './api'
-import { ANKER_KAEUFE, type BetriebAntwort, type OffeneKaeufe } from './Offenes'
+import { alsDatum, datumMitJahr } from './api'
+import { ANKER_KAEUFE, type OffeneKaeufe } from './Offenes'
 import { ortsstunde, ortszeit } from './ortszeit'
 import { KAEUFE_PFAD } from './kaeufeansicht'
+import { zugangHaeltWeiter } from './zugangsatz'
 
 /**
  * Einstellungen: NPSSO hinterlegen und Sync auslösen.
@@ -137,16 +138,6 @@ function laufText(lauf: NonNullable<Lauf>): string {
 
 const SONY_URL = 'https://ca.account.sony.com/api/v1/ssocookie'
 
-/**
- * Ob der Zugang bald abläuft, rechnet seit Stufe 18m der Server – dieselbe
- * Rechnung, die die Betriebswarnung auf dem Dashboard trägt
- * (`zugangsende`, src/domain/betrieb.ts): das frühere von Sonys Ankündigung
- * und „eingetragen + kürzeste gemessene Lebensdauer" aus `psn_zugang`, und
- * „bald" ab 14 Tagen davor. Bis 18m stand hier eine feste Schwelle von 18
- * Tagen Alter, sieben Tage Vorlauf auf die erste gemessene Lebensdauer (7.1).
- */
-type Zugangsende = BetriebAntwort['zugangsende']
-
 /** Grob genug: ganze Tage seit einem Zeitpunkt aus D1 oder ISO. */
 function tageSeit(wert: string | null): number | null {
   if (!wert) return null
@@ -162,16 +153,24 @@ function tageText(tage: number | null): string {
   return `vor ${tage} Tagen`
 }
 
-type Zustand = 'ok' | 'bald' | 'weg'
+type Zustand = 'ok' | 'weg'
 const ZUSTANDSWORT: Record<Zustand, string> = {
   ok: 'Verbunden',
-  bald: 'Läuft bald ab',
   weg: 'Abgelaufen',
 }
 
-function zustandAus(zugang: Zugang, ende: Zugangsende): Zustand {
+/**
+ * Zwei Zustände, nicht drei: Ein „läuft bald ab" gibt es seit Nachtrag 18m-c
+ * nicht mehr (Entscheidung des Nutzers vom 04.12.2026). Beide Grundlagen der
+ * Vorhersage sind widerlegt – die kürzeste gemessene Lebensdauer und Sonys
+ * NPSSO-Datum; die Kette läuft über den Refresh-Token weiter. Abgelaufen ist
+ * der Zugang erst, wenn PSN ihn ablehnt (`status = 'abgelaufen'`), und das
+ * meldet die Betriebswarnung `zugang_abgelaufen` sofort rot. Was nach Sonys
+ * Datum geschieht, sagt ein stiller Satz (`zugangHaeltWeiter`).
+ */
+function zustandAus(zugang: Zugang): Zustand {
   if (!zugang.eingerichtet || zugang.status === 'abgelaufen') return 'weg'
-  return ende?.stufe ? 'bald' : 'ok'
+  return 'ok'
 }
 
 type Rueckmeldung = { art: 'laeuft' | 'gut' | 'schlecht'; text: string } | null
@@ -191,14 +190,6 @@ export function ZugangBlock({
   const [rueck, setRueck] = useState<Rueckmeldung>(null)
   const [handfeld, setHandfeld] = useState('')
   const [laeuft, setLaeuft] = useState(false)
-  const [ende, setEnde] = useState<Zugangsende>(null)
-
-  // Neu gelesen, sobald sich der Zugang ändert – etwa nach dem Eintragen.
-  useEffect(() => {
-    anfrage<BetriebAntwort>('/api/betrieb/warnungen')
-      .then((a) => setEnde(a.zugangsende))
-      .catch(() => setEnde(null))
-  }, [zugang])
 
   const eintragen = useCallback(
     async (text: string) => {
@@ -269,7 +260,8 @@ export function ZugangBlock({
   }, [wartet, eintragen])
 
   if (!zugang) return null
-  const zustand = zustandAus(zugang, ende)
+  const zustand = zustandAus(zugang)
+  const haelt = zugangHaeltWeiter(zugang)
   const tage = tageSeit(zugang.npssoHinterlegtAm)
   const gemessen = zugaenge.filter((z) => z.ausgang === 'gestorben' && z.endeAm)
 
@@ -282,12 +274,10 @@ export function ZugangBlock({
         <span className="zugangwort">{zugang.eingerichtet ? ZUSTANDSWORT[zustand] : 'Nicht eingerichtet'}</span>
       </div>
 
-      {zustand === 'bald' && ende && (
+      {haelt && (
         <p className="still zugangsatz">
-          {ende.quelle === 'gemessen'
-            ? `Der Zugang hält vermutlich bis um den ${datumMitJahr(ende.am)} – der bisher kürzeste hielt ${ende.lebensdauerTage} Tage.`
-            : `Sony nennt als Frist den ${datumMitJahr(ende.am)}.`}{' '}
-          Erneuere ihn, wenn es dir passt – sonst steht der nächtliche Abruf still.
+          Sony nannte den {datumMitJahr(haelt.sonyAm)} – der Zugang hält darüber hinaus, solange die nächtliche
+          Erneuerung gelingt (zuletzt bis {datumMitJahr(haelt.refreshAm)}).
         </p>
       )}
       {zustand === 'weg' && zugang.eingerichtet && (
@@ -303,12 +293,6 @@ export function ZugangBlock({
           <b>{tageText(tage)}</b>
           <span>Letzter Abruf</span>
           <b>{zugang.letzterErfolgAm ? datumMitJahr(zugang.letzterErfolgAm) : 'noch keiner'}</b>
-          {ende?.quelle === 'gemessen' && (
-            <>
-              <span>Hält vermutlich bis</span>
-              <b>{datumMitJahr(ende.am)}</b>
-            </>
-          )}
           {zugang.npssoLaeuftAbUm && (
             <>
               <span>Sony nennt als Frist</span>

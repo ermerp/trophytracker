@@ -62,17 +62,9 @@ export type Betriebswarnung = {
 	zielText?: string
 }
 
-/** Was `/api/betrieb/warnungen` liefert – das Zugangsende lesen auch die Einstellungen. */
+/** Was `/api/betrieb/warnungen` liefert. */
 export type BetriebAntwort = {
 	warnungen: Betriebswarnung[]
-	zugangsende: {
-		am: string
-		quelle: 'sony' | 'gemessen'
-		sonyAm: string | null
-		lebensdauerTage: number | null
-		tage: number
-		stufe: 'rot' | 'kenntnis' | null
-	} | null
 }
 
 /** Ein Spiel der Sammlung mit dem Titelschlüssel eines Kaufs, dem die Plattform des Kaufs fehlt (Stufe 18t-b). */
