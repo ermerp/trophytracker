@@ -46,6 +46,9 @@ export type GespielterTitel = {
 /** Am Ende eines vollstaendigen Laufs: was seit Laufbeginn nicht mehr kam (Stufe 18t). */
 export const UNGESEHENE_KAEUFE_LOESCHEN_SQL = "DELETE FROM psn_purchase_open WHERE last_seen_at < ?";
 
+/** Gespielte Titel ohne Release (Nachtrag 18o-b) - exportiert fuer test/lesekosten.spec.ts. */
+export const GESPIELTE_OHNE_RELEASE_SQL = "SELECT title_id, name, platform FROM psn_played_title WHERE release_id IS NULL";
+
 export class BesitzRepository {
 	constructor(
 		private readonly db: D1Database,
@@ -110,6 +113,83 @@ export class BesitzRepository {
 		const ergebnisse = await this.db.batch([...seite, ...zusatz]);
 		// Nur die Anweisungen der Seite zaehlen, nicht der Zusatz (8.5).
 		return ergebnisse.slice(0, seite.length).reduce((summe, r) => summe + (r.meta.changes ?? 0), 0);
+	}
+
+	/**
+	 * Die gespielten Titel ohne Release (Nachtrag 18o-b, 7.7) - ueber
+	 * idx_played_release, so viele Zeilen wie Titel ohne Zuordnung. Name und
+	 * Plattform sind Sonys Werte aus dem letzten Abruf.
+	 */
+	async gespielteOhneRelease(): Promise<Array<{ title_id: string; name: string; platform: string }>> {
+		const { results } = await this.db
+			.prepare(GESPIELTE_OHNE_RELEASE_SQL)
+			.all<{ title_id: string; name: string; platform: string }>();
+		return results;
+	}
+
+	/**
+	 * Gespielte Titel lokal zuordnen, ohne Sony (Nachtrag 18o-b): Ein neues
+	 * Release kann einem Titel ohne Zuordnung ein Ziel geben, und Name und
+	 * Plattform stehen schon in der Tabelle.
+	 *
+	 * Anders als `spielzeitSchreiben` mit Ereignis `zugeordnet` (Quelle
+	 * 'sync', `detail='spielzeit'`, Entscheidung des Nutzers vom 04.12.2026):
+	 * Hier aendert sich keine Spielzeit, sondern nachtraeglich die Zuordnung -
+	 * genau das, was das Protokoll fuer Trophaeenlisten festhaelt (8.5).
+	 *
+	 * Die Treffer gehen als EIN JSON-Wert hinein (`json_each`), nicht als
+	 * Binds je Titel: So bleibt es bei einer Anweisung je Art, gleich wie
+	 * viele Titel - D1 erlaubt 100 gebundene Werte je Statement und 50
+	 * Anweisungen je Aufruf. Das `+` vor `release_id IS NULL` ist Absicht:
+	 * Ohne es nimmt SQLite idx_played_release und liest je Treffer ALLE
+	 * Titel ohne Release (gemessen am 04.12.2026 fuer den ganzen Aufruf bei
+	 * 64 Titeln und 16 Treffern: 1 463 statt 406 Zeilen,
+	 * test/lesekosten.spec.ts) - mit ihm je Treffer ein Lookup ueber den
+	 * Primaerschluessel.
+	 * Im Batch, in dieser Reihenfolge:
+	 *
+	 * 1. Das Protokoll, set-basiert mit DERSELBEN Bedingung wie das UPDATE
+	 *    (Titel unter den Treffern, `release_id IS NULL`), davor - es sieht
+	 *    nur, was das UPDATE gleich aendert. Ein Titel, den die Spitze in
+	 *    der Zwischenzeit zugeordnet hat, bekommt kein Ereignis.
+	 * 2. Das UPDATE. Ein gesetztes `release_id` ueberschreibt es nie
+	 *    (`release_id IS NULL`, wie `COALESCE` in `spielzeitSchreiben`).
+	 * 3. `zusatz` dahinter: der Stand des Schritts. Er rueckt nur vor, wenn
+	 *    die Zuordnung steht.
+	 *
+	 * Scheitert eine Anweisung, scheitert der Batch ganz: keine Zuordnung,
+	 * kein Ereignis, kein Stand. Der Aufrufer schreibt dann `{fehlerAm}` in
+	 * einem eigenen Aufruf, und still steht nur die Zuordnung neuer Releases,
+	 * bis zum naechsten Tag. Rueckgabe: die zugeordneten Titel, aus dem
+	 * UPDATE allein (`meta.changes`), nie aus dem Protokoll.
+	 */
+	async spielzeitZuordnen(
+		treffer: ReadonlyArray<{ titleId: string; releaseId: number }>,
+		zusatz: readonly D1PreparedStatement[] = [],
+	): Promise<number> {
+		if (treffer.length === 0) {
+			if (zusatz.length > 0) await this.db.batch([...zusatz]);
+			return 0;
+		}
+		const json = JSON.stringify(treffer.map((t) => ({ t: t.titleId, r: t.releaseId })));
+		const [, zuordnung] = await this.db.batch([
+			this.events.insertSelect(
+				"SELECT 'sync', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'zugeordnet', NULL, NULL, " +
+					"p.name || ' (' || p.platform || ')', 'spielzeit' " +
+					"FROM json_each(?) j JOIN psn_played_title p ON p.title_id = json_extract(j.value, '$.t') " +
+					"JOIN release r ON r.id = json_extract(j.value, '$.r') JOIN game g ON g.id = r.game_id " +
+					"WHERE +p.release_id IS NULL",
+				json,
+			),
+			this.db
+				.prepare(
+					"UPDATE psn_played_title SET release_id = json_extract(j.value, '$.r') FROM json_each(?) j " +
+						"WHERE psn_played_title.title_id = json_extract(j.value, '$.t') AND +psn_played_title.release_id IS NULL",
+				)
+				.bind(json),
+			...zusatz,
+		]);
+		return zuordnung.meta.changes ?? 0;
 	}
 
 	/** Spielzeiten eines Spiels, fuer das Spieldetail. */

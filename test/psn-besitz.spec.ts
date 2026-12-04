@@ -6,7 +6,7 @@ import {
 	spielzeitText,
 	spitzeReichtWeiter,
 } from "../src/domain/psn-besitz";
-import { spielzeitAnlass, spielzeitRundeAus, VOLLLAUF_FRIST_TAGE } from "../src/sync/cron";
+import { spielzeitAnlass, spielzeitRundeAus, VOLLLAUF_FRIST_TAGE, zuordnungFaellig, zuordnungStandAus } from "../src/sync/cron";
 
 /**
  * Spielzeit und Plattform aus der PSN-Antwort (7.7, Stufe 18c). Die Formen
@@ -110,30 +110,69 @@ describe("spitzeReichtWeiter (Stufe 18o)", () => {
 	});
 });
 
-describe("spielzeitAnlass (Stufe 18o)", () => {
+describe("spielzeitAnlass (Stufe 18o, ohne \"neu\" seit 18o-b)", () => {
 	const heute = "2026-11-30";
 	const runde = { vollAm: "2026-11-20", release: 10, spitzeAm: "2026-11-29" };
 
 	it("ohne Grund nur die Spitze", () => {
-		expect(spielzeitAnlass(runde, 10, heute)).toBeNull();
+		expect(spielzeitAnlass(runde, heute)).toBeNull();
 	});
 
 	it("voll in der ersten Nacht", () => {
-		expect(spielzeitAnlass(null, 10, heute)).toBe("frist");
-	});
-
-	it("voll bei einem neuen Release", () => {
-		expect(spielzeitAnlass(runde, 11, heute)).toBe("neu");
-	});
-
-	it("eine kleinere Id ist nichts Neues - ein Release wurde geloescht", () => {
-		expect(spielzeitAnlass(runde, 9, heute)).toBeNull();
+		expect(spielzeitAnlass(null, heute)).toBe("frist");
 	});
 
 	it("die Frist greift genau nach 30 Tagen", () => {
 		expect(VOLLLAUF_FRIST_TAGE).toBe(30);
-		expect(spielzeitAnlass({ ...runde, vollAm: "2026-11-01" }, 10, heute)).toBeNull();
-		expect(spielzeitAnlass({ ...runde, vollAm: "2026-10-31" }, 10, heute)).toBe("frist");
+		expect(spielzeitAnlass({ ...runde, vollAm: "2026-11-01" }, heute)).toBeNull();
+		expect(spielzeitAnlass({ ...runde, vollAm: "2026-10-31" }, heute)).toBe("frist");
+	});
+});
+
+/**
+ * Die lokale Zuordnung (Nachtrag 18o-b) uebernimmt den Ausloeser "neues
+ * Release" vom Volllauf - je Regel ein Fall, in dem nur sie greift.
+ */
+describe("zuordnungFaellig (Nachtrag 18o-b)", () => {
+	const heute = "2026-12-05";
+	const runde = { vollAm: "2026-11-20", release: 10, spitzeAm: "2026-12-04" };
+
+	it("faellig, wenn ein Release dazukam", () => {
+		expect(zuordnungFaellig({ release: 10, fertigAm: "2026-12-01" }, null, 11, heute)).toBe(true);
+	});
+
+	it("nicht faellig ohne neues Release - und nicht bei einer kleineren Id (ein Release wurde geloescht)", () => {
+		expect(zuordnungFaellig({ release: 10, fertigAm: "2026-12-01" }, null, 10, heute)).toBe(false);
+		expect(zuordnungFaellig({ release: 10, fertigAm: "2026-12-01" }, null, 9, heute)).toBe(false);
+	});
+
+	it("ruht am Tag eines Fehlers, am Tag danach nicht mehr", () => {
+		expect(zuordnungFaellig({ release: 10, fehlerAm: heute }, null, 11, heute)).toBe(false);
+		expect(zuordnungFaellig({ release: 10, fehlerAm: "2026-12-04" }, null, 11, heute)).toBe(true);
+	});
+
+	it("ohne eigenen Stand gilt die Runde des Volllaufs als Startwert", () => {
+		expect(zuordnungFaellig(null, runde, 10, heute)).toBe(false);
+		expect(zuordnungFaellig(null, runde, 11, heute)).toBe(true);
+	});
+
+	it("der eigene Stand geht der Runde vor", () => {
+		expect(zuordnungFaellig({ release: 12, fertigAm: "2026-12-01" }, runde, 11, heute)).toBe(false);
+	});
+
+	it("ohne beides faellig, sobald es ein Release gibt - in einer leeren Sammlung nicht", () => {
+		expect(zuordnungFaellig(null, null, 1, heute)).toBe(true);
+		expect(zuordnungFaellig(null, null, 0, heute)).toBe(false);
+	});
+});
+
+describe("zuordnungStandAus (Nachtrag 18o-b)", () => {
+	it("liest beide Ausgaenge und nimmt Unlesbares als keinen Stand", () => {
+		expect(zuordnungStandAus(JSON.stringify({ release: 3, fertigAm: "2026-12-01" }))).toEqual({ release: 3, fertigAm: "2026-12-01" });
+		expect(zuordnungStandAus(JSON.stringify({ release: 3, fehlerAm: "2026-12-01" }))).toEqual({ release: 3, fehlerAm: "2026-12-01" });
+		expect(zuordnungStandAus(null)).toBeNull();
+		expect(zuordnungStandAus("kaputt{")).toBeNull();
+		expect(zuordnungStandAus(JSON.stringify({ fertigAm: "2026-12-01" }))).toBeNull();
 	});
 });
 

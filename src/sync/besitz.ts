@@ -18,7 +18,15 @@ import { PsnAbrufError, PsnAuthError, type PsnClient } from "../psn/client";
  * Plattform. Alles andere bleibt liegen - importiert wird nichts.
  */
 
-export const GESPIELTE_JE_SEITE = 200;
+/**
+ * Eine Seite des Volllaufs (Nachtrag 18o-b; bis dahin 200). Der Volllauf war
+ * mit 12-35 ms CPU der teuerste Cron-Aufruf gegen ein Budget von 10 (gemessen
+ * bis 04.12.2026) - die halbe Seite halbiert die Arbeit je Aufruf. Rund 380
+ * Titel sind damit vier Aufrufe statt zwei, und weil der Anlass "neu" seit
+ * 18o-b entfaellt (`spielzeitZuordnenSchritt`), laeuft er nur noch monatlich
+ * (`VOLLLAUF_FRIST_TAGE`) oder nach einer unsortierten Spitze.
+ */
+export const GESPIELTE_JE_SEITE = 100;
 /**
  * Die naechtliche Spitze (Stufe 18o, 7.7): Sony sortiert nach "zuletzt
  * gespielt", und in sieben Tagen wurde ein Titel gespielt, nicht 303. Fest
@@ -28,7 +36,12 @@ export const GESPIELTE_JE_SEITE = 200;
 export const SPITZE_JE_SEITE = 25;
 export const KAEUFE_JE_SEITE = 50;
 
-/** "spitze" oder der Anlass des Volllaufs (Stufe 18o). */
+/**
+ * "spitze" oder der Anlass des Volllaufs (Stufe 18o). "neu" entsteht seit
+ * Nachtrag 18o-b nicht mehr; es bleibt im Typ, weil ein Stand von davor
+ * ("datum:offset:versuche:neu") es noch tragen kann - ein solcher Lauf
+ * laeuft als Volllauf zu Ende wie jeder andere.
+ */
 export type SpielzeitLauf = "spitze" | "neu" | "frist" | "sortierung";
 
 /** Wie `spielzeitSchritt` eine Seite holt; ohne Angabe wie der Volllauf. */
@@ -187,6 +200,50 @@ export async function spielzeitSchritt(
 	} catch (fehler) {
 		return { status: "fehler", geholt: 0, geschrieben: 0, zugeordnet: 0, weiter: false, meldung: meldungFuer(fehler) };
 	}
+}
+
+/** Was die lokale Zuordnung getan hat (Nachtrag 18o-b) - nur Zahlen. */
+export type ZuordnungErgebnis = {
+	status: "erfolg" | "fehler";
+	/** Gespielte Titel ohne Release, die geprueft wurden. */
+	geprueft: number;
+	/** Davon jetzt an genau einem Release. */
+	zugeordnet: number;
+	/** Fester Text, nie Fremdtext. */
+	meldung?: string;
+};
+
+/**
+ * Gespielte Titel ohne Release lokal zuordnen, ohne Sony (Nachtrag 18o-b,
+ * 7.7). Nur ein neues Release kann einem solchen Titel ein Ziel geben, und
+ * Name und Plattform stehen schon in `psn_played_title` - dafuer lief bis
+ * 18o-b ein ganzer Volllauf bei Sony.
+ *
+ * Drei D1-Aufrufe, jeder haengt vom Ergebnis davor ab: die Titel lesen, ihre
+ * Kandidaten in EINEM Aufruf (`releasesNachSchluesseln`), dann der
+ * Schreib-Batch mit Ereignissen, Zuordnung und `abschluss` (dem Stand). Ohne
+ * Titel oder ohne Schluessel entfaellt der mittlere. Zugeordnet wird nach
+ * derselben Regel wie in `spielzeitSchritt`: genau ein Release mit passender
+ * Plattform, sonst bleibt der Titel liegen.
+ *
+ * Wirft bei einem D1-Fehler - den Fehlerstand schreibt der Aufrufer.
+ */
+export async function spielzeitZuordnenSchritt(
+	repos: Repositories,
+	abschluss: () => D1PreparedStatement[],
+): Promise<ZuordnungErgebnis> {
+	const titel = (await repos.besitz.gespielteOhneRelease()).map((t) => ({ ...t, schluessel: titelSchluessel(t.name) }));
+	const schluessel = titel.map((t) => t.schluessel).filter((s) => s !== "");
+	const kandidaten =
+		schluessel.length > 0
+			? await repos.games.releasesNachSchluesseln(schluessel)
+			: new Map<string, Array<{ id: number; platform: string }>>();
+	const treffer = titel.flatMap((t) => {
+		const passend = (kandidaten.get(t.schluessel) ?? []).filter((k) => k.platform === t.platform);
+		return passend.length === 1 ? [{ titleId: t.title_id, releaseId: passend[0].id }] : [];
+	});
+	const zugeordnet = await repos.besitz.spielzeitZuordnen(treffer, abschluss());
+	return { status: "erfolg", geprueft: titel.length, zugeordnet };
 }
 
 /**

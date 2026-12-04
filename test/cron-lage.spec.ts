@@ -70,7 +70,7 @@ beforeEach(async () => {
 	await env.DB.batch([
 		env.DB.prepare("DELETE FROM game_event"),
 		env.DB.prepare(
-			"DELETE FROM app_setting WHERE key IN ('cron_verlauf', 'cron_stand', 'trophaeen_jahre', 'trophaeen_level', 'psn_spielzeit_stand', 'psn_spielzeit_runde', 'psn_besitz_stand')",
+			"DELETE FROM app_setting WHERE key IN ('cron_verlauf', 'cron_stand', 'trophaeen_jahre', 'trophaeen_level', 'psn_spielzeit_stand', 'psn_spielzeit_runde', 'psn_besitz_stand', 'psn_spielzeit_zuordnung')",
 		),
 		env.DB.prepare("DELETE FROM app_setting WHERE key >= 'cron_begonnen' AND key < 'cron_begonnen;'"),
 		env.DB.prepare("DELETE FROM psn_raw_response"),
@@ -101,6 +101,23 @@ describe("ein Leerlauf sind zwei D1-Aufrufe (Stufe 18j)", () => {
 
 		expect(await aufrufZaehlen(CRON_PSN)).toBe(2);
 		expect((await repos().sync.cronVerlauf())[0]).toMatch(/ cron: nichts bereich=psn$/);
+	});
+
+	it("in der Wartung mit Releases und erledigter Spielzeit-Zuordnung: weiter zwei (Nachtrag 18o-b)", async () => {
+		// Die hoechste Release-Id ist eine Anweisung im Lage-Batch, kein Aufruf.
+		// Ohne Release waere der Fall oben schon Leerlauf - hier muss die neue
+		// Pruefung wirklich etwas sehen und trotzdem nichts tun.
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (1, 'Erfunden', 'erfunden')"),
+			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (5, 1, 'PS4')"),
+			env.DB.prepare("INSERT INTO app_setting (key, value) VALUES ('trophaeen_jahre', ?), ('psn_spielzeit_zuordnung', ?)").bind(
+				JSON.stringify({ standAm: HEUTE, jahre: [] }),
+				JSON.stringify({ release: 5, fertigAm: "2026-12-01" }),
+			),
+		]);
+
+		expect(await aufrufZaehlen(CRON_WARTUNG)).toBe(2);
+		expect((await repos().sync.cronVerlauf())[0]).toMatch(/ cron: nichts bereich=wartung$/);
 	});
 
 	it("ein toter Vorgaenger kostet keinen Aufruf mehr", async () => {
@@ -217,8 +234,10 @@ describe("cron_stand: die Fakten fuer die Betriebswarnungen (Stufe 18j)", () => 
 			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (1, 'Erfunden', 'erfunden')"),
 			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (1, 1, 'PS4')"),
 			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', 1, 'manuell', 'offen')"),
-			env.DB.prepare("INSERT INTO app_setting (key, value) VALUES ('trophaeen_jahre', ?)").bind(
+			// Die Spielzeit-Zuordnung (18o-b) hat das Release schon gesehen.
+			env.DB.prepare("INSERT INTO app_setting (key, value) VALUES ('trophaeen_jahre', ?), ('psn_spielzeit_zuordnung', ?)").bind(
 				JSON.stringify({ standAm: HEUTE, jahre: [] }),
+				JSON.stringify({ release: 1, fertigAm: HEUTE }),
 			),
 		]);
 		await createScheduled(psnStumm, () => igdbOhne())(
@@ -266,15 +285,35 @@ describe("entscheide: die Reihenfolge als reine Funktion (Stufe 18j)", () => {
 		const w: CronLage = {
 			verlauf: [],
 			einstellungen: new Map(),
-			wartung: { erschienen: 0, geloescht: 0, zumAuffrischen: [{ id: 1, igdb_id: 1 }], zurDisc: [{ id: 1, igdb_id: 1 }] },
+			wartung: { erschienen: 0, geloescht: 0, zumAuffrischen: [{ id: 1, igdb_id: 1 }], zurDisc: [{ id: 1, igdb_id: 1 }], neuestesRelease: 0 },
 		};
 		expect(entscheide(w, k)).toEqual(["jahre", "igdb_auffrischen", "igdb_physisch"]);
 		expect(entscheide(w, { ...k, igdbKonfiguriert: false })).toEqual(["jahre"]);
 	});
+
+	it("die Spielzeit-Zuordnung steht nach den Jahren und vor IGDB (Nachtrag 18o-b)", () => {
+		const w = (einstellungen: Record<string, string>): CronLage => ({
+			verlauf: [],
+			einstellungen: new Map(Object.entries(einstellungen)),
+			wartung: { erschienen: 0, geloescht: 0, zumAuffrischen: [{ id: 1, igdb_id: 1 }], zurDisc: [{ id: 1, igdb_id: 1 }], neuestesRelease: 8 },
+		});
+		expect(entscheide(w({ psn_spielzeit_zuordnung: JSON.stringify({ release: 7, fertigAm: "2026-12-01" }) }), k)).toEqual([
+			"jahre",
+			"spielzeit_zuordnen",
+			"igdb_auffrischen",
+			"igdb_physisch",
+		]);
+		// Ohne neues Release faellt sie aus der Kette.
+		expect(entscheide(w({ psn_spielzeit_zuordnung: JSON.stringify({ release: 8, fertigAm: "2026-12-01" }) }), k)).toEqual([
+			"jahre",
+			"igdb_auffrischen",
+			"igdb_physisch",
+		]);
+	});
 });
 
 describe("die hoechste Release-Id im Lage-Batch (Stufe 18o)", () => {
-	it("liest sie im PSN-Bereich, und nur dort", async () => {
+	it("liest sie in beiden Bereichen - seit 18o-b auch in der Wartung, fuer die Spielzeit-Zuordnung", async () => {
 		await env.DB.batch([
 			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (7001, 'Erfunden', 'erfunden')"),
 			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (70011, 7001, 'PS4')"),
@@ -287,6 +326,8 @@ describe("die hoechste Release-Id im Lage-Batch (Stufe 18o)", () => {
 			env.DB.prepare("DELETE FROM game WHERE id = 7001"),
 		]);
 		expect(psn.psn?.neuestesRelease).toBeGreaterThanOrEqual(70011);
+		expect(psn.wartung).toBeUndefined();
+		expect(wartung.wartung?.neuestesRelease).toBe(psn.psn?.neuestesRelease);
 		expect(wartung.psn).toBeUndefined();
 	});
 });

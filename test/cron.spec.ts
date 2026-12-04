@@ -26,6 +26,7 @@ import {
 	SCHLUESSEL_AUFFRISCHEN,
 } from "../src/sync/cron";
 import { FEHLVERSUCHE_HOECHSTENS } from "../src/sync/run";
+import { GESPIELTE_JE_SEITE, SPITZE_JE_SEITE } from "../src/sync/besitz";
 import { fakeIgdb, spielRoh } from "./igdb-fake";
 import { TOKEN_ANTWORT, fakeFetch, jsonAntwort, redirectAntwort, trophaeenRegeln, trophySeite } from "./psn-fake";
 
@@ -105,11 +106,13 @@ function psnMitSpielzeitAussetzer(aussetzer: number) {
 		[
 			/gamelist\/v2/,
 			() => {
-				const letzte = aufrufe[aufrufe.length - 1].url;
-				const offset = Number(new URL(letzte).searchParams.get("offset") ?? 0);
-				// Zwei Seiten wie in der Produktion: 200 und 179 von 379. Die
-				// Titel muessen echt sein, sonst endet die Blaetterung nach der
-				// ersten Seite (`weiter` verlangt titel.length > 0).
+				const letzte = new URL(aufrufe[aufrufe.length - 1].url);
+				const offset = Number(letzte.searchParams.get("offset") ?? 0);
+				const limit = Number(letzte.searchParams.get("limit") ?? 0);
+				// 379 Titel wie in der Produktion, in Seiten zu `limit` (seit
+				// 18o-b 100, also vier Seiten). Die Titel muessen echt sein, sonst
+				// endet die Blaetterung nach der ersten Seite (`weiter` verlangt
+				// titel.length > 0).
 				const seite = (n: number) =>
 					jsonAntwort({
 						totalItemCount: 379,
@@ -120,12 +123,13 @@ function psnMitSpielzeitAussetzer(aussetzer: number) {
 							playDuration: "PT1H30M",
 						})),
 					});
-				if (offset === 0) return seite(200);
+				const n = Math.max(0, Math.min(limit, 379 - offset));
+				if (offset === 0) return seite(n);
 				if (gestolpert < aussetzer) {
 					gestolpert++;
 					return new Response("nein", { status: 403 });
 				}
-				return seite(179);
+				return seite(n);
 			},
 		],
 		[
@@ -208,6 +212,12 @@ beforeEach(async () => {
 		env.DB.prepare("DELETE FROM trophy_progress"),
 		env.DB.prepare("DELETE FROM release"),
 		env.DB.prepare("DELETE FROM game"),
+		// Die lokale Spielzeit-Zuordnung (18o-b) hat jedes Release dieser Tests
+		// schon gesehen - sonst stuende sie in jeder Wartungskette vor IGDB.
+		// Ihre eigenen Tests (test/spielzeit-zuordnung.spec.ts) setzen den Stand selbst.
+		env.DB.prepare("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('psn_spielzeit_zuordnung', ?)").bind(
+			JSON.stringify({ release: 1_000_000_000, fertigAm: "2000-01-01" }),
+		),
 	]);
 });
 
@@ -1044,18 +1054,25 @@ describe("cronSchritt", () => {
 			const heute = "2026-10-01";
 			await syncSchonErledigt(heute);
 
+			const S = GESPIELTE_JE_SEITE;
 			const erste = await cronSchritt(repos(), psn, igdbOhne(), { heute, bereich: "psn" });
-			expect(erste).toMatchObject({ getan: "spielzeit", spielzeit: { status: "erfolg", geholt: 200 } });
-			expect(await stand()).toBe(`${heute}:200:0:frist`);
+			expect(erste).toMatchObject({ getan: "spielzeit", spielzeit: { status: "erfolg", geholt: S } });
+			expect(await stand()).toBe(`${heute}:${S}:0:frist`);
 
 			const gescheitert = await cronSchritt(repos(), psn, igdbOhne(), { heute, bereich: "psn" });
 			expect(gescheitert.spielzeit).toMatchObject({ status: "fehler", versuche: 1 });
 			// Der Offset bleibt stehen: Der naechste Aufruf holt dieselbe Seite.
-			expect(await stand()).toBe(`${heute}:200:1:frist`);
+			expect(await stand()).toBe(`${heute}:${S}:1:frist`);
 
 			const nachgeholt = await cronSchritt(repos(), psn, igdbOhne(), { heute, bereich: "psn" });
-			expect(nachgeholt.spielzeit).toMatchObject({ status: "erfolg", geholt: 179 });
-			// Fortschritt setzt den Zaehler zurueck; der Tag ist sauber durch.
+			expect(nachgeholt.spielzeit).toMatchObject({ status: "erfolg", geholt: S });
+			// Fortschritt setzt den Zaehler zurueck.
+			expect(await stand()).toBe(`${heute}:${2 * S}:0:frist`);
+
+			// Der Rest ohne Aussetzer - der Tag ist sauber durch.
+			for (let i = 0; i < 5 && (await stand()) !== `${heute}:-1`; i++) {
+				await cronSchritt(repos(), psn, igdbOhne(), { heute, bereich: "psn" });
+			}
 			expect(await stand()).toBe(`${heute}:-1`);
 		});
 
@@ -1143,11 +1160,13 @@ describe("cronSchritt", () => {
 
 			it("holt in der ersten Nacht alles und merkt sich die Runde", async () => {
 				const { psn, abfrufe } = psnListe();
-				const eins = await schritt(psn);
-				expect(eins.spielzeit).toMatchObject({ lauf: "frist", geholt: 200 });
-				const zwei = await schritt(psn);
-				expect(zwei.spielzeit).toMatchObject({ lauf: "frist", geholt: 179 });
-				expect(abfrufe).toEqual([{ offset: 0, limit: 200 }, { offset: 200, limit: 200 }]);
+				// Seit 18o-b in Seiten zu 100: 379 Titel sind vier Aufrufe.
+				const S = GESPIELTE_JE_SEITE;
+				expect(S).toBe(100);
+				for (const geholt of [S, S, S, 379 - 3 * S]) {
+					expect((await schritt(psn)).spielzeit).toMatchObject({ lauf: "frist", geholt });
+				}
+				expect(abfrufe).toEqual([0, 1, 2, 3].map((k) => ({ offset: k * S, limit: S })));
 				expect(await gespeicherteRunde()).toMatchObject({ vollAm: heute, spitzeAm: heute });
 			});
 
@@ -1163,13 +1182,26 @@ describe("cronSchritt", () => {
 				expect((await schritt(psn)).getan).not.toBe("spielzeit");
 			});
 
-			it("laeuft voll, wenn ein neues Release dazukam", async () => {
+			it("laeuft seit 18o-b nicht mehr voll, wenn ein neues Release dazukam - das ordnet die Wartung lokal zu", async () => {
 				await runde({ release: -1 });
 				const { psn, abfrufe } = psnListe();
-				expect((await schritt(psn)).spielzeit?.lauf).toBe("neu");
-				expect(abfrufe[0].limit).toBe(200);
-				expect((await schritt(psn)).spielzeit?.lauf).toBe("neu");
-				expect(await gespeicherteRunde()).toMatchObject({ vollAm: heute, release: 0 });
+				expect((await schritt(psn)).spielzeit).toMatchObject({ lauf: "spitze", weiter: false });
+				expect(abfrufe).toEqual([{ offset: 0, limit: SPITZE_JE_SEITE }]);
+				// Die Spitze laesst `release` stehen; der Volllauf bleibt, wann er war.
+				expect(await gespeicherteRunde()).toEqual({ vollAm: gestern, release: -1, spitzeAm: heute });
+			});
+
+			it("laesst einen gemerkten Volllauf \"neu\" von vor 18o-b als Volllauf zu Ende laufen", async () => {
+				// So stuende ein Lauf, den der alte Worker in der Nacht des Deploys begann.
+				await runde({ release: -1 });
+				await repos().sync.fortschrittSetzenWert("psn_spielzeit_stand", `${heute}:${GESPIELTE_JE_SEITE}:0:neu`);
+				const { psn, abfrufe } = psnListe();
+				for (let i = 0; i < 5 && (await stand()) !== `${heute}:-1`; i++) {
+					expect((await schritt(psn)).spielzeit?.lauf).toBe("neu");
+				}
+				expect(abfrufe.map((a) => a.offset)).toEqual([1, 2, 3].map((k) => k * GESPIELTE_JE_SEITE));
+				expect(await stand()).toBe(`${heute}:-1`);
+				expect(await gespeicherteRunde()).toMatchObject({ vollAm: heute, spitzeAm: heute });
 			});
 
 			it("laeuft voll, wenn der letzte Volllauf 30 Tage her ist", async () => {
@@ -1186,9 +1218,11 @@ describe("cronSchritt", () => {
 				// Die Runde bleibt: Fertig ist die Nacht noch nicht.
 				expect(await gespeicherteRunde()).toMatchObject({ spitzeAm: gestern });
 
-				expect((await schritt(psn)).spielzeit).toMatchObject({ lauf: "sortierung", geholt: 200 });
-				expect(abfrufe[1]).toEqual({ offset: 0, limit: 200 });
-				expect((await schritt(psn)).spielzeit).toMatchObject({ lauf: "sortierung", geholt: 179 });
+				const S = GESPIELTE_JE_SEITE;
+				for (const geholt of [S, S, S, 379 - 3 * S]) {
+					expect((await schritt(psn)).spielzeit).toMatchObject({ lauf: "sortierung", geholt });
+				}
+				expect(abfrufe[1]).toEqual({ offset: 0, limit: S });
 				expect(await gespeicherteRunde()).toMatchObject({ vollAm: heute, spitzeAm: heute });
 			});
 
@@ -1227,13 +1261,13 @@ describe("cronSchritt", () => {
 			});
 
 			it("laesst einen gescheiterten Volllauf faellig", async () => {
-				await runde({ release: -1 });
+				await runde({ vollAm: "2026-09-20" });
 				const { psn } = psnListe({ fehler: 99 });
 				for (let i = 0; i < FEHLVERSUCHE_HOECHSTENS; i++) await schritt(psn);
 				expect(await stand()).toBe(`${heute}:-1`);
-				expect(await gespeicherteRunde()).toMatchObject({ release: -1 });
+				expect(await gespeicherteRunde()).toMatchObject({ vollAm: "2026-09-20" });
 				await syncSchonErledigt("2026-10-21");
-				expect((await schritt(psnListe().psn, "2026-10-21")).spielzeit?.lauf).toBe("neu");
+				expect((await schritt(psnListe().psn, "2026-10-21")).spielzeit?.lauf).toBe("frist");
 			});
 
 			it("raeumt ein altes fehler am Zugang im selben Batch weg", async () => {

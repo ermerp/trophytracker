@@ -193,6 +193,10 @@ export function beschreibeEreignis(e: Ereignis): string {
 		case "liste_neu":
 			return "Trophäenliste erstmals gesehen";
 		case "zugeordnet":
+			// Ein gespielter Titel (Nachtrag 18o-b): `detail='spielzeit'`,
+			// Sonys Name mit Plattform in `new_value`. Sonst eine Trophaeenliste
+			// mit ihrem Rohtitel im `detail`.
+			if (e.detail === "spielzeit") return `Spielzeit von PSN zugeordnet: ${wert(e.new_value)}`;
 			return mitDetail("Trophäenliste zugeordnet", e.detail);
 		case "zuordnung_geloest":
 			return mitDetail("Zuordnung der Trophäenliste gelöst", e.detail);
