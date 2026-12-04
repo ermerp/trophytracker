@@ -6,6 +6,7 @@ import {
 	IgdbAuthError,
 	IgdbKonfigError,
 	IgdbRateError,
+	IGDB_IDS_JE_ANFRAGE,
 	erstelleIgdbClient,
 	zugangAus,
 } from "../src/igdb/client";
@@ -56,7 +57,26 @@ describe("IGDB-Client", () => {
 		]);
 	});
 
-	it("fragt nach IDs in einer Anfrage, bereinigt und begrenzt auf 50", async () => {
+	it("wirft bei mehr als 50 Ids, statt still zu kuerzen - in allen drei Abfragen nach Id (20j-b)", async () => {
+		const { client, aufrufe } = fakeIgdb([[]]);
+		const ids = Array.from({ length: IGDB_IDS_JE_ANFRAGE + 1 }, (_, i) => i + 1);
+		await expect(client.nachIds(ids)).rejects.toBeInstanceOf(RangeError);
+		await expect(client.physischNachIds(ids)).rejects.toBeInstanceOf(RangeError);
+		await expect(client.storeNachIds(ids)).rejects.toBeInstanceOf(RangeError);
+		expect(aufrufe.filter((a) => a.url.includes("api.igdb.com"))).toEqual([]);
+		// Doppelte zaehlen einmal: 50 verschiedene gehen durch.
+		await client.storeNachIds([...ids.slice(0, IGDB_IDS_JE_ANFRAGE), 1]);
+		expect(aufrufe.filter((a) => a.url.includes("api.igdb.com"))).toHaveLength(1);
+	});
+
+	it("traegt bei jeder Anfrage eine Zeitgrenze, auch beim Token (20j-b)", async () => {
+		const { client, aufrufe } = fakeIgdb([[]]);
+		await client.suche("a");
+		expect(aufrufe.length).toBeGreaterThanOrEqual(2);
+		for (const a of aufrufe) expect(a.init?.signal).toBeInstanceOf(AbortSignal);
+	});
+
+	it("fragt nach IDs in einer Anfrage und bereinigt sie", async () => {
 		const { client, aufrufe } = fakeIgdb([[]]);
 		await client.nachIds([3, 3, -1, 0, 2.5, 7]);
 		const body = String(aufrufe.find((a) => a.url.includes("api.igdb.com"))?.init?.body);

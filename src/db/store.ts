@@ -94,6 +94,17 @@ export type StoreRueckmeldung =
  */
 export const CONCEPT_FRIST_TAGE = 30;
 
+/**
+ * Releases je Aufruf der Concept-Route (Nachtrag 20j-b). Die Route liest
+ * die Releases in EINER Anweisung (`einige`, Stuecke zu 100 Binds - bei 40
+ * genau eines) und schreibt je Spiel EINE (`conceptSetzen`): hoechstens
+ * 1 + 40 = 41 Anweisungen in zwei D1-Aufrufen, unter den 50, die D1 je
+ * Aufruf dokumentiert, mit neun Reserve. Die IGDB-Anfrage traegt damit
+ * hoechstens 40 Ids, unter IGDB_IDS_JE_ANFRAGE (50) - der Client wirft
+ * darueber, statt zu kuerzen. Mehr weist die Route mit 400 ab.
+ */
+export const STORE_CONCEPTS_JE_POST = 40;
+
 export type ZuPruefen = {
 	releaseId: number;
 	gameId: number;
@@ -265,7 +276,8 @@ export class StoreRepository {
 	}
 
 	/**
-	 * Die Antwort von IGDB festschreiben - auch die leere.
+	 * Die Antwort von IGDB festschreiben - auch die leere, aber **nur fuer
+	 * die gefragten Spiele** (Nachtrag 20j-b).
 	 *
 	 * Ein Spiel ohne Store-Eintrag bekommt `store_concept_am` ohne
 	 * `store_concept_id`: Der Stempel ist die Antwort "gefragt, nichts da".
@@ -273,23 +285,32 @@ export class StoreRepository {
 	 * erneut - derselbe Fehler, den Stufe 18d beim IGDB-Auffrischen behoben
 	 * hat.
 	 *
+	 * `gefragt` ist die Liste der Spiele, deren IGDB-Id tatsaechlich in der
+	 * Anfrage stand - nicht die, die der Aufrufer gern gefragt haette. Bis
+	 * 20j-b stempelte die Concept-Route alle uebergebenen Spiele, waehrend
+	 * der IGDB-Client still auf 50 kuerzte: Am 27.11.2026 standen danach 207
+	 * Spiele als gefragt da, nur 46 mit Id. Ein Spiel ohne IGDB-Id wird
+	 * deshalb nie gestempelt - es kann gar nicht gefragt werden.
+	 *
+	 * Eine Anweisung je Spiel, hoechstens STORE_CONCEPTS_JE_POST.
+	 *
 	 * Kein Ereignis: Die Concept-Id ist IGDB-Metadatum wie `cover_url` und
 	 * wird wie dieses nicht protokolliert. Protokolliert wird, was daraus
 	 * entsteht - die Produkt-Id am Release.
 	 */
 	async conceptSetzen(
 		treffer: ReadonlyMap<number, string>,
-		gefragt: readonly { gameId: number; igdbId: number | null }[],
+		gefragt: readonly { gameId: number; igdbId: number }[],
 	): Promise<number> {
 		if (gefragt.length === 0) return 0;
 		const einmal = new Map(gefragt.map((g) => [g.gameId, g.igdbId]));
 		const anweisungen = [...einmal].map(([gameId, igdbId]) =>
 			this.db
 				.prepare("UPDATE game SET store_concept_id = ?, store_concept_am = datetime('now') WHERE id = ?")
-				.bind(igdbId === null ? null : treffer.get(igdbId) ?? null, gameId),
+				.bind(treffer.get(igdbId) ?? null, gameId),
 		);
 		await this.db.batch(anweisungen);
-		return [...einmal.values()].filter((id) => id !== null && treffer.has(id)).length;
+		return [...einmal.values()].filter((id) => treffer.has(id)).length;
 	}
 
 	/**
@@ -304,8 +325,9 @@ export class StoreRepository {
 	/**
 	 * Mehrere Releases per Id, ohne Frist und ohne Zuschnitt - fuer die
 	 * Concept-Route der Action (Stufe 20j), die selbst liest, wer eine
-	 * Concept-Id braucht, statt es dem Aufrufer zu glauben. Hoechstens
-	 * STORE_LAGE_HOECHSTENS Ids, in Stuecken zu 100 Binds.
+	 * Concept-Id braucht, statt es dem Aufrufer zu glauben. Die Route gibt
+	 * hoechstens STORE_CONCEPTS_JE_POST Ids (20j-b), also eine Anweisung; die
+	 * Stuecke zu 100 Binds bleiben als Netz.
 	 */
 	async einige(releaseIds: readonly number[]): Promise<ZuPruefen[]> {
 		const stuecke: number[][] = [];

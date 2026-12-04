@@ -1,5 +1,5 @@
 import type { ZuPruefen } from "../db/store";
-import type { StoreRueckmeldung } from "../db/store";
+import { STORE_CONCEPTS_JE_POST, type StoreRueckmeldung } from "../db/store";
 import type { StoreClient } from "../psn/store";
 import { AppAbgelehnt, json, type AppAufruf } from "./markt-lauf";
 import { pruefeZiel, STORE_JE_POST, type StoreActionErgebnis } from "./store";
@@ -19,8 +19,9 @@ import { pruefeZiel, STORE_JE_POST, type StoreActionErgebnis } from "./store";
  *    Spur hinterlaesst (10.1).
  * 2. Lage holen: alle faelligen Releases.
  * 3. Concept-Ids fuer die, denen eine fehlt - ueber den Worker, weil die
- *    IGDB-Zugangsdaten dort leben. Antwortet er nicht, geht es mit dem
- *    weiter, was da ist (wie bisher im Schritt).
+ *    IGDB-Zugangsdaten dort leben, je STORE_CONCEPTS_JE_POST ein POST
+ *    (20j-b). Antwortet er nicht, geht es mit dem weiter, was da ist (wie
+ *    bisher im Schritt).
  * 4. Je Release den Store fragen (`pruefeZiel`, derselbe Weg wie der
  *    Einzelabruf im Worker), je STORE_JE_POST EIN POST.
  * 5. Ausgang vermerken - auch nach einem Fehler, mit einem Code statt Text.
@@ -72,21 +73,28 @@ export async function storeLauf(
 
 		// Wer eine Concept-Id braucht, entscheidet die Route - hier nur die
 		// Kandidaten ohne beide Ids, damit ein Lauf ohne Bedarf nicht fragt.
+		// In Portionen zu STORE_CONCEPTS_JE_POST (Nachtrag 20j-b): Bis dahin
+		// ging alles in EINEM Aufruf, IGDB beantwortete still nur 50, und die
+		// Route stempelte die uebrigen als "gefragt, nichts da".
 		const ohneId = ziele.filter((z) => z.conceptId === null && z.produktId === null);
-		if (ohneId.length > 0) {
+		const je = new Map<number, string>();
+		for (let i = 0; i < ohneId.length; i += STORE_CONCEPTS_JE_POST) {
 			try {
 				const { concepts } = await json<{ concepts: Array<{ gameId: number; conceptId: string }> }>(
 					app,
 					"/api/sync/store/concepts",
-					{ releaseIds: ohneId.map((z) => z.releaseId) },
+					{ releaseIds: ohneId.slice(i, i + STORE_CONCEPTS_JE_POST).map((z) => z.releaseId) },
 				);
-				const je = new Map(concepts.map((c) => [c.gameId, c.conceptId]));
-				for (const z of ziele) z.conceptId = je.get(z.gameId) ?? z.conceptId;
+				for (const c of concepts) je.set(c.gameId, c.conceptId);
 			} catch (f) {
-				// Ohne IGDB (503) oder bei einem Ausfall (502): weiter mit dem, was da ist.
+				// Ohne IGDB (503) fragt keine weitere Portion; bei einem Ausfall
+				// (502) die naechste schon. Was nicht beantwortet wurde, ist
+				// ungestempelt und beim naechsten Lauf wieder dran.
 				if (!(f instanceof AppAbgelehnt)) throw f;
+				if (f.status === 503) break;
 			}
 		}
+		for (const z of ziele) z.conceptId = je.get(z.gameId) ?? z.conceptId;
 
 		// Dieselbe Concept-Seite nicht zweimal - ein Concept deckt alle
 		// Fassungen eines Spiels ab (Cross-Gen). Gilt nur fuer diesen Lauf.

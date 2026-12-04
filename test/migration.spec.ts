@@ -237,3 +237,36 @@ describe("Migration 0018", () => {
 		await env.DB.batch(tabellen.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 	});
 });
+
+describe("Migration 0045", () => {
+	// Nachtrag 20j-b: Nur die Stempel ohne Id aus der Minute des Laufs mit dem
+	// Fehler (27.11.2026, 22:20 UTC) fallen - kein anderer.
+	it("setzt nur die Concept-Stempel vom 27.11.2026 22:20 ohne Id zurueck", async () => {
+		const datei = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0045"));
+		expect(datei).toBeDefined();
+		const update = datei!.queries.find((q) => q.trim().startsWith("UPDATE game"));
+		expect(update).toBeDefined();
+
+		await env.DB.batch(["plan_entry", "release", "game"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+		const spiel = env.DB.prepare("INSERT INTO game (id, title, sort_title, store_concept_id, store_concept_am) VALUES (?, 'x', 'x', ?, ?)");
+		await env.DB.batch([
+			spiel.bind(1, null, "2026-11-27 22:20:13"), // aus dem Lauf, ohne Id → zurueck
+			spiel.bind(2, "235227", "2026-11-27 22:20:13"), // aus dem Lauf, mit Id → bleibt
+			spiel.bind(3, null, "2026-10-03 04:40:01"), // ein frueherer Lauf → bleibt
+			spiel.bind(4, null, "2026-11-27 22:21:00"), // eine Minute spaeter → bleibt
+			spiel.bind(5, null, null), // nie gefragt → bleibt
+		]);
+
+		const { meta } = await env.DB.prepare(update!).run();
+		expect(meta.changes).toBe(1);
+		const { results } = await env.DB.prepare("SELECT id, store_concept_id AS c, store_concept_am AS am FROM game ORDER BY id").all();
+		expect(results).toEqual([
+			{ id: 1, c: null, am: null },
+			{ id: 2, c: "235227", am: "2026-11-27 22:20:13" },
+			{ id: 3, c: null, am: "2026-10-03 04:40:01" },
+			{ id: 4, c: null, am: "2026-11-27 22:21:00" },
+			{ id: 5, c: null, am: null },
+		]);
+		await env.DB.prepare("DELETE FROM game").run();
+	});
+});

@@ -8,6 +8,7 @@ import { erstelleEbayClient } from "../src/ebay/client";
 import { erstelleIgdbClient, type IgdbClient } from "../src/igdb/client";
 import { erstellePsnClient } from "../src/psn/client";
 import type { StoreClient } from "../src/psn/store";
+import { STORE_CONCEPTS_JE_POST } from "../src/db/store";
 import { STORE_JE_POST } from "../src/sync/store";
 import { storeLauf } from "../src/sync/store-lauf";
 import { zaehlendeDb } from "./d1-zaehler";
@@ -95,6 +96,40 @@ function igdbMit(jeId: Record<number, string>): IgdbClient {
 	return erstelleIgdbClient({ clientId: "id", clientSecret: { offenlegen: () => "geheim" } as never }, hole as typeof fetch);
 }
 
+/**
+ * Ein IGDB, das nur die Ids beantwortet, die in der Anfrage stehen - wie das
+ * echte (Nachtrag 20j-b). `igdbMit` antwortet immer mit allen und haette das
+ * stille Kuerzen auf 50 nie gezeigt. `anfragen` haelt die Ids je Anfrage fest.
+ */
+function igdbNachAnfrage(concept: (igdbId: number) => string | null): { client: IgdbClient; anfragen: number[][] } {
+	const anfragen: number[][] = [];
+	const hole = async (eingabe: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+		if (String(eingabe).includes("oauth2/token")) return Response.json({ access_token: "t", expires_in: 7200 });
+		const ids = (/where id = \(([0-9,]+)\)/.exec(String(init?.body))?.[1] ?? "").split(",").map(Number);
+		anfragen.push(ids);
+		return Response.json(
+			ids.map((id) => {
+				const c = concept(id);
+				return { id, external_games: c === null ? [] : [{ uid: c, external_game_source: 36, url: `https://store.playstation.com/en-us/concept/${c}` }] };
+			}),
+		);
+	};
+	return {
+		client: erstelleIgdbClient({ clientId: "id", clientSecret: { offenlegen: () => "geheim" } as never }, hole as typeof fetch, async () => {}),
+		anfragen,
+	};
+}
+
+const conceptStand = async () =>
+	(
+		await env.DB.prepare("SELECT id, igdb_id AS igdbId, store_concept_id AS c, store_concept_am AS am FROM game ORDER BY id").all<{
+			id: number;
+			igdbId: number | null;
+			c: string | null;
+			am: string | null;
+		}>()
+	).results;
+
 const app = (igdb: IgdbClient = erstelleIgdbClient(null), db = env.DB) => {
 	const a = createApp(
 		() => erstellePsnClient(fakeFetch([]).fetch),
@@ -152,6 +187,40 @@ describe("Lauf der Store-Action (Stufe 20j)", () => {
 		expect(e).toMatchObject({ geprueft: 1, mitPreis: 1 });
 		const g = await env.DB.prepare("SELECT store_concept_id AS c FROM game WHERE id = 1").first<{ c: string }>();
 		expect(g?.c).toBe("235227");
+	});
+
+	it("fragt die Concept-Route in Portionen - kein Spiel steht ungefragt als 'nichts da' (20j-b)", async () => {
+		// Mehr als die Portion UND mehr als die 50, auf die der Client frueher
+		// still kuerzte. Am 27.11.2026 standen so 207 Spiele als gefragt da, 46 mit Id.
+		const n = 60;
+		for (let i = 1; i <= n; i++) await spiel(i, `Spiel ${i}`, { igdbId: 1000 + i });
+		const igdb = igdbNachAnfrage((id) => String(200000 + id));
+		await lauf(fakeStore([[/store\.playstation\.com/, () => htmlAntwort("", 500)]]).client, igdb.client);
+
+		const spiele = await conceptStand();
+		expect(spiele.filter((g) => g.c === null).map((g) => g.id)).toEqual([]);
+		expect(spiele.every((g) => g.c === String(200000 + (g.igdbId ?? 0)))).toBe(true);
+		expect(igdb.anfragen.map((a) => a.length)).toEqual([STORE_CONCEPTS_JE_POST, n - STORE_CONCEPTS_JE_POST]);
+	});
+
+	it("stempelt bei einem IGDB-Ausfall keine Portion, und die naechste wird trotzdem gefragt (20j-b)", async () => {
+		for (let i = 1; i <= STORE_CONCEPTS_JE_POST + 1; i++) await spiel(i, `Spiel ${i}`, { igdbId: 1000 + i });
+		let erste = true;
+		const hole = async (eingabe: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+			if (String(eingabe).includes("oauth2/token")) return Response.json({ access_token: "t", expires_in: 7200 });
+			if (erste) {
+				erste = false;
+				return new Response("", { status: 500 });
+			}
+			const ids = (/where id = \(([0-9,]+)\)/.exec(String(init?.body))?.[1] ?? "").split(",").map(Number);
+			return Response.json(ids.map((id) => ({ id, external_games: [] })));
+		};
+		const igdb = erstelleIgdbClient({ clientId: "id", clientSecret: { offenlegen: () => "geheim" } as never }, hole as typeof fetch, async () => {});
+		await lauf(fakeStore([[/store\.playstation\.com/, () => htmlAntwort("", 500)]]).client, igdb);
+		const spiele = await conceptStand();
+		// Die erste Portion bleibt ungestempelt und ist beim naechsten Lauf wieder dran.
+		expect(spiele.filter((g) => g.am === null)).toHaveLength(STORE_CONCEPTS_JE_POST);
+		expect(spiele.filter((g) => g.am !== null)).toHaveLength(1);
 	});
 
 	it("laeuft ohne IGDB mit dem weiter, was da ist", async () => {
@@ -212,6 +281,50 @@ describe("Routen der Store-Action (Stufe 20j)", () => {
 			{ ergebnisse: [{ releaseId: 0, befund: "delistet", nurKatalog: false }] },
 		];
 		for (const k of kaputt) expect((await sende("/api/sync/store/ergebnisse", k)).status, JSON.stringify(k).slice(0, 90)).toBe(400);
+	});
+
+	it("weist mehr als eine Portion Concept-Ids mit 400 ab, statt still zu kuerzen - und stempelt nichts (20j-b)", async () => {
+		for (let i = 1; i <= STORE_CONCEPTS_JE_POST + 1; i++) await spiel(i, `Spiel ${i}`, { igdbId: 1000 + i });
+		const igdb = igdbNachAnfrage((id) => String(200000 + id));
+		const a = await app(igdb.client)("/api/sync/store/concepts", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ releaseIds: Array.from({ length: STORE_CONCEPTS_JE_POST + 1 }, (_, i) => i + 1) }),
+		});
+		expect(a.status).toBe(400);
+		expect(igdb.anfragen).toEqual([]);
+		expect((await conceptStand()).filter((g) => g.am !== null)).toEqual([]);
+	});
+
+	it("stempelt ein Spiel ohne IGDB-Id nicht - es wurde nicht gefragt (20j-b)", async () => {
+		await spiel(1, "Ohne Verknuepfung");
+		await spiel(2, "Ghost of Tsushima", { igdbId: 77 });
+		const igdb = igdbNachAnfrage(() => null);
+		const a = await app(igdb.client)("/api/sync/store/concepts", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ releaseIds: [1, 2] }),
+		});
+		expect(a.status).toBe(200);
+		expect(igdb.anfragen).toEqual([[77]]);
+		const [ohne, mit] = await conceptStand();
+		expect(ohne).toMatchObject({ am: null, c: null });
+		// Das gefragte Spiel ohne Store-Eintrag traegt den Stempel "gefragt, nichts da".
+		expect(mit?.am).not.toBeNull();
+		expect(mit?.c).toBeNull();
+	});
+
+	it("bleibt mit einer vollen Portion Concept-Ids unter 50 Anweisungen, in zwei D1-Aufrufen (20j-b)", async () => {
+		for (let i = 1; i <= STORE_CONCEPTS_JE_POST; i++) await spiel(i, `Spiel ${i}`, { igdbId: 1000 + i });
+		const zaehler = zaehlendeDb(env.DB);
+		const a = await app(igdbNachAnfrage((id) => String(id)).client, zaehler.db)("/api/sync/store/concepts", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ releaseIds: Array.from({ length: STORE_CONCEPTS_JE_POST }, (_, i) => i + 1) }),
+		});
+		expect(((await a.json()) as { concepts: unknown[] }).concepts).toHaveLength(STORE_CONCEPTS_JE_POST);
+		expect(zaehler.anweisungen()).toBeLessThanOrEqual(50);
+		expect(zaehler.aufrufe()).toBe(2);
 	});
 
 	it("uebergeht eine unbekannte Release-Id und zaehlt sie, statt sie anzulegen", async () => {
