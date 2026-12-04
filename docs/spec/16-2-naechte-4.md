@@ -124,3 +124,59 @@ dreimal `anmeldung=refresh` (00:00, 00:55, 01:45). Ausgewertet am 29.11.2026 um 
 **Gelesene Zeilen:** PSN 21 936, Wartung 25 021, Preisläufe 28 445. **Der UTC-Tag 28.11. endete bei
 4 262 513** (85 % des Tageslimits, davon 4,19 Mio. von 07 bis 11 UTC, der Scan-Durchgang, 16.2);
 `rows_read_24h` um 07:50 UTC 4 253 198, `rows_written_24h` 5 875.
+
+#### Nächte zum 30.11. bis 04.12.2026 – das Ende der NPSSO-Beobachtung
+
+**Alle 300 Cron-Aufrufe `ok`**, kein Abbruch, je neun bis 13 Standorte. Sync jede Nacht `erfolg` (00:00–00:50,
+432 Titel; am 04.12. `eingereiht=1` mit einer neuen Trophäenliste), Warnungen nur `zugang_endet` (rot, erwartet).
+Ausgewertet am 04.12.2026 um 09:25 UTC.
+
+| Nacht | Sync Median (min–max), über 15 | Spielzeit | Leerlauf PSN / Wartung, Median (max) | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 30.11. | 8 (5–21), 1 | 17 / 12, `lauf=neu` | 4 (11) / 3 (5) | 18 314 / 28 774 |
+| 01.12. | 8 (3–15), 0 | 11, `spitze` | 3 (9) / 3,5 (6) | 16 777 / **52 185** |
+| 02.12. | 7 (4–17), 1 | 12, `spitze` | 3 (9) / 4 (5) | 16 706 / 27 715 |
+| 03.12. | 8 (3–20), 1 | 11, `spitze` | 4 (9) / 3 (6) | 16 973 / 25 256 |
+| 04.12. | 9 (3–18), 1 | 17, `spitze` | 3 (8) / 3 (6) | 17 059 / 24 288 |
+
+- **Über 15 ms nur arbeitende Aufrufe:** vier Sync-Aufrufe, **alle in DEN** (21 mit Anmeldung am 30.11., 17, 20 und
+  18 ohne), dazu die Spielzeit (17, ORD am 30.11. und DEN am 04.12.). Ein Leerlauf über 10 ms: 11 ms (DEN, 30.11.).
+- **Spielzeit:** am 30.11. der dritte Volllauf in Folge (380 geholt, 304 geschrieben), seit dem 01.12. wieder die
+  Spitze mit 25 Spielen – mit Anmeldung 11 bis 17 ms. Der offene Punkt Spielzeit-Spitze
+  ([16-2-bewertung-02-11.md](16-2-bewertung-02-11.md)).
+- **Trophäen** 5–14 ms (14 für die neue Liste mit zwei Gruppen, DEN), **Level** 4–7, `jahre` 5–7.
+- **Wartung:** IGDB-Auffrischen 150, 150, 143 (eines ohne Antwort) und 28 Spiele, am 04.12. nichts fällig, 3–9 ms;
+  `igdb_physisch` am 30.11. 3 ms (5 angefragt, 3 gesetzt). Keine Disc-Prüfung, keine Kaufliste (nächste Wochennacht).
+
+**Anmeldung:** alle zehn `anmeldung=refresh`, kein Rückfall auf das NPSSO. `refreshLaeuftAbUm` am 04.12. um 09:20 UTC:
+**13.12. 00:55:46** (29.11.: 07.12. 00:55:45) – zehn Tage nach der Anmeldung um 00:55 in der Nacht zum 03.12.
+**Der Punkt sprang nach dem NPSSO-Ende**; damit ist die Beobachtung beendet ([7.1](07-1-psn-trophaeen.md)).
+
+**Preisläufe: alle `success`, aber für die fünf Termine 29.11. bis 03.12. nur vier Paare** (direkt aus
+`gh run list` gelesen):
+
+| Markt-Hauptlauf | Rückfall | Store | Rückfall | Verspätung zum Termin |
+|---|---|---|---|---|
+| 29.11. 21:18, 11 min 43 | 22:10 | 21:27 | 22:16 | 8 h 01 (29.11.) |
+| **01.12. 03:52**, 11 min 03 | 05:50 | 04:13 | 06:08 | **14 h 35** (30.11.) |
+| **02.12. 11:48**, 11 min 58 | 13:07 | 11:59 | 13:17 | **22 h 31** (01.12.) |
+| 03.12. 15:53, 12 min 27 | 17:20 | 16:05 | 17:30 | 2 h 36 (03.12.) oder 26 h 36 (02.12.) |
+
+Der Lauf von 11:48 lag vor dem Termin 13:17 seines Tages, gehört also zum 01.12.; **ausgefallen ist der Termin
+vom 02.12. oder vom 03.12.**, welcher, nennt GitHub nicht. Die Hauptläufe vom 01.12. lagen **im Wartungsfenster**
+(Stunde 04: 12 356 Zeilen statt 960, `workersInvocationsAdaptive` 227 statt 60 Aufrufe); die Wartungsaufrufe
+blieben unauffällig (Leerlauf höchstens 6 ms).
+
+**Rechnerisch standen zwei Warnungen**, aus den Endzeiten bei GitHub, nicht gesehen – die Datenbank hält nur den
+letzten Ausgang ([16-2-betriebswarnungen.md](16-2-betriebswarnungen.md)): `markt_leer` (zur Kenntnis) am 01.12.
+rund eine halbe Stunde (vom prüfenden Lauf 29.11. ~21:30 bis 04:03: 30 h 33) und am 02.12. rund zwei Stunden
+(04:03 bis 12:00: 31 h 57); **`automatik_still` (rot) für die Markt-Action am 02.12. rund zehn Minuten** (vom
+Rückfall 01.12. 05:51 bis 12:00: 30 h 09) – das erste Mal seit 18r-b, dass ein Abstand zwischen zwei
+Markt-Ausgängen 30 h übersteigt. Store blieb darunter (29 h 52). Die Schwellen bleiben, bis der Nutzer anders
+entscheidet (27.11.2026).
+
+**Gelesene Zeilen:** Nächte unauffällig (Tabelle; der 01.12. mit den Preisläufen). Nachmittage: 30.11. und 01.12.
+null, 02.12. 4 051 (die Rückfälle), am 29.11. 952 410 (Stunde 13 631 823, 16 152 730, 19 139 526 – der Arbeitstag
+mit f1k und dem Abschluss) und am 03.12. 300 661, davon **Stunde 16 285 533** neben dem Markt-Lauf (der sonst rund
+24 000 liest) – vermutlich Öffnen der App, **nicht zerlegt**. `rows_read_24h` am 04.12. um 09:25 UTC **342 008**,
+`rows_written_24h` 4 209.

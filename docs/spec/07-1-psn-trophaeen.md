@@ -50,15 +50,16 @@ lief und wie er endete. **Zwei Ausgänge, und nur einer ist eine Messung:** `ges
 abgelehnt) zählt, `ersetzt_am` (der Nutzer hat früher erneuert) nicht — wie lange dieser Zugang
 gehalten hätte, erfährt niemand. Deshalb lässt der Nutzer den Zugang vom 29.09.2026 bewusst auslaufen
 (Entscheidung vom 20.10.2026): Gemessen wird die echte Lebensdauer, und die Warnung „Zugang
-abgelaufen" erscheint einmal echt; erneuert wird, sobald sie steht. **Offen, Sonys Datum ist der
-28.11.2026, 17:58 UTC:** Der Zugang lief am 21.11. seit 53 Tagen, doppelt so lange wie der erste – das
-Modell „kürzeste Lebensdauer" ist für ihn widerlegt, die Warnung steht seit dem 21.10. auf rot.
-**Vermutung, nicht belegt:** Sonys Datum gilt für die ganze Kette, auch bei nächtlich rollendem
-Refresh-Token, und beim ersten Zugang endete etwas anderes vorzeitig (etwa die Web-Sitzung); der
-Nutzer erinnert sich an keinen Anlass. Scheitert der Sync in der Nacht zum 29.11., trägt sie. Läuft er
-weiter, ist sie **erst nach der Nacht zum 08.12.** widerlegt: Der Refresh-Token gilt bis 07.12. 00:55 UTC
-(unten), oder früher, wenn der Punkt nach dem 28.11. springt. Die Warnung wird erst danach umgebaut (Entscheidung des
-Nutzers vom 21.11.2026). Die Tabelle enthält ausschließlich Zeitpunkte und steht deshalb in
+abgelaufen" erscheint einmal echt; erneuert wird, sobald sie steht. **Sonys Datum war der
+28.11.2026, 17:58 UTC – die Kette hält darüber hinaus.** Der Zugang lief am 21.11. seit 53 Tagen, doppelt so
+lange wie der erste – das Modell „kürzeste Lebensdauer" ist für ihn widerlegt, die Warnung steht seit dem
+21.10. auf rot. **Widerlegt am 04.12.2026** ist auch die Vermutung, Sonys Datum gelte für die ganze Kette,
+auch bei nächtlich rollendem Refresh-Token: Der Sync lief in allen Nächten zum 29.11. bis 04.12., jede
+Anmeldung über den Refresh-Token, und in der Nacht zum 03.12. verschob Sony dessen Frist auf den 13.12.
+(unten). Warum der erste Zugang nach 25 Tagen endete, bleibt offen; der Nutzer erinnert sich an keinen
+Anlass. Die Beobachtung ist damit beendet, der Zugang läuft weiter bewusst aus. **Offen:** wie die Warnung
+umgebaut wird – das kommt jetzt dran (Entscheidung des Nutzers vom 21.11.2026: erst nach der Beobachtung).
+Die Tabelle enthält ausschließlich Zeitpunkte und steht deshalb in
 `EXPORT_TABELLEN`; die Zeitreihe ist ihr ganzer Zweck und nach einem Verlust nicht
 wiederherstellbar.
 
@@ -147,13 +148,13 @@ der Punkt auf **07.12. 00:55:45.822**, zehn Tage nach der **zweiten** Anmeldung 
 gibt dabei manchmal eine neue Frist. Ob er schon am 26.11. einmal sprang, ist nicht zu sehen – die
 Datenbank hält nur den letzten Wert. Wann Sony die Frist neu setzt, bleibt offen.
 
-Praktische Folge für das NPSSO-Ende (28.11. 17:58 UTC): Bleibt der Punkt stehen, trägt der
-Refresh-Token bis zur Nacht zum 07.12.; am 07.12. läuft er um 00:55 ab, nach dem ersten Aufruf.
-**Läuft der Sync weiter, entscheidet erst die Nacht zum 08.12.** (bis 25.11.: 05.12.). Ein Sprung nach dem
-28.11. spräche schon vorher gegen die NPSSO-Erklärung – seit dem 27.11. ist belegt, dass Sony die Frist
-beim Erneuern verschiebt, der Weg dazu braucht also kein NPSSO.
-Bleibt der Lauf länger als zehn Tage aus, fällt der nächste in jedem Fall auf
-Schritt 2 zurück.
+**Nach dem NPSSO-Ende (28.11. 17:58 UTC):** In den Nächten zum 29.11. bis 04.12. alle 13 Anmeldungen
+`refresh`, kein Rückfall. Bis zum 29.11. stand der Punkt auf dem 07.12.; am 04.12. um 09:20 UTC steht er auf
+**13.12. 00:55:46.826**, zehn Tage nach der Anmeldung um 00:55 in der Nacht zum 03.12. – **der Sprung kam ohne
+gültiges NPSSO**, wieder aus einer Erneuerung mit dem Refresh-Token ([Nächte](16-2-naechte-4.md)). Ob er
+am 30.11., 01. oder 02.12. schon einmal sprang, ist nicht zu sehen. Wann Sony die Frist neu setzt, bleibt offen.
+Bleibt der Lauf länger als zehn Tage aus oder lehnt Sony eine Erneuerung ab, fällt der nächste Aufruf auf
+Schritt 2 zurück – ob das NPSSO nach Sonys Datum noch angenommen wird, ist nicht geprüft.
 
 **Weder NPSSO noch Refresh- oder Access Token dürfen jemals in einer API-Antwort oder im Log
 erscheinen, auch nicht gekürzt.** Durchgesetzt wird das über eine Hülle `Geheimnis`, deren
