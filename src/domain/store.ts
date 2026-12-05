@@ -294,6 +294,39 @@ export function probeMerkmale(name: string): Set<string> {
 	return new Set([...name.matchAll(PROBE_MUSTER)].map((m) => m[1]!.toLowerCase()));
 }
 
+/**
+ * Der Schluessel, mit dem `produktReihe` Produktnamen und Spieltitel
+ * vergleicht (Nachtrag 20j-b): `titelSchluessel`, dazu ohne die
+ * Plattform-Woerter ps3/ps4/ps5 und ohne Leerzeichen. NUR hier -
+ * `titelSchluessel` selbst gilt fuer alle Abgleiche und bleibt unberuehrt
+ * (CLAUDE.md, "Titelnormalisierung ist geteilte Logik").
+ *
+ * Zwei der drei Ursachen, aus denen am 04.12.2026 eine Edition statt des
+ * Grundspiels gewaehlt wurde: Sony schreibt "Atomic Heart (PS4 & PS5)" - der
+ * Schluessel war "atomic heart ps4" (so auch Atomfall, Expeditions, Darkest
+ * Dungeon II) -, und "FARCRY 6" bzw. "Borderlands®4" ohne Leerzeichen.
+ * "fuer" bleibt stehen: Ohne es landete Midnight Suns bei der "Digital+
+ * Edition fuer PS5".
+ */
+export function vergleichsSchluessel(name: string): string {
+	return titelSchluessel(name).replace(/\b(ps[345])\b/g, " ").replace(/\s+/g, "");
+}
+
+/**
+ * Der Name ohne "Standard Edition", ohne ™/® und ohne Plattformangabe wie
+ * "(PS4 & PS5)" oder "PS4™ & PS5™" - fuer die Laenge in der Treffergruppe
+ * (20j-b). Die dritte Ursache: "Forza Horizon 5 Standard Edition" ist laenger
+ * als "Forza Horizon 5 Deluxe Edition", und der kuerzeste Name gewann.
+ */
+export function namensKern(name: string): string {
+	return name
+		.replace(/[™®]/g, "")
+		.replace(/\(?\s*(fuer|für)?\s*ps[45]\s*((&|und|\/)\s*ps[45]\s*)?\)?/gi, " ")
+		.replace(/standard edition/gi, "")
+		.replace(/[\s\-–:,]+$/g, "")
+		.trim();
+}
+
 export function produktReihe(
 	produkte: readonly ProduktRoh[],
 	spielTitel: string,
@@ -306,20 +339,22 @@ export function produktReihe(
 	const titelMerkmale = probeMerkmale(spielTitel);
 	const keineProbe = (p: ProduktRoh) => p.name === null || [...probeMerkmale(p.name)].every((w) => titelMerkmale.has(w));
 	const kandidaten = produkte.filter((p) => praefixe.some((pre) => p.id.includes(`-${pre}`)) && keineProbe(p));
-	const schluessel = titelSchluessel(spielTitel);
-	const gleich = kandidaten.filter((p) => p.name !== null && titelSchluessel(p.name) === schluessel);
+	const schluessel = vergleichsSchluessel(spielTitel);
+	const gleich = kandidaten.filter((p) => p.name !== null && vergleichsSchluessel(p.name) === schluessel);
 	const verwandt = (p: ProduktRoh) => {
 		if (p.name === null) return false;
-		const k = titelSchluessel(p.name);
+		const k = vergleichsSchluessel(p.name);
 		return k !== "" && (k.includes(schluessel) || schluessel.includes(k));
 	};
 	const rest = kandidaten.filter((p) => !gleich.includes(p) && (p.id === standardId || verwandt(p)));
 	const laenge = (p: ProduktRoh) => p.name?.length ?? 0;
+	const kernLaenge = (p: ProduktRoh) => (p.name === null ? 0 : namensKern(p.name).length);
 	const standardZuerst = (p: ProduktRoh) => (p.id === standardId ? -1 : 0);
-	// In der Treffergruppe ist der schlichteste Name das Basisspiel; Sonys
+	// In der Treffergruppe ist der schlichteste Name das Basisspiel - gemessen
+	// ohne "Standard Edition" und Plattformangabe (20j-b); Sonys
 	// Standardprodukt entscheidet dort nur bei gleicher Laenge.
 	const kuerzesterZuerst = (a: ProduktRoh, b: ProduktRoh) =>
-		laenge(a) - laenge(b) || standardZuerst(a) - standardZuerst(b);
+		kernLaenge(a) - kernLaenge(b) || standardZuerst(a) - standardZuerst(b);
 	// Ausserhalb gibt es keinen Titelbeleg - dort ist Sonys Wahl die beste.
 	const standardVorn = (a: ProduktRoh, b: ProduktRoh) =>
 		standardZuerst(a) - standardZuerst(b) || laenge(a) - laenge(b);

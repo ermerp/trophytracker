@@ -30,7 +30,8 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 7.3 | [07-3-ebay-betrieb.md](07-3-ebay-betrieb.md) | Umfang, Takt und Betrieb: die GitHub Action seit 20i, Lesekosten, verworfene Wege |
 | 7.3 | [07-3-ebay-reihen.md](07-3-ebay-reihen.md) | wie sich Händler-, Markt- und Store-Reihe bewegen (Messung für 20g) |
 | 7.3 | [07-3-ebay-verworfen.md](07-3-ebay-verworfen.md) | geprüft und verworfen: AWIN, eBays Aspekt `Spielname`, Quellen für „nur digital" |
-| 7.4 | [07-4-store-preise.md](07-4-store-preise.md) | PSN Store-Preise: Endpunkt, Produkt-Id, Zuschnitt |
+| 7.4 | [07-4-store-preise.md](07-4-store-preise.md) | PSN Store-Preise: Endpunkt, Lesen, Zuschnitt und Takt |
+| 7.4 | [07-4-store-produktwahl.md](07-4-store-produktwahl.md) | Produktwahl: Fallen, Produkt-Id aus dem Concept, Grundspiel bevorzugen |
 | 7.4 | [07-4-store-befunde.md](07-4-store-befunde.md) | was ohne Preis dasteht, Nachpflegeliste, Anzeige |
 | 7.5 | [07-5-kritikerwertungen.md](07-5-kritikerwertungen.md) | Kritiker- und Spielerwertungen |
 | 7.6 | [07-6-igdb.md](07-6-igdb.md) | IGDB-Abgleich |

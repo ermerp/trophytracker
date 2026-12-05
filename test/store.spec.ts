@@ -186,6 +186,63 @@ describe("Die Wahl des Produkts auf einer Concept-Seite", () => {
 		expect(reihe([{ id, name: "Trials Rising Gold Edition" }], "Trials Rising", "PS4")).toEqual([id]);
 	});
 
+	describe("Grundspiel bevorzugen (20j-b, Entscheidung des Nutzers vom 04.12.2026)", () => {
+		it("zaehlt eine Plattformangabe im Namen nicht mit - Atomic Heart", () => {
+			// "(PS4 & PS5)" machte den Schluessel zu "atomic heart ps4": Das
+			// Grundspiel fiel aus der Gruppe, die Ultimate Edition (109,99) gewann.
+			const ultimate = "EP4133-PPSA10695_00-ATOMICHEARTULTIM";
+			const grund = "EP4133-PPSA10695_00-ATOMICHEARTGAME0";
+			const produkte = [
+				{ id: ultimate, name: "Atomic Heart - Ultimate Edition" },
+				{ id: grund, name: "Atomic Heart (PS4 & PS5)" },
+				{ id: "EP4133-PPSA10695_00-ATOMICHEARTGLDED", name: "Atomic Heart - Gold Edition (PS4 & PS5)" },
+			];
+			expect(reihe(produkte, "Atomic Heart", "PS5", ultimate)[0]).toBe(grund);
+		});
+
+		it("zaehlt fehlende Leerzeichen nicht mit - Far Cry 6", () => {
+			const goty = "EP0001-PPSA01870_00-FC6EDGOTY0000000";
+			const grund = "EP0001-PPSA01870_00-FC6EDSTANDARD000";
+			const produkte = [
+				{ id: grund, name: "FARCRY 6" },
+				{ id: goty, name: "Far Cry® 6 Game of the Year Edition" },
+				{ id: "EP0001-PPSA01870_00-FC6EDITIONGOLD00", name: "FARCRY 6 Gold Edition" },
+			];
+			expect(reihe(produkte, "Far Cry 6", "PS5", grund)[0]).toBe(grund);
+		});
+
+		it("misst die Laenge ohne 'Standard Edition' - Forza Horizon 5", () => {
+			const deluxe = "UP6312-PPSA22327_00-0547256477986893";
+			const standard = "UP6312-PPSA22327_00-0629872585919347";
+			const produkte = [
+				{ id: "UP6312-PPSA22327_00-0810100104879906", name: "Forza Horizon 5 Premium Edition" },
+				{ id: standard, name: "Forza Horizon 5 Standard Edition" },
+				{ id: deluxe, name: "Forza Horizon 5 Deluxe Edition" },
+			];
+			expect(reihe(produkte, "Forza Horizon 5", "PS5", standard)[0]).toBe(standard);
+		});
+
+		it("laesst einen bisherigen Treffer gleich - und 'fuer PS5' zieht keine Digital+ Edition in die Gruppe", () => {
+			const enhanced = "EP1001-PPSA03603_00-MMSENHANCED00000";
+			const produkte = [
+				{ id: "EP1001-PPSA03603_00-MMSLEGENDARY0000", name: "Marvel's Midnight Suns Legendary Edition für PS5™" },
+				{ id: enhanced, name: "Marvel's Midnight Suns Enhanced Edition" },
+				{ id: "EP1001-PPSA03603_00-MMSDIGITALPLUS00", name: "Marvel's Midnight Suns Digital+ Edition für PS5™" },
+			];
+			expect(reihe(produkte, "Marvel's Midnight Suns", "PS5", enhanced)[0]).toBe(enhanced);
+			const dragonAge = [
+				{ id: "EP0006-CUSA00503_00-DA3GAMEOFTHEYEAR", name: "Dragon Age™: Inquisition - Game of the Year Edition" },
+				{ id: "EP0006-CUSA00503_00-DAIDELUXEEDITION", name: "Dragon Age™: Inquisition Deluxe Edition" },
+				{ id: "EP0006-CUSA00503_00-DAINQUISITION000", name: "Dragon Age™: Inquisition" },
+			];
+			expect(reihe(dragonAge, "Dragon Age: Inquisition", "PS4", "EP0006-CUSA00503_00-DA3GAMEOFTHEYEAR")).toEqual([
+				"EP0006-CUSA00503_00-DAINQUISITION000",
+				"EP0006-CUSA00503_00-DAIDELUXEEDITION",
+				"EP0006-CUSA00503_00-DA3GAMEOFTHEYEAR",
+			]);
+		});
+	});
+
 	it("zieht das Basisspiel der Jubilaeumsausgabe vor", () => {
 		// SnowRunner: Sonys Standardprodukt ist die 5-Year Anniversary Edition
 		// fuer 129,99 - das Basisspiel kostet 39,99.
