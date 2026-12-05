@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATUSTEXT, anfrage, type PlayStatus } from './api'
+import { ANKER } from './einstellungstexte'
 
 /**
  * Abweichungen (Abschnitt 11, v_abweichungen): Trophäen und eigene Bewertung
  * passen nicht zusammen. Kein Fehler, nur zur Durchsicht – „durchgespielt"
  * bei 20 % ist ein gültiger Zustand (Story beendet, Sammelaufgaben liegen
  * gelassen).
+ *
+ * Seit Stufe f1l ein zugeklappter Block unter „Diagnose"; die Zahl steht in
+ * der Zeile, damit man ohne Aufklappen sieht, ob es etwas gibt.
  */
 
 type Abweichung = {
@@ -31,39 +35,42 @@ export function Abweichungen() {
   }, [])
 
   return (
-    <section>
-      <h2>Abweichungen</h2>
-      <p className="zeile">
-        Trophäenstand und eigene Bewertung passen nicht zusammen – kein Fehler, nur zur
-        Durchsicht. Gezeigt werden „durchgespielt" oder „komplettiert" unter 20 % und
-        „nicht gespielt" mit Fortschritt.
-      </p>
-      {fehler && <p role="alert">{fehler}</p>}
-      {daten && daten.gesamt === 0 && <p>Keine Abweichungen.</p>}
-      {daten && daten.gesamt > 0 && (
-        <div className="tabelle">
-          <table>
-            <thead>
-              <tr>
-                <th>Spiel</th>
-                <th>Plattform</th>
-                <th>Trophäen</th>
-                <th>Bewertung</th>
-              </tr>
-            </thead>
-            <tbody>
-              {daten.abweichungen.map((a) => (
-                <tr key={a.releaseId}>
-                  <td><Link to={`/spiel/${a.spielId}`}>{a.titel}</Link></td>
-                  <td>{a.plattform}</td>
-                  <td>{a.fortschritt === null ? 'keine Liste' : `${a.fortschritt} %`}</td>
-                  <td>{STATUSTEXT[a.status]}</td>
+    <details className="block" id={ANKER.abweichungen}>
+      <summary>
+        Abweichungen {daten && <span className="wert">{daten.gesamt}</span>}
+      </summary>
+      <div>
+        <p>
+          Trophäenstand und eigene Bewertung passen nicht zusammen – kein Fehler, nur zur Durchsicht. Gezeigt werden
+          „durchgespielt" oder „komplettiert" unter 20 % und „nicht gespielt" mit Fortschritt.
+        </p>
+        {fehler && <p role="alert">{fehler}</p>}
+        {daten && daten.gesamt === 0 && <p>Keine Abweichungen.</p>}
+        {daten && daten.gesamt > 0 && (
+          <div className="tabelle">
+            <table>
+              <thead>
+                <tr>
+                  <th>Spiel</th>
+                  <th>Plattform</th>
+                  <th>Trophäen</th>
+                  <th>Bewertung</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+              </thead>
+              <tbody>
+                {daten.abweichungen.map((a) => (
+                  <tr key={a.releaseId}>
+                    <td><Link to={`/spiel/${a.spielId}`}>{a.titel}</Link></td>
+                    <td>{a.plattform}</td>
+                    <td>{a.fortschritt === null ? 'keine Liste' : `${a.fortschritt} %`}</td>
+                    <td>{STATUSTEXT[a.status]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </details>
   )
 }

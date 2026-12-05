@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { anfrage, zeitpunkt, type IgdbStatus } from './api'
+import { anfrage, datumMitJahr, type IgdbStatus } from './api'
+import { ZutunZeile } from './Automatik'
+import { ANKER, igdbUngesucht, igdbZurPruefung } from './einstellungstexte'
 
 /**
- * IGDB in den Einstellungen (Abschnitt 7.6): Zustand, Abgleich, Auffrischen.
+ * IGDB in den Einstellungen (Abschnitt 7.6): Karte unter „Verbindungen" mit
+ * Stand und dem, was wartet; die seltenen Handgriffe (auffrischen, erneut
+ * suchen, Disc prüfen) stehen seit Stufe f1l unter „Diagnose".
  *
  * Der Abgleich sucht je Aufruf für acht Spiele (10-ms-CPU-Grenze, vier
  * IGDB-Anfragen je Sekunde). Solange `weiter` zurückkommt, ruft diese
@@ -32,25 +36,28 @@ type AuffrischAntwort = {
 }
 type PhysischAntwort = { status: 'erfolg' | 'fehler'; angefragt: number; gesetzt: number; nochOffen: number; weiter: boolean; meldung?: string }
 
-export function Igdb() {
-  const [status, setStatus] = useState<IgdbStatus | null>(null)
+/** Wo die Rückmeldung steht: an der Karte (Abgleich) oder bei den Handgriffen. */
+type Wo = 'karte' | 'handgriffe'
+
+export type IgdbAktionen = {
+  laeuft: boolean
+  wo: Wo | null
+  fortschritt: string | null
+  meldung: string | null
+  abgleichen: () => Promise<void>
+  erneutSuchen: () => Promise<void>
+  auffrischen: () => Promise<void>
+  discPruefen: () => Promise<void>
+}
+
+export function useIgdbAktionen(status: IgdbStatus | null, statusLaden: () => Promise<void>): IgdbAktionen {
   const [laeuft, setLaeuft] = useState(false)
+  const [wo, setWo] = useState<Wo | null>(null)
   const [fortschritt, setFortschritt] = useState<string | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
 
-  const statusLaden = useCallback(async () => {
-    try {
-      setStatus(await anfrage<IgdbStatus>('/api/igdb/status'))
-    } catch {
-      /* Anzeige bleibt leer */
-    }
-  }, [])
-
-  useEffect(() => {
-    void statusLaden()
-  }, [statusLaden])
-
-  async function abgleichen() {
+  async function abgleichen(ort: Wo = 'karte') {
+    setWo(ort)
     setLaeuft(true)
     setMeldung(null)
     const summe = { verknuepft: 0, vorgeschlagen: 0, ohneTreffer: 0 }
@@ -85,6 +92,7 @@ export function Igdb() {
   /** Offene Spiele zurueck in die Suche - etwa nach einer verbesserten Regel. */
   async function erneutSuchen() {
     if (!status || !confirm(`${status.zurPruefung} Spiele zur Prüfung erneut bei IGDB suchen? Verknüpfungen und Ablehnungen bleiben.`)) return
+    setWo('handgriffe')
     setLaeuft(true)
     setMeldung(null)
     try {
@@ -97,7 +105,7 @@ export function Igdb() {
       return
     }
     setLaeuft(false)
-    await abgleichen()
+    await abgleichen('handgriffe')
   }
 
   /**
@@ -107,6 +115,7 @@ export function Igdb() {
    * sichtbaren Fortschritt.
    */
   async function auffrischen() {
+    setWo('handgriffe')
     setLaeuft(true)
     setMeldung(null)
     setFortschritt('Auffrischen …')
@@ -144,6 +153,7 @@ export function Igdb() {
    * `weiter` gilt. Setzt nur `unbekannt` → `ja`; ein `nein` bleibt.
    */
   async function discPruefen() {
+    setWo('handgriffe')
     setLaeuft(true)
     setMeldung(null)
     let gesetzt = 0
@@ -169,59 +179,127 @@ export function Igdb() {
     }
   }
 
+  return { laeuft, wo, fortschritt, meldung, abgleichen: () => abgleichen('karte'), erneutSuchen, auffrischen, discPruefen }
+}
+
+function IgdbRueckmeldung({ a, fuer }: { a: IgdbAktionen; fuer: Wo }) {
+  if (a.wo !== fuer) return null
+  // Direkt unter den Knöpfen (Nachtrag 18n-b): Unter dem Erklärtext lag
+  // die Rückmeldung bei 360 px hinter der unteren Leiste.
   return (
-    <section>
+    <>
+      {a.fortschritt && <p role="status">{a.fortschritt}</p>}
+      {a.meldung && <p role="alert">{a.meldung}</p>}
+    </>
+  )
+}
+
+/** Die Karte unter „Verbindungen" (Stufe f1l). */
+export function IgdbKarte({ status, a }: { status: IgdbStatus | null; a: IgdbAktionen }) {
+  const zustand = status === null ? '' : status.zugangsdaten ? 'ok' : 'weg'
+  const ungesucht = status?.zugangsdaten ? igdbUngesucht(status.ungeprueft) : null
+  const pruefung = status ? igdbZurPruefung(status.zurPruefung) : null
+
+  return (
+    <section className={`karte zugang ${zustand}`.trim()} id={ANKER.igdb}>
       <h2>IGDB</h2>
-      <p className="zeile">
-        Cover, Spieler- und Kritikerwertung und Erscheinungsdatum kommen von IGDB. Automatisch verknüpft wird
-        nur ein eindeutiger Treffer; alles andere wartet in der{' '}
-        <Link to="/igdb">IGDB-Zuordnung</Link>.
-      </p>
-
-      {status && !status.zugangsdaten && (
-        <p className="hinweis">
-          Keine IGDB-Zugangsdaten hinterlegt. Die Secrets <code>IGDB_CLIENT_ID</code> und{' '}
-          <code>IGDB_CLIENT_SECRET</code> fehlen – siehe README.
-        </p>
+      {status === null ? (
+        <p className="still zugangsatz">wird geladen …</p>
+      ) : (
+        <>
+          <div className="zugangkopf">
+            <span className="punkt" />
+            <span className="zugangwort">{status.zugangsdaten ? 'Verbunden' : 'Nicht eingerichtet'}</span>
+          </div>
+          {status.zugangsdaten ? (
+            <p className="still zugangsatz">
+              Liefert Cover, Wertungen, Erscheinungsdatum und Hinweise auf eine Disc-Fassung. Eindeutige Treffer
+              verknüpft die App selbst.
+            </p>
+          ) : (
+            <p className="still zugangsatz">
+              Die Secrets <code>IGDB_CLIENT_ID</code> und <code>IGDB_CLIENT_SECRET</code> fehlen – siehe README. Ohne sie
+              bleiben Cover und Wertungen „unbekannt"; die übrige Anwendung läuft.
+            </p>
+          )}
+          <div className="fakten">
+            <span>Verknüpft</span>
+            <b>
+              {status.verknuepft} von {status.gesamt}
+            </b>
+            <span>Kein IGDB-Eintrag</span>
+            <b>{status.abgelehnt}</b>
+            <span>Zuletzt aufgefrischt</span>
+            <b>{status.letzteAktualisierung ? datumMitJahr(status.letzteAktualisierung) : 'noch nie'}</b>
+            <span>Disc-Fassung belegt</span>
+            <b>{status.discBelegt} Releases</b>
+          </div>
+          <ZutunZeile zutun={ungesucht}>
+            <button type="button" className="knopf betont" onClick={() => void a.abgleichen()} disabled={a.laeuft}>
+              Jetzt suchen
+            </button>
+          </ZutunZeile>
+          <ZutunZeile zutun={pruefung}>
+            <Link className="knopf" to="/igdb">
+              Zuordnen
+            </Link>
+          </ZutunZeile>
+          {!ungesucht && !pruefung && status.zugangsdaten && (
+            <p className="still zugangsatz">Nichts offen – jedes Spiel ist gesucht und entschieden.</p>
+          )}
+          <IgdbRueckmeldung a={a} fuer="karte" />
+        </>
       )}
-
-      {status && (
-        <table>
-          <tbody>
-            <tr><td>Verknüpft</td><td>{status.verknuepft} von {status.gesamt}</td></tr>
-            <tr><td>Zur Prüfung</td><td>{status.zurPruefung > 0 ? <Link to="/igdb">{status.zurPruefung}</Link> : 0}</td></tr>
-            <tr><td>Noch nicht gesucht</td><td>{status.ungeprueft}</td></tr>
-            <tr><td>Kein IGDB-Eintrag</td><td>{status.abgelehnt}</td></tr>
-            <tr><td>Letzte Aktualisierung</td><td>{status.letzteAktualisierung ? zeitpunkt(status.letzteAktualisierung) : 'noch nie'}</td></tr>
-            <tr><td>Disc-Fassung aus IGDB</td><td>{status.discBelegt} Releases belegt, {status.discOffen} Spiele zu prüfen</td></tr>
-          </tbody>
-        </table>
-      )}
-
-      <button type="button" onClick={abgleichen} disabled={laeuft || !status?.zugangsdaten || status.ungeprueft === 0}>
-        Abgleich starten
-      </button>{' '}
-      <button type="button" onClick={auffrischen} disabled={laeuft || !status?.zugangsdaten || status.verknuepft === 0}>
-        Metadaten auffrischen
-      </button>{' '}
-      <button type="button" onClick={erneutSuchen} disabled={laeuft || !status?.zugangsdaten || status.zurPruefung === 0}>
-        Offene erneut suchen
-      </button>{' '}
-      <button type="button" onClick={discPruefen} disabled={laeuft || !status?.zugangsdaten || status.discOffen === 0}>
-        Disc-Fassungen prüfen
-      </button>
-      {/* Direkt unter den Knöpfen (Nachtrag 18n-b): Unter dem Erklärtext lag
-          die Rückmeldung bei 360 px hinter der unteren Leiste. */}
-      {fortschritt && <p role="status">{fortschritt}</p>}
-      {meldung && <p role="alert">{meldung}</p>}
-      <p className="zeile">
-        „Auffrischen" holt Wertung, Cover und Datum für alle verknüpften Spiele erneut, 50 auf
-        einmal, bis alle durch sind. „Offene erneut suchen" wiederholt die Suche für alle Spiele zur Prüfung –
-        sinnvoll, wenn die Suchregel besser geworden ist. „Disc-Fassungen prüfen" fragt IGDBs
-        Händlereinträge ab und setzt „Disc-Fassung: ja", wo ein physischer Eintrag zur Plattform
-        existiert – nie „nein", das bleibt deine Entscheidung; geprüfte Spiele kommen nach 30 Tagen
-        wieder dran. Ergebnis: <Link to="/luecken">Lücken</Link>.
-      </p>
     </section>
+  )
+}
+
+/**
+ * Die seltenen IGDB-Handgriffe unter „Diagnose": ein Knopf, wo es etwas zu
+ * tun gibt, sonst ein Satz, wann man ihn braucht – keine gesperrten Knöpfe
+ * mehr (Entscheidung des Nutzers vom 04.12.2026).
+ */
+export function IgdbHandgriffe({ status, a }: { status: IgdbStatus | null; a: IgdbAktionen }) {
+  const bereit = !!status?.zugangsdaten
+  return (
+    <>
+      <p>
+        {bereit && status.verknuepft > 0 ? (
+          <button type="button" className="knopf" onClick={() => void a.auffrischen()} disabled={a.laeuft}>
+            Metadaten auffrischen
+          </button>
+        ) : (
+          <b>Metadaten auffrischen</b>
+        )}{' '}
+        Holt Wertung, Cover und Datum aller {status?.verknuepft ?? 'verknüpften'}
+        {status ? ' verknüpften' : ''} Spiele sofort, 50 auf einmal; nachts geschieht das ohnehin wöchentlich.
+      </p>
+      <p>
+        {bereit && status.zurPruefung > 0 ? (
+          <button type="button" className="knopf" onClick={() => void a.erneutSuchen()} disabled={a.laeuft}>
+            Offene erneut suchen
+          </button>
+        ) : (
+          <b>Offene erneut suchen</b>
+        )}{' '}
+        Sucht die Spiele zur Prüfung noch einmal – sinnvoll, wenn die Suchregel besser geworden ist.
+        {bereit && status.zurPruefung === 0 && ' Gerade keines offen; der Knopf erscheint, sobald es welche gibt.'}
+      </p>
+      <p>
+        {bereit && status.discOffen > 0 ? (
+          <button type="button" className="knopf" onClick={() => void a.discPruefen()} disabled={a.laeuft}>
+            Disc-Fassungen prüfen
+          </button>
+        ) : (
+          <b>Disc-Fassungen prüfen</b>
+        )}{' '}
+        Fragt IGDBs Händlereinträge ab und setzt „Disc-Fassung: ja", wo ein physischer Eintrag zur Plattform existiert
+        – nie „nein", das bleibt deine Entscheidung. Geprüfte Spiele kommen nach 30 Tagen wieder dran, nachts
+        geschieht das von selbst. Ergebnis: <Link to="/luecken">Lücken</Link>.
+        {bereit && status.discOffen === 0 && ' Gerade keines fällig; der Knopf erscheint, sobald etwas fällig ist.'}
+      </p>
+      {!bereit && status !== null && <p>Ohne IGDB-Zugangsdaten ruhen alle drei.</p>}
+      <IgdbRueckmeldung a={a} fuer="handgriffe" />
+    </>
   )
 }

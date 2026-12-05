@@ -165,3 +165,289 @@
   color: var(--text-leise);
 }
 
+
+/* --------------------------------------------------------------------------
+   Die Gliederung der Einstellungen (Stufe f1l, Prototyp vom 04.12.2026)
+
+   Sprungleiste, fuenf Abschnitte, Bereiche zum Aufklappen. Neue Namen, vor
+   der Benutzung ueber alle Dateien in frontend/src gegrept (05.12.2026,
+   keiner kam vor): `sprung`, `wozu`, `verbindungen`, `bereiche`, `bereich`,
+   `zutun`, `werkzeuge-raster`, `werkzeuggruppe`, `marke`, `diagnose`.
+   Mitbenutzt: `.chip` (basis.css, nur der einzelne Chip, nicht die Leiste
+   `.chips` mit ihren negativen Raendern), `.karte` (spieldetail.css),
+   `.karte.zugang` und `.fakten` (oben), `details.block` (textbausteine.css),
+   `.cron-verlauf` (elemente.css).
+   -------------------------------------------------------------------------- */
+
+/* Die Sprungleiste unter der Kopfzeile: fuenf Chips, eine Zeile, scrollt
+   quer, wenn sie nicht passt. */
+.sprung {
+  display: flex;
+  gap: var(--a2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: var(--a3);
+}
+
+.sprung::-webkit-scrollbar {
+  display: none;
+}
+
+.sprung .chip {
+  text-decoration: none;
+}
+
+/* Ziele eines Sprungs: nicht unter der klebenden Kopfzeile landen. */
+.sprung ~ section > h2[id],
+.verbindungen > [id],
+details.bereich[id],
+.diagnose details.block[id] {
+  scroll-margin-top: calc(var(--kopf-hoehe) + env(safe-area-inset-top) + var(--a2));
+}
+
+/* Ein Satz unter der Abschnittsueberschrift, der sagt, wozu er da ist. */
+.wozu {
+  margin: 0 0 var(--a3);
+  color: var(--text-leise);
+  font-size: 0.85rem;
+}
+
+/* Verbindungen: die Karten nebeneinander ab 48 rem. `section` traegt global
+   einen Abstand nach oben, den das Raster hier selbst regelt. */
+.verbindungen {
+  display: grid;
+  gap: var(--a3);
+}
+
+.verbindungen > section {
+  margin-top: 0;
+}
+
+@media (min-width: 48rem) {
+  .verbindungen {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    align-items: start;
+  }
+}
+
+/* Zu tun: wartende Arbeit, im Warnton wie die gelben Posten der Glocke. */
+.zutun {
+  margin-top: var(--a3);
+  padding: var(--a2) var(--a3);
+  border-left: 3px solid var(--warnung);
+  border-radius: 0 var(--r2) var(--r2) 0;
+  background: var(--flaeche-hoch);
+  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--a2);
+  align-items: center;
+}
+
+.zutun > span {
+  flex: 1 1 12rem;
+}
+
+.zutun b {
+  font-family: var(--schrift-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--warnung);
+}
+
+.zutun .knopf {
+  text-decoration: none;
+}
+
+.zutun .knopf.betont {
+  border-color: var(--gold-rand);
+  background: var(--gold-flaeche);
+  color: var(--gold);
+}
+
+/* Automatik und Sicherung: eine Zeile je Bereich, Einzelheiten aufklappbar.
+   Der Punkt sagt, ob es laeuft (gruen), steht (rot) oder absichtlich ruht. */
+.bereiche {
+  display: grid;
+  gap: var(--a2);
+}
+
+@media (min-width: 48rem) {
+  .bereiche {
+    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+    align-items: start;
+  }
+}
+
+details.bereich {
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  border-radius: var(--r3);
+}
+
+details.bereich > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: var(--a3);
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  gap: 2px var(--a2);
+  align-items: baseline;
+}
+
+details.bereich > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.bereich > summary::after {
+  content: '▾';
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--text-still);
+}
+
+details.bereich[open] > summary::after {
+  content: '▴';
+}
+
+.bereich .punkt {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--st-am_spielen);
+  align-self: center;
+}
+
+.bereich.weg .punkt {
+  background: var(--gefahr);
+}
+
+.bereich.ruht .punkt {
+  background: var(--aus);
+}
+
+.bereich .name {
+  font-family: var(--schrift-display);
+  font-weight: 600;
+}
+
+.bereich .stand {
+  grid-column: 2 / 4;
+  color: var(--text-leise);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bereich.weg .stand {
+  color: var(--gefahr);
+}
+
+.bereich .zutun {
+  grid-column: 2 / 4;
+  margin-top: var(--a2);
+}
+
+/* Der Inhalt fluchtet mit dem Namen, nicht mit dem Punkt. */
+.bereich > div {
+  padding: 0 var(--a3) var(--a3) calc(var(--a3) + 9px + var(--a2));
+  font-size: 0.85rem;
+  color: var(--text-leise);
+}
+
+.bereich > div p {
+  margin: 0 0 var(--a2);
+}
+
+.bereich > div .knopf {
+  margin-top: var(--a1);
+}
+
+/* Werkzeuge: drei Gruppen, je eine kurze Liste; am Desktop nebeneinander. */
+.werkzeuggruppe {
+  margin-top: var(--a3);
+}
+
+.werkzeuggruppe h3 {
+  margin: 0 0 var(--a1);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-still);
+}
+
+.werkzeuggruppe ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--linie);
+  border-radius: var(--r3);
+  background: var(--flaeche);
+}
+
+.werkzeuggruppe li + li {
+  border-top: 1px solid var(--linie);
+}
+
+.werkzeuggruppe a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--a2);
+  padding: var(--a2) var(--a3);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.werkzeuggruppe a .still {
+  grid-column: 1;
+  font-size: 0.8rem;
+}
+
+.werkzeuggruppe a .marke {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+@media (min-width: 48rem) {
+  .werkzeuge-raster {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--a3);
+    align-items: start;
+  }
+}
+
+/* Die Zahl am Werkzeug: wartende Arbeit, im Warnton. */
+.marke {
+  min-width: 1.6rem;
+  padding: 0 6px;
+  border-radius: var(--r-rund);
+  background: var(--warnung);
+  color: var(--grund);
+  font-family: var(--schrift-display);
+  font-weight: 700;
+  font-size: 0.75rem;
+  line-height: 1.4rem;
+  text-align: center;
+}
+
+/* Diagnose: zugeklappt, dieselbe Bauart wie die Bereiche, nur leiser. */
+.diagnose details.block {
+  margin-top: var(--a3);
+  padding: var(--a3);
+  border: 1px solid var(--linie);
+  border-radius: var(--r3);
+}
+
+.diagnose details.block > div {
+  font-size: 0.85rem;
+  color: var(--text-leise);
+}
+
+.diagnose details.block > div p {
+  margin: 0 0 var(--a2);
+}
+
+.diagnose table td {
+  padding: 2px var(--a3) 2px 0;
+}

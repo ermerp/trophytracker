@@ -11,6 +11,7 @@ import {
   type ErfasstAntwort,
   type IgdbKandidat,
 } from '../api'
+import { ANKER, einstellungenZiel } from '../einstellungstexte'
 import { IgdbSuche } from '../IgdbSuche'
 import { Kopfzeile } from '../Kopfzeile'
 import { Cover } from '../SpielTeile'
@@ -364,7 +365,7 @@ export function Spieldetail() {
             ) : spiel.igdb.gesuchtAm ? (
               <>Ohne eindeutigen IGDB-Treffer – Kandidaten stehen in der <Link to="/igdb">IGDB-Zuordnung</Link>.</>
             ) : (
-              <>Noch nicht bei IGDB gesucht. Der Abgleich läuft in den <Link to="/einstellungen">Einstellungen</Link>.</>
+              <>Noch nicht bei IGDB gesucht. Der Abgleich läuft in den <Link to={einstellungenZiel(ANKER.igdb)}>Einstellungen</Link>.</>
             )}
           </p>
         )}

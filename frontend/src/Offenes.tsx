@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { anfrage, type IgdbStatus, type ImportLauf, type Preisalarm, type ReviewFortschritt } from './api'
+import { ANKER, STORE_NACHTRAGEN_PFAD, einstellungenZiel, warnungsZiel } from './einstellungstexte'
 import { KAEUFE_PFAD } from './kaeufeansicht'
 import { preisalarmText } from './preisalarm'
 import { PlattformChip } from './SpielTeile'
@@ -103,8 +104,6 @@ export type OffeneKaeufe = {
  */
 export const ANKER_KAEUFE = 'kaeufe-offen'
 
-const ZIELE: Record<NonNullable<Betriebswarnung['ziel']>, string> = { einstellungen: '/einstellungen' }
-
 function alsPosten(w: Betriebswarnung, i: number): Posten {
 	return {
 		key: `${w.art}-${i}`,
@@ -114,7 +113,7 @@ function alsPosten(w: Betriebswarnung, i: number): Posten {
 				{w.ziel && (
 					<>
 						{' '}
-						<Link to={ZIELE[w.ziel]}>{w.zielText ?? 'Einstellungen'}</Link>
+						<Link to={warnungsZiel(w.art)}>{w.zielText ?? 'Einstellungen'}</Link>
 					</>
 				)}
 			</>
@@ -205,7 +204,7 @@ export function useOffenePosten(): OffeneDaten {
 			inhalt: (
 				<>
 					<strong>{storeOffen}</strong> {storeOffen === 1 ? 'Eintrag hat' : 'Einträge haben'} keinen Store-Eintrag.{' '}
-					<Link to="/einstellungen">Nachtragen</Link>
+					<Link to={STORE_NACHTRAGEN_PFAD}>Nachtragen</Link>
 				</>
 			),
 		})
@@ -252,7 +251,7 @@ export function useOffenePosten(): OffeneDaten {
 			inhalt: (
 				<>
 					<strong>{igdb.ungeprueft}</strong> {igdb.ungeprueft === 1 ? 'Spiel wurde' : 'Spiele wurden'} noch nicht bei IGDB gesucht.{' '}
-					<Link to="/einstellungen">Abgleich starten</Link>
+					<Link to={einstellungenZiel(ANKER.igdb)}>Abgleich starten</Link>
 				</>
 			),
 		})
