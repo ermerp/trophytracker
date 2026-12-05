@@ -443,3 +443,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 04.12.2026 | f1l: Einstellungen **in vier Abschnitte** (Verbindungen, Automatik, Sicherung und Werkzeuge, Diagnose), **eBay als eigene Karte**, „Jetzt abrufen" in der Automatik-Zeile „Trophäen und Spielzeit", **eigene Ansicht „Store-Einträge nachtragen"** mit Link „Im Store suchen" je Zeile – am Prototyp | [16.4](spec/16-4-einstellungen.md) |
 | 04.12.2026 | 20j-b durfte **am selben Tag** deployt werden, nach Durchsicht der Liste des ersten Laufs durch den Nutzer | [7.4](spec/07-4-store-befunde.md) |
 | 05.12.2026 | **Lesekosten-Nachtrag 24d gebaut, revidiert „keine Optimierung“ vom 28.11.** – die Wunsch-Prüfung in `NUR_WUNSCH` geht über den Release-Index | [16.2](spec/16-2-offene-stufen.md) |
+| 05.12.2026 | f1l: Die Werkzeuge Trophäenlisten zuordnen, Prüfliste und Ohne IGDB-Eintrag tragen **keine Zahl** – jede kostete eine Anfrage beim Öffnen | [16.4](spec/16-4-einstellungen.md) |

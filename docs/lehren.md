@@ -405,6 +405,14 @@ Beispiel mit drei Reihen gemessen worden und stand so auch im Prototyp.
 → Regel: Wer dem Nutzer sagt, wo er etwas ansehen soll, nennt die Stelle, nicht
 ihre Beschreibung.
 
+**05.12.2026 – die Stelle, an der das Spiel nicht war.** Für die Korrektur der
+Store-Adresse an Resident Evil 2 (PS4) hiess es „in der Sammlung öffnen". Das
+Spiel war aber ein offener Wunsch ohne Besitz und Trophäen und stand nur in der
+Wunschliste; der Nutzer suchte vergeblich. Ein Blick auf Besitz und Listen des
+Releases hätte eine Abfrage gekostet.
+→ Regel: Die genannte Stelle wird vorher nachgesehen, nicht aus dem Fall
+geschlossen.
+
 ---
 
 ## Migrationen, Export, Sicherung

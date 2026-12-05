@@ -1,8 +1,8 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l) und Store-Version wählen (20j-c)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **f1l gebaut** (Branch `stufe-f1l-einstellungen`), **20j-c geplant, nicht begonnen.**
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c geplant, nicht begonnen.**
 
-#### f1l – Einstellungen nach Prototyp (gebaut am 05.12.2026)
+#### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
 **Anlass (04.12.2026):** Der Nutzer arbeitete die Glocke ab und landete bei IGDB in einer Seite, die
 Verbindungen, Automatik, Werkzeuge und Diagnose untereinander mischt – „benutzerfreundlicher und
@@ -26,10 +26,14 @@ Standzeilen, ohne React, mit Test); CSS in `einstellungen.css` und `nachpflege.c
 Wartungslauf gibt es keine Quelle außer dem Cron-Verlauf als Text, und den zu zerlegen wäre brüchig.
 Einzeltrophäen tragen keine Zu-tun-Zeile (auch nicht im Prototyp; die Nacht hält den Bestand). Die
 Sprungleiste besteht aus `.chip` (vorhandenes Element) statt eigener Pillen. Werkzeuge ohne eigene Anfrage
-tragen keine Zahl (Trophäenlisten, Prüfliste, Ohne IGDB-Eintrag); offen, ob sie eine bekommen sollen.
+tragen keine Zahl (Trophäenlisten, Prüfliste, Ohne IGDB-Eintrag) – bleibt so, eine Zahl kostete je eine Anfrage
+(Entscheidung des Nutzers vom 05.12.2026).
+
+**Offen, klein:** In `/store-nachtragen` wird bei 360 px das Eingabefeld einer Zeile mit zweizeiligem Titel schmaler
+und schneidet den Platzhalter ab (Produktion, 05.12.2026).
 
 **Nach 20j-b kleiner:** Die 161 Store-Lücken vom 04.12. waren ein Fehler (Concept-Abfrage still auf 50
-gekürzt, [7.4](07-4-store-befunde.md)); nach dem ersten Lauf mit 20j-b bleiben rund 18 ohne Concept-Id. Die
+gekürzt, [7.4](07-4-store-befunde.md)); nach dem ersten Lauf mit 20j-b (05.12.2026) stehen 19 ohne Concept-Id. Die
 Nachtrage-Ansicht ist für diese und für künftige da.
 
 #### 20j-c – Store-Version im Punktmenü wählen
