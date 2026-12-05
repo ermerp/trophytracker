@@ -359,8 +359,9 @@ und mit welchen Fristen, steht in [Abschnitt 10.1](docs/spec/10-1-cron.md).
 
 Gebraucht- und Store-Preise holen zwei GitHub Actions am Nachmittag, nicht der Cron.
 
-**Nachsehen, ob die Nacht gelaufen ist:** Einstellungen → „Automatik". Dort
-stehen beide Fenster, der letzte automatische Abruf und der **Verlauf der letzten
+**Nachsehen, ob die Nacht gelaufen ist:** Einstellungen → „Automatik" zeigt je
+Lauf eine Zeile mit Stand (aufklappbar: Fenster, letzter Abruf, Knopf von Hand),
+Einstellungen → „Diagnose" → „Letzte Cron-Aufrufe" den **Verlauf der letzten
 zwanzig Aufrufe**; gleichartige Arbeit ist zu einer Zeile verdichtet, der
 Fortschritt als Spanne (`sync ×5 offset=100→400`). Eine ganze Nacht sind
 normalerweise sieben Zeilen. **Was davon zählt, meldet das Dashboard selbst**
@@ -404,10 +405,12 @@ Ohne die beiden Werte antworten **nur** die IGDB-Routen mit `503`; die übrige
 Anwendung läuft weiter. Das Twitch-Token holt der Worker selbst und hält es im
 Speicher, nie in der Datenbank.
 
-**Bedienen.** In den Einstellungen unter „IGDB" stehen die Zähler (verknüpft, zur
-Prüfung, nicht gesucht, abgelehnt) und drei Knöpfe: „Abgleich starten" (acht
-Spiele je Schritt, mit Fortschritt), „Metadaten auffrischen" (50 Spiele je
-Anfrage) und „Offene erneut suchen". Mehrdeutiges geht nach `/igdb`, Spiele ohne
+**Bedienen.** In den Einstellungen steht unter „Verbindungen" die Karte „IGDB"
+mit den Zählern und, wenn Spiele noch nicht gesucht sind, „Jetzt suchen" (acht
+Spiele je Schritt, mit Fortschritt). „Metadaten auffrischen" (50 Spiele je
+Anfrage), „Offene erneut suchen" und „Disc-Fassungen prüfen" liegen unter
+„Diagnose" → „Seltene Handgriffe" und erscheinen als Knopf, sobald es etwas zu
+tun gibt. Mehrdeutiges geht nach `/igdb`, Spiele ohne
 Eintrag nach `/ohne-zuordnung`. Im Spieldetail zeigt das Punktmenü der Kopfzeile
 „Anderen Eintrag wählen", „Verknüpfung lösen" und „Gibt es bei IGDB nicht".
 

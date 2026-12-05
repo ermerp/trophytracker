@@ -1,35 +1,36 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l) und Store-Version wählen (20j-c)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **geplant, nicht begonnen.**
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **f1l gebaut** (Branch `stufe-f1l-einstellungen`), **20j-c geplant, nicht begonnen.**
 
-#### f1l – Einstellungen nach Prototyp
+#### f1l – Einstellungen nach Prototyp (gebaut am 05.12.2026)
 
 **Anlass (04.12.2026):** Der Nutzer arbeitete die Glocke ab und landete bei IGDB in einer Seite, die
 Verbindungen, Automatik, Werkzeuge und Diagnose untereinander mischt – „benutzerfreundlicher und
 selbsterklärender". Der Prototyp (statische HTML mit `tokens.css`, echten Summen vom 04.12., fünf Zustände:
 heute, IGDB mit Prüffällen, offene Posten, PSN abgelaufen, Store-Nachtrag) liegt beim Nutzer; entschieden am
-04.12.2026 (vier Fragen, alle „ja"):
+04.12.2026 (vier Fragen, alle „ja"): Gliederung mit Sprungleiste, eBay als eigene Karte, „Jetzt abrufen" im
+Bereich „Trophäen und Spielzeit", eigene Ansicht für die Store-Nachpflege.
 
-1. **Gliederung** in vier Abschnitte mit Sprungleiste: *Verbindungen* (Karten PlayStation, IGDB, eBay),
-   *Automatik* (aufklappbare Bereiche je Lauf mit Stand und Zu-tun-Zeile: „n Spiele warten …" mit Knopf),
-   *Sicherung und Werkzeuge* (Werkzeuge gruppiert: Zuordnen, Durchsehen, Importieren), *Diagnose*
-   (Abweichungen, letzte Cron-Aufrufe, Anzeige, seltene Handgriffe als Text statt gesperrter Knöpfe).
-2. **eBay bekommt eine eigene Karte** unter Verbindungen.
-3. **„Jetzt abrufen"** (Trophäen) steht in der aufgeklappten Automatik-Zeile „Trophäen und Spielzeit", nicht
-   als eigener Block.
-4. **Neue Ansicht „Store-Einträge nachtragen"** (heute `StoreNachpflege` in den Einstellungen): je Zeile ein
-   Link „Im Store suchen" (Suchadresse des Stores mit dem Titel; Format vor dem Bau prüfen).
+**Stand:** Die Seite ist gebaut, wie [13.1](13-1-ansichten-listen-und-werkzeuge.md) sie beschreibt –
+Sprungleiste, Verbindungen (PlayStation, IGDB, eBay), Automatik als aufklappbare Bereiche mit Stand und
+Zu-tun-Zeile, Sicherung, Werkzeuge in drei Gruppen, Diagnose mit den seltenen Handgriffen als Text statt
+gesperrter Knöpfe. Die Store-Nachpflege ist die Ansicht **`/store-nachtragen`** mit dem Link „Im Store
+suchen" je Zeile auf **`https://store.playstation.com/de-de/search/<Titel>`** (`storeSuchUrl`, Format am
+05.12.2026 geprüft). Jeder Bereich hat einen Anker; die Glocke springt dorthin (`warnungsZiel`). Keine Route
+und kein Schreibpfad hat sich geändert. Dateien: `Einstellungen.tsx` (Seite, PlayStation- und eBay-Karte),
+`Automatik.tsx`, `Igdb.tsx`, `Sicherung.tsx`, `Werkzeuge.tsx`, `Diagnose.tsx`, `StoreNachtragen.tsx`,
+`einstellungsdaten.ts` (lädt einmal für alle Abschnitte), `einstellungstexte.ts` (Anker, Zu-tun- und
+Standzeilen, ohne React, mit Test); CSS in `einstellungen.css` und `nachpflege.css`.
 
-Die Glocke springt auf die Bereiche (Anker je Bereich). Neue Klassen im Prototyp (am 04.12. gegrept, unbenutzt):
-`sprung`, `verbindungen`, `bereiche`, `bereich`, `zutun`, `werkzeuggruppe`, `diagnose`, `marke`,
-`nachpflegekopf`; mitbenutzt `.karte.zugang`, `.fakten`, `.knopf.gross`, `details.block`, `.nachpflege*`.
-Betroffene Dateien: `Einstellungen.tsx`, `Igdb.tsx`, `Sicherung.tsx`, `Abweichungen.tsx`, `Anzeigewerte.tsx`,
-die Werkzeug-Links in `App.tsx`, `Offenes.tsx` (Anker). Keine Route und kein Schreibpfad ändern sich. Bilder in
-drei Breiten, Desktop zusätzlich in der Fensterbreite des Nutzers.
+**Abweichungen vom Prototyp:** Die Standzeile „Wartung" nennt nur das Fenster – für den letzten
+Wartungslauf gibt es keine Quelle außer dem Cron-Verlauf als Text, und den zu zerlegen wäre brüchig.
+Einzeltrophäen tragen keine Zu-tun-Zeile (auch nicht im Prototyp; die Nacht hält den Bestand). Die
+Sprungleiste besteht aus `.chip` (vorhandenes Element) statt eigener Pillen. Werkzeuge ohne eigene Anfrage
+tragen keine Zahl (Trophäenlisten, Prüfliste, Ohne IGDB-Eintrag); offen, ob sie eine bekommen sollen.
 
 **Nach 20j-b kleiner:** Die 161 Store-Lücken vom 04.12. waren ein Fehler (Concept-Abfrage still auf 50
 gekürzt, [7.4](07-4-store-befunde.md)); nach dem ersten Lauf mit 20j-b bleiben rund 18 ohne Concept-Id. Die
-Nachtrage-Ansicht wird trotzdem gebaut – für diese und für künftige.
+Nachtrage-Ansicht ist für diese und für künftige da.
 
 #### 20j-c – Store-Version im Punktmenü wählen
 

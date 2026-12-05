@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 235 | 05.12.2026 | **Stufe f1l:** Einstellungen nach Prototyp – Sprungleiste, Verbindungen (PlayStation, IGDB, eBay), Automatik als aufklappbare Bereiche mit Stand und Zu-tun-Zeile, Sicherung, Werkzeuge in drei Gruppen, Diagnose; Anker je Bereich, die Glocke springt dorthin; eigene Ansicht `/store-nachtragen` mit „Im Store suchen“ (7.4, 13.1, 13.2, 16.4; README: wo Verlauf und IGDB-Knöpfe stehen) |
 | 234 | 05.12.2026 | **Abschluss 04./05.12.:** Plan f1l und 20j-c mit den Entscheidungen am Prototyp (neue Datei 16.4 Einstellungen), drei Entscheidungen, vier Lehren (stilles Kürzen, Demo im Bestand, gezählt statt geprüft, „frühestens morgen“), CLAUDE.md: Indexwahl gegen die Produktion prüfen |
 | 233 | 05.12.2026 | **Nachtrag 24d:** Wunsch-Prüfung über den Release-Index – `NUR_WUNSCH` mit `+pe0.kind`/`+pe0.status`, eine Quelle für Dashboard und Sammlung; Produktion: Plattformtabelle 43 946 → 4 394, Zählung der Sammlung 41 991 → 2 439 Zeilen; die lokale D1 weicht nicht aus, der Test prüft den Plan mit erzwungenem `idx_plan_offen` und misst mit 300 offenen Wünschen; `kauf_verworfen` und `v_luecken` weichen ebenso aus, heute billig, offen (16.2) |
 | 232 | 05.12.2026 | **Nacht zum 05.12.:** erster Spielzeit-Volllauf mit 100 Titeln je Seite gemessen (20/15/12/12 ms, 7.7, 16.2); Ursache der Lesekosten von Dashboard und Sammlung gefunden – `NUR_WUNSCH` weicht auf `idx_plan_offen` aus (16.2) |
