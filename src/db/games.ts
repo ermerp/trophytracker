@@ -3,6 +3,7 @@ import type { TrophyEintrag } from "../domain/gruppen";
 import type { PlayStatus } from "../domain/play-status";
 import { SUCHE_SQL, suchbar, titelSchluessel, type Plattform } from "../domain/titel";
 import { eins, einzeln, ersteZeile, geaendert, zeilen, type Baustein } from "./baustein";
+import { NUR_WUNSCH_GEJOINT } from "./stats";
 import type { EventRepository } from "./events";
 
 export type ZuOrdnenderRelease = {
@@ -677,13 +678,11 @@ aeenliste haengt
 	 * Ein Release, das nur ein Wunsch traegt, gehoert nicht zur Sammlung
 	 * (Abschnitt 3, Stufe 10): keine Trophaeenliste, kein Exemplar, keine
 	 * digitale Berechtigung, aber ein offener Wunsch. Es erscheint, sobald
-	 * Besitz oder Fortschritt dazukommt. Drei Index-Lookups je Release.
+	 * Besitz oder Fortschritt dazukommt. Drei Index-Lookups je Release - auch
+	 * der auf plan_entry, ueber den Release-Index (Nachtrag 24d). Die Bedingung
+	 * steht in stats.ts, damit Dashboard und Sammlung dieselbe zaehlen.
 	 */
-	private static readonly NUR_WUNSCH =
-		"(t.release_id IS NULL " +
-		"AND NOT EXISTS (SELECT 1 FROM physical_copy p0 WHERE p0.release_id = r.id) " +
-		"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id) " +
-		"AND EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id AND pe0.kind = 'wunsch' AND pe0.status = 'offen'))";
+	private static readonly NUR_WUNSCH = NUR_WUNSCH_GEJOINT;
 
 	/**
 	 * Gefilterte Spieleliste fuer die Sammlungsansicht.

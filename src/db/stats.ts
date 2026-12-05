@@ -27,23 +27,49 @@ import { HUELLE_SCHLUESSEL } from "./ownership";
 
 /**
  * Ein Release, das nur einen Wunsch traegt, gehoert nicht zur Sammlung
- * (Abschnitt 3). Wortgleich mit `GamesRepository.NUR_WUNSCH`, nur ohne den
- * dortigen LEFT JOIN auf trophy_progress - das Dashboard zaehlt sonst eine
- * andere Sammlung als die Sammlungsansicht. `test/stats-repo.spec.ts` haelt
- * fest, dass beide dieselbe Menge ergeben.
+ * (Abschnitt 3): keine Trophaeenliste, keine Disc, keine Berechtigung, aber
+ * ein offener Wunsch. Die Bedingung steht EINMAL und hat zwei Fassungen, die
+ * sich nur im ersten Glied unterscheiden: `NUR_WUNSCH` fuer Abfragen ohne
+ * Join auf trophy_progress (Dashboard), `NUR_WUNSCH_GEJOINT` fuer die
+ * Sammlungsansicht, die trophy_progress schon als `t` joint. Sonst zaehlte das
+ * Dashboard eine andere Sammlung als die Sammlungsansicht;
+ * `test/stats-repo.spec.ts` haelt fest, dass beide dieselbe Menge ergeben.
+ *
+ * **Die Wunsch-Pruefung geht ueber den Release-Index (Nachtrag 24d).** Mit
+ * `pe0.kind = 'wunsch' AND pe0.status = 'offen'` nimmt D1 in der Produktion den Index mit
+ * zwei Gleichheitsspalten, `idx_plan_offen (kind, status, position)`, statt
+ * `idx_plan_release (release_id)` mit einer - und liest je Release ohne Liste,
+ * Disc und Berechtigung ALLE offenen Wuensche (05.12.2026 in der Produktion:
+ * 295 je Release, PLATTFORM_SQL 43 946 gelesene Zeilen statt 4 394). Das
+ * unaere `+` nimmt einer Spalte die Eignung als Indexterm; das ist der Weg,
+ * den die SQLite-Dokumentation fuer genau diesen Fall nennt. Beide Spalten
+ * tragen es, nicht nur `kind`: So bleibt `release_id` der einzige Indexterm,
+ * auch wenn spaeter ein Index mit `status` vorn hinzukommt. `INDEXED BY`
+ * waere strenger, liesse aber das Dashboard mit einem Fehler antworten,
+ * sobald der Index umbenannt wird. Das `+` nimmt auch die Spaltenaffinitaet -
+ * hier ohne Folge, Spalte und Literal sind beide TEXT.
+ * Die lokale D1 waehlt den Release-Index auch ohne `+` - die Zeilenzahlen
+ * des Tests sehen den Ausweg nicht. `test/lesekosten.spec.ts` prueft deshalb
+ * den Plan mit erzwungenem idx_plan_offen (Nachtrag 24d).
  */
-export const NUR_WUNSCH =
-	"(NOT EXISTS (SELECT 1 FROM trophy_progress t0 WHERE t0.release_id = r.id) " +
-	"AND NOT EXISTS (SELECT 1 FROM physical_copy p0 WHERE p0.release_id = r.id) " +
+const OHNE_BESITZ_MIT_WUNSCH =
+	"NOT EXISTS (SELECT 1 FROM physical_copy p0 WHERE p0.release_id = r.id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id) " +
 	"AND EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id " +
-	"AND pe0.kind = 'wunsch' AND pe0.status = 'offen'))";
+	"AND +pe0.kind = 'wunsch' AND +pe0.status = 'offen')";
+
+export const NUR_WUNSCH =
+	`(NOT EXISTS (SELECT 1 FROM trophy_progress t0 WHERE t0.release_id = r.id) AND ${OHNE_BESITZ_MIT_WUNSCH})`;
+
+/** Dieselbe Bedingung fuer Abfragen mit `LEFT JOIN trophy_progress t` (GamesRepository). */
+export const NUR_WUNSCH_GEJOINT = `(t.release_id IS NULL AND ${OHNE_BESITZ_MIT_WUNSCH})`;
 
 /**
  * Je Plattform. Jede Unterabfrage ist ein Index-Lookup ueber einen
  * Fremdschluessel (Migration 0008), kein Tabellenscan - und keine benutzt ein
  * OR ueber zwei Spalten, das SQLite auf idx_plan_offen ausweichen liesse
- * (gemessen in Stufe 15).
+ * (gemessen in Stufe 15). Die Wunsch-Pruefung in NUR_WUNSCH tat es trotzdem,
+ * ohne OR (Nachtrag 24d, siehe dort).
  */
 export const PLATTFORM_SQL =
 	"SELECT r.platform AS platform, COUNT(*) AS releases, COUNT(DISTINCT r.game_id) AS spiele, " +

@@ -96,10 +96,10 @@ describe("Kennzahlen fuers Dashboard (Stufe 19a)", () => {
 	});
 
 	/**
-	 * Die Bedingung steht zweimal im Code: hier und als
-	 * GamesRepository.NUR_WUNSCH. Laufen sie auseinander, zaehlt das
-	 * Dashboard eine andere Sammlung als die Sammlungsansicht - dieser Test
-	 * faellt dann.
+	 * Die Bedingung hat zwei Fassungen (NUR_WUNSCH und NUR_WUNSCH_GEJOINT
+	 * fuer GamesRepository, seit 24d aus einem gemeinsamen Rest). Laufen sie
+	 * auseinander, zaehlt das Dashboard eine andere Sammlung als die
+	 * Sammlungsansicht - dieser Test faellt dann.
 	 */
 	it("zaehlt dieselbe Sammlung wie /api/games", async () => {
 		await spiel(1, "PS4");
