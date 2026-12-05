@@ -80,6 +80,20 @@ antwortete in der Produktion mit `500`, weil `IN (?,…)` über eine ganze Seite
 Bind-Limit sprengt. `limit` wird seither auf 100 gekappt statt mit `D1_ERROR` zu
 antworten.
 
+**05.12.2026 (Nachtrag 24d) – der Testbestand ohne Wünsche, die lokale D1 mit anderem Plan.**
+Die Wunsch-Prüfung in `NUR_WUNSCH` las in der Produktion je Release ohne Liste, Disc und
+Berechtigung alle offenen Wünsche über `idx_plan_offen`: die Plattformtabelle **43 946** statt
+4 394 Zeilen, Ende November mehr als 40 000 je Öffnen von Dashboard und Sammlung. Die
+Lesekosten-Messung lief auf einem Bestand ohne Wünsche in Produktionsgröße, deshalb blieb der
+Ausweg nach dem Wunschlisten-Import vom 27.11. unbemerkt – und am 28.11. wurde „keine
+Optimierung“ auf eine Zahl ohne Ursache entschieden. Mit 300 Wünschen im Bestand hätte die Messung
+ihn trotzdem nicht gezeigt: Die lokale D1 wählt `idx_plan_release` auch ohne Abhilfe, bei jedem
+Bestand und auch nach `ANALYZE`; die Defektprobe blieb bei den Zeilen grün. Rot wurde erst die
+Prüfung des Plans mit erzwungenem `idx_plan_offen`.
+→ Eine Indexwahl wird mit `EXPLAIN QUERY PLAN` gegen die Produktion geprüft; `meta.rows_read`
+der lokalen D1 sagt nichts über einen Plan, den die Produktion anders wählt (CLAUDE.md,
+„Zeilenlese- und Schreibgrenze respektieren“).
+
 ---
 
 ## Wenn mehrere Maßnahmen zugleich ausgeliefert werden

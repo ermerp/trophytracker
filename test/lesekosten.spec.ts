@@ -40,6 +40,7 @@ import {
 	LETZTES_PLATIN_SQL,
 	LISTEN_SQL,
 	HUELLEN_SQL,
+	NUR_WUNSCH_GEJOINT,
 	PLATTFORM_SQL,
 	SPIELE_SQL,
 	STATUS_SQL,
@@ -859,10 +860,8 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		const zuletzt =
 			"(SELECT MAX(t2.last_played_at) FROM trophy_progress t2 JOIN release r2 ON r2.id = t2.release_id WHERE r2.game_id = g.id)";
 		// Releases nur aus Wunsch bleiben aussen vor (Stufe 10) - drei Index-Lookups je Release.
-		const nurWunsch =
-			"(t.release_id IS NULL AND NOT EXISTS (SELECT 1 FROM physical_copy p0 WHERE p0.release_id = r.id) " +
-			"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id) " +
-			"AND EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id AND pe0.kind = 'wunsch' AND pe0.status = 'offen'))";
+		// Die Bedingung aus dem Code, keine Abschrift (bis 24d stand hier eine).
+		const nurWunsch = NUR_WUNSCH_GEJOINT;
 		const seite = await zeilenGelesen(
 			`SELECT g.id, g.title, g.sort_title, g.cover_url,
 			  (SELECT t3.icon_url FROM trophy_progress t3 JOIN release r3 ON r3.id = t3.release_id
@@ -1916,6 +1915,99 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Der Desktop holt den laengeren Feed und ist damit die obere Summe.
 		expect(handy).toBeLessThanOrEqual(desktop);
 		expect(desktop).toBeLessThan(29 * LISTEN);
+	});
+
+	/**
+	 * Nachtrag 24d: die Wunsch-Pruefung in NUR_WUNSCH ueber den Release-Index.
+	 *
+	 * Bis 24d hatte dieser Bestand keine offenen Wuensche in Produktionsgroesse,
+	 * und SQLite nahm fuer `pe0.kind = 'wunsch' AND pe0.status = 'offen'`
+	 * unbemerkt idx_plan_offen statt idx_plan_release: Je Release ohne Liste,
+	 * Disc und Berechtigung las jede Abfrage ALLE offenen Wuensche. Nach dem
+	 * Wunschlisten-Import waren das am 05.12.2026 in der Produktion 295, und
+	 * PLATTFORM_SQL las 43 946 Zeilen statt 4 394. Hier deshalb 300 offene
+	 * Wuensche an eigenen Releases ohne Liste, Disc und Berechtigung - wie in
+	 * der Produktion.
+	 *
+	 * **Die Zeilenzahlen allein fangen den Ausweg hier nicht.** Die lokale D1
+	 * (SQLite in workerd) waehlt fuer dieselbe Abfrage idx_plan_release auch
+	 * ohne `+`, bei jedem Bestand und auch mit ANALYZE; nur D1 in der
+	 * Produktion weicht aus (gemessen am 05.12.2026, Schema identisch, keine
+	 * sqlite_stat1). Die Defektprobe blieb deshalb bei den Zeilen gruen. Was
+	 * den Ausweg lokal zeigt, ist der Plan mit erzwungenem idx_plan_offen:
+	 * Ist `kind` oder `status` ein Indexterm, SUCHT SQLite darin
+	 * (`idx_plan_offen (kind=? AND status=?)`), sonst bleibt nur ein SCAN.
+	 * Das haengt nicht am Kostenmodell und gilt damit fuer beide Fassungen
+	 * von SQLite. Die Zeilengrenzen bleiben als Messung der Routen in
+	 * Produktionsgroesse.
+	 */
+	it("misst Dashboard und Sammlung mit 300 offenen Wuenschen (Nachtrag 24d)", async () => {
+		const WUENSCHE = 300;
+		const BASIS = 30_000;
+		const anweisungen: D1PreparedStatement[] = [];
+		const spiel = env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (?, ?, ?)");
+		const release = env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (?, ?, ?)");
+		const wunsch = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status, origin) VALUES ('wunsch', ?, 'offen', 'import')");
+		for (let i = 1; i <= WUENSCHE; i++) {
+			anweisungen.push(spiel.bind(BASIS + i, `Wunsch ${i}`, `wunsch ${String(i).padStart(4, "0")}`));
+			anweisungen.push(release.bind(BASIS + i, BASIS + i, ["PS3", "PS4", "PS5", "PSVITA"][i % 4]));
+			anweisungen.push(wunsch.bind(BASIS + i));
+		}
+		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
+
+		// Aufraeumen auch nach einem Fehlschlag: Die 300 Spiele verfaelschten
+		// sonst jede spaetere Messung dieser Datei.
+		try {
+			// Kein Indexterm auf Art und Status: idx_plan_offen erzwungen, und
+			// SQLite darf darin nur noch scannen. Die Sammlungsfassung steht in
+			// einer Zaehlung wie der von /api/games, mit ihrem Join auf `t`.
+			const erzwungen = (sql: string) => {
+				const neu = sql.replaceAll("FROM plan_entry pe0 WHERE", "FROM plan_entry pe0 INDEXED BY idx_plan_offen WHERE");
+				// Liegt die Probe am falschen Pfad, bliebe alles gruen.
+				expect(neu).not.toBe(sql);
+				return neu;
+			};
+			const sammlungZaehlung =
+				"SELECT COUNT(*) AS n FROM release r LEFT JOIN trophy_progress t ON t.release_id = r.id " +
+				`WHERE NOT ${NUR_WUNSCH_GEJOINT}`;
+			for (const sql of [PLATTFORM_SQL, STATUS_SQL, SPIELE_SQL, sammlungZaehlung]) {
+				const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${erzwungen(sql)}`).all<{ detail: string }>();
+				const details = plan.results.map((z) => z.detail);
+				expect(details.some((d) => d.includes("idx_plan_offen")), sql).toBe(true);
+				expect(details.filter((d) => d.includes("idx_plan_offen (")), sql).toEqual([]);
+			}
+
+			const plattform = await zeilenGelesen(PLATTFORM_SQL);
+			const status = await zeilenGelesen(STATUS_SQL);
+			const spiele = await zeilenGelesen(SPIELE_SQL);
+			const stats = await routeGelesen("/api/stats");
+			const sammlung = await routeGemessen("/api/games?limit=50");
+			console.info({ wuensche: WUENSCHE, plattform, status, spiele, stats, sammlung });
+
+			// Die Wunsch-Releases zaehlen nicht mit - sonst misst der Test eine
+			// andere Menge als die Produktion.
+			const d = (await (await SELF.fetch(`${B}/api/stats`)).json()) as any;
+			expect(d.releases).toBe(RELEASES);
+			const g = (await (await SELF.fetch(`${B}/api/games?limit=1`)).json()) as any;
+			expect(g.gesamt).toBe(SPIELE);
+
+			// Grenzen mit rund 50 % Luft ueber dem Messwert vom 05.12.2026
+			// (Plattform 3 648, Status 2 501, Spiele 1 521, /api/stats 8 107,
+			// /api/games 3 442) - der Ausweg laege bei jeder einzelnen Abfrage
+			// ueber 100 000.
+			expect(plattform).toBeLessThan(5_500);
+			expect(status).toBeLessThan(4_000);
+			expect(spiele).toBeLessThan(2_500);
+			expect(stats).toBeLessThan(12_000);
+			// Seite und Zaehlung der Sammlung in einer Route.
+			expect(sammlung.gelesen).toBeLessThan(5_500);
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare("DELETE FROM plan_entry"),
+				env.DB.prepare(`DELETE FROM release WHERE id > ${BASIS}`),
+				env.DB.prepare(`DELETE FROM game WHERE id > ${BASIS}`),
+			]);
+		}
 	});
 
 	/**
