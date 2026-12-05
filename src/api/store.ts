@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { meldungFuer } from "../psn/store";
 import { OHNE_WEBSTORE, PRODUKT_ID, STORE_BEFUNDE, storeAdresse, type StoreErgebnis } from "../domain/store";
 import { storeConceptIds } from "../domain/igdb";
-import { STORE_LAGE_HOECHSTENS, type Rueckbefund, type StoreRueckmeldung } from "../db/store";
+import { STORE_CONCEPTS_JE_POST, STORE_LAGE_HOECHSTENS, type Rueckbefund, type StoreRueckmeldung } from "../db/store";
 import { alarmPruefen, istEntfallen } from "../domain/preisalarm";
 import { einesPruefen, storeActionZeile, STORE_JE_POST, type StoreActionErgebnis } from "../sync/store";
 import { liesJson } from "./validierung";
@@ -82,32 +82,38 @@ export const storeRoutes = new Hono<AppEnv>()
 	})
 
 	/**
-	 * Concept-Ids aus IGDB fuer die Releases der Lage (Stufe 20j). Im Worker,
+	 * Concept-Ids aus IGDB fuer eine Portion der Lage (Stufe 20j). Im Worker,
 	 * weil die IGDB-Zugangsdaten nur hier leben (7.6). Wer eine braucht, liest
 	 * die Route selbst - dieselbe Regel wie im Schritt (`nochOhneConcept`, ohne
-	 * PS3 und Vita, ohne Produkt-Id). Die Antwort nennt je Spiel die
-	 * gefundene Id; ohne IGDB 503 - die Action fragt dann mit dem, was da ist.
+	 * PS3 und Vita, ohne Produkt-Id, nur mit IGDB-Id). Die Antwort nennt je
+	 * Spiel die gefundene Id; ohne IGDB 503 - die Action fragt dann mit dem,
+	 * was da ist.
+	 *
+	 * **Hoechstens STORE_CONCEPTS_JE_POST Releases, mehr wird mit 400
+	 * abgewiesen** (Nachtrag 20j-b). Bis dahin nahm die Route bis zu 2 000,
+	 * der IGDB-Client kuerzte still auf 50, und gestempelt wurden alle -
+	 * die nie gefragten als "nichts da". Portionieren muss die Action.
+	 * Gestempelt wird nur, was in der IGDB-Anfrage stand.
 	 */
 	.post("/store/concepts", async (c) => {
 		const ids = (await liesJson(c))?.releaseIds;
-		if (!Array.isArray(ids) || ids.length > STORE_LAGE_HOECHSTENS || !ids.every((id) => ganz(id, Number.MAX_SAFE_INTEGER) && id > 0)) {
-			return c.json({ fehler: `Feld 'releaseIds' muss bis zu ${STORE_LAGE_HOECHSTENS} Release-Ids haben.` }, 400);
+		if (!Array.isArray(ids) || ids.length > STORE_CONCEPTS_JE_POST || !ids.every((id) => ganz(id, Number.MAX_SAFE_INTEGER) && id > 0)) {
+			return c.json({ fehler: `Feld 'releaseIds' muss bis zu ${STORE_CONCEPTS_JE_POST} Release-Ids haben.` }, 400);
 		}
 		const ziele = await c.var.repos.store.einige([...new Set(ids as number[])]);
 		const offen = c.var.repos.store
 			.nochOhneConcept(ziele)
-			.filter((z) => !OHNE_WEBSTORE.includes(z.plattform) && z.produktId === null);
+			.filter((z) => !OHNE_WEBSTORE.includes(z.plattform) && z.produktId === null)
+			.flatMap((z) => (z.igdbId === null ? [] : [{ gameId: z.gameId, igdbId: z.igdbId }]));
 		if (offen.length === 0) return c.json({ concepts: [] });
 		if (!c.var.igdb.konfiguriert()) return c.json({ fehler: "IGDB-Zugangsdaten sind nicht hinterlegt." }, 503);
 		try {
-			const roh = await c.var.igdb.storeNachIds(offen.map((z) => z.igdbId).filter((id): id is number => id !== null));
+			const roh = await c.var.igdb.storeNachIds(offen.map((z) => z.igdbId));
 			const treffer = storeConceptIds(roh);
-			await c.var.repos.store.conceptSetzen(
-				treffer,
-				offen.map((z) => ({ gameId: z.gameId, igdbId: z.igdbId })),
-			);
+			// Alle in `offen` standen in der Anfrage: Der Client wirft, statt zu kuerzen.
+			await c.var.repos.store.conceptSetzen(treffer, offen);
 			const concepts = [...new Map(offen.flatMap((z) => {
-				const id = z.igdbId === null ? undefined : treffer.get(z.igdbId);
+				const id = treffer.get(z.igdbId);
 				return id === undefined ? [] : [[z.gameId, id] as const];
 			}))].map(([gameId, conceptId]) => ({ gameId, conceptId }));
 			return c.json({ concepts });

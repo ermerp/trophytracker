@@ -41,6 +41,37 @@ export const ABSTAND_MS = 260;
  */
 export const BUNDLE_ZEITGRENZE_MS = 8_000;
 
+/**
+ * So lange wartet jede andere Anfrage an IGDB und an Twitch (Nachtrag
+ * 20j-b). `fetch` wartet von sich aus unbegrenzt, und ein Haenger wird sonst
+ * nie zu einem Fehler (CLAUDE.md). Zehn Sekunden sind ein Netz, keine
+ * Erwartung: IGDB antwortet gewoehnlich in Bruchteilen einer Sekunde.
+ */
+export const IGDB_ZEITGRENZE_MS = 10_000;
+
+/**
+ * Hoechstens so viele Ids je Abfrage nach Id (`nachIds`, `physischNachIds`,
+ * `storeNachIds`). Wer mehr uebergibt, bekommt einen Fehler statt einer
+ * gekuerzten Antwort (Nachtrag 20j-b): Bis dahin kuerzten die drei Methoden
+ * still auf 50, und die Concept-Route stempelte danach ALLE uebergebenen
+ * Spiele als "gefragt, nichts da" - am 27.11.2026 207 Spiele, von denen
+ * hoechstens 50 gefragt waren. Portionieren ist Sache des Aufrufers, der
+ * weiss, was er danach stempelt.
+ */
+export const IGDB_IDS_JE_ANFRAGE = 50;
+
+/**
+ * Bereinigt eine Id-Liste fuer eine Abfrage nach Id - und wirft, wenn danach
+ * mehr als IGDB_IDS_JE_ANFRAGE uebrig sind, statt still zu kuerzen.
+ */
+export function idsFuerAnfrage(ids: readonly number[]): number[] {
+	const sauber = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
+	if (sauber.length > IGDB_IDS_JE_ANFRAGE) {
+		throw new RangeError(`Hoechstens ${IGDB_IDS_JE_ANFRAGE} IGDB-Ids je Anfrage, uebergeben ${sauber.length}.`);
+	}
+	return sauber;
+}
+
 /** Zugangsdaten fehlen - die Anwendung laeuft ohne IGDB weiter. */
 export class IgdbKonfigError extends Error {}
 /** Twitch hat die Zugangsdaten abgelehnt oder das Token nicht erneuert. */
@@ -100,7 +131,16 @@ export function erstelleIgdbClient(
 			client_secret: z.clientSecret.offenlegen(),
 			grant_type: "client_credentials",
 		});
-		token = await alsToken(await hole(`${TOKEN_URL}?${abfrage}`, { method: "POST" }));
+		let antwort: Response;
+		try {
+			antwort = await hole(`${TOKEN_URL}?${abfrage}`, { method: "POST", signal: AbortSignal.timeout(IGDB_ZEITGRENZE_MS) });
+		} catch (fehler) {
+			if (fehler instanceof Error && (fehler.name === "TimeoutError" || fehler.name === "AbortError")) {
+				throw new IgdbAuthError("Twitch hat nicht rechtzeitig geantwortet.");
+			}
+			throw fehler;
+		}
+		token = await alsToken(antwort);
 		return token.token;
 	}
 
@@ -129,8 +169,9 @@ export function erstelleIgdbClient(
 					Accept: "application/json",
 				},
 				body: koerper,
-				// Nur wo eine Zeitgrenze verlangt ist (Nachtrag f1i); fetch wartet sonst unbegrenzt.
-				...(zeitgrenzeMs === undefined ? {} : { signal: AbortSignal.timeout(zeitgrenzeMs) }),
+				// Immer mit Zeitgrenze - fetch wartet sonst unbegrenzt. Der Bundle-Abruf
+				// gibt eine kuerzere (Nachtrag f1i), alle anderen die allgemeine (20j-b).
+				signal: AbortSignal.timeout(zeitgrenzeMs ?? IGDB_ZEITGRENZE_MS),
 			});
 		} catch (fehler) {
 			if (fehler instanceof Error && (fehler.name === "TimeoutError" || fehler.name === "AbortError")) {
@@ -223,20 +264,20 @@ export function erstelleIgdbClient(
 			);
 		},
 
-		/** Bis zu 50 Spiele nach ID - eine Anfrage fuer das Auffrischen. */
+		/** Bis zu IGDB_IDS_JE_ANFRAGE Spiele nach ID - eine Anfrage fuer das Auffrischen. Mehr wirft. */
 		async nachIds(ids: readonly number[]): Promise<IgdbSpielRoh[]> {
-			const sauber = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
+			const sauber = idsFuerAnfrage(ids);
 			if (sauber.length === 0) return [];
 			return abfrage(`fields ${IGDB_FELDER}; where id = (${sauber.join(",")}); limit ${sauber.length};`);
 		},
 
 		/**
-		 * Haendlereintraege (external_games) fuer bis zu 50 Spiele nach ID -
+		 * Haendlereintraege (external_games) fuer bis zu IGDB_IDS_JE_ANFRAGE Spiele nach ID (mehr wirft) -
 		 * eine Anfrage fuer die Disc-Fassung (7.6, Stufe 14). Ohne
 		 * Plattformfilter: Die Spiele sind bereits verknuepft und geprueft.
 		 */
 		async physischNachIds(ids: readonly number[]): Promise<IgdbPhysischRoh[]> {
-			const sauber = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
+			const sauber = idsFuerAnfrage(ids);
 			if (sauber.length === 0) return [];
 			return abfrage<IgdbPhysischRoh>(
 				`fields ${IGDB_FELDER_PHYSISCH}; where id = (${sauber.join(",")}); limit ${sauber.length};`,
@@ -244,13 +285,13 @@ export function erstelleIgdbClient(
 		},
 
 		/**
-		 * Die Store-Eintraege (external_games) fuer bis zu 50 Spiele - eine
+		 * Die Store-Eintraege (external_games) fuer bis zu IGDB_IDS_JE_ANFRAGE Spiele (mehr wirft) - eine
 		 * Anfrage fuer die Concept-Ids (7.4, Stufe 21). Eigene Feldliste aus
 		 * demselben Grund wie bei der Disc-Fassung: Die Suche soll die
 		 * Haendlerliste nicht bei jedem Treffer mitschleppen.
 		 */
 		async storeNachIds(ids: readonly number[]): Promise<IgdbStoreRoh[]> {
-			const sauber = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
+			const sauber = idsFuerAnfrage(ids);
 			if (sauber.length === 0) return [];
 			return abfrage<IgdbStoreRoh>(
 				`fields ${IGDB_FELDER_STORE}; where id = (${sauber.join(",")}); limit ${sauber.length};`,

@@ -249,6 +249,10 @@ export type ProduktRoh = { id: string; name: string | null };
  *    der Rueckfall fuer Resident Evil 7 das Produkt "Kitchen [demo]" fuer
  *    0,25 EUR. Verwandt heisst: ein Schluessel steckt im anderen.
  *
+ * Vor allen drei Stufen fallen die Probespiele heraus (`PROBE_WOERTER`,
+ * 20j-b) - "verwandt" allein haelt eine Demo nicht auf, deren Name den
+ * Spieltitel enthaelt.
+ *
  * Alles andere bleibt ungefragt. Lieber "unbekannt" als der Preis eines
  * fremden Produkts - dieselbe Linie wie beim Titelabgleich in 7.3.
  *
@@ -268,6 +272,61 @@ export type ProduktRoh = { id: string; name: string | null };
  * "snowrunner 5 year anniversary" und landet gar nicht erst in der Gruppe.
  * Gemessen am 03.10.2026 ueber alle 57 Treffer: genau ein Fall.
  */
+/**
+ * Woerter, an denen ein Probespiel zu erkennen ist (Nachtrag 20j-b). Als
+ * ganzes Wort, gleich ob frei oder in Klammern ("Kitchen [demo]").
+ *
+ * Ein Produkt mit einem davon kommt weder in die Treffergruppe noch in den
+ * Rueckfall - es sei denn, der Spieltitel selbst traegt dasselbe Wort. Der
+ * Rueckfall "verwandt" liess sonst die Demo durch, sobald der Spieltitel im
+ * Demo-Namen steckt: "RESIDENT EVIL 2 R.P.D. Demo" fuer 0,25 EUR stand seit
+ * dem ersten Store-Lauf an Resident Evil 2 (PS4), und der erste Lauf nach
+ * 20j-b haette "Resident Evil 3: Raccoon City Demo" an Resident Evil 3
+ * gehaengt. Die Schranke aus 21 (Kitchen [demo]) fing nur Demos mit fremdem
+ * Namen.
+ */
+export const PROBE_WOERTER = ["demo", "trial", "testversion", "probeversion", "beta", "prologue", "prolog"] as const;
+
+const PROBE_MUSTER = new RegExp(`(?<![\\p{L}\\p{N}])(${PROBE_WOERTER.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+
+/** Die Probe-Woerter eines Namens, klein geschrieben. */
+export function probeMerkmale(name: string): Set<string> {
+	return new Set([...name.matchAll(PROBE_MUSTER)].map((m) => m[1]!.toLowerCase()));
+}
+
+/**
+ * Der Schluessel, mit dem `produktReihe` Produktnamen und Spieltitel
+ * vergleicht (Nachtrag 20j-b): `titelSchluessel`, dazu ohne die
+ * Plattform-Woerter ps3/ps4/ps5 und ohne Leerzeichen. NUR hier -
+ * `titelSchluessel` selbst gilt fuer alle Abgleiche und bleibt unberuehrt
+ * (CLAUDE.md, "Titelnormalisierung ist geteilte Logik").
+ *
+ * Zwei der drei Ursachen, aus denen am 04.12.2026 eine Edition statt des
+ * Grundspiels gewaehlt wurde: Sony schreibt "Atomic Heart (PS4 & PS5)" - der
+ * Schluessel war "atomic heart ps4" (so auch Atomfall, Expeditions, Darkest
+ * Dungeon II) -, und "FARCRY 6" bzw. "Borderlands®4" ohne Leerzeichen.
+ * "fuer" bleibt stehen: Ohne es landete Midnight Suns bei der "Digital+
+ * Edition fuer PS5".
+ */
+export function vergleichsSchluessel(name: string): string {
+	return titelSchluessel(name).replace(/\b(ps[345])\b/g, " ").replace(/\s+/g, "");
+}
+
+/**
+ * Der Name ohne "Standard Edition", ohne ™/® und ohne Plattformangabe wie
+ * "(PS4 & PS5)" oder "PS4™ & PS5™" - fuer die Laenge in der Treffergruppe
+ * (20j-b). Die dritte Ursache: "Forza Horizon 5 Standard Edition" ist laenger
+ * als "Forza Horizon 5 Deluxe Edition", und der kuerzeste Name gewann.
+ */
+export function namensKern(name: string): string {
+	return name
+		.replace(/[™®]/g, "")
+		.replace(/\(?\s*(fuer|für)?\s*ps[45]\s*((&|und|\/)\s*ps[45]\s*)?\)?/gi, " ")
+		.replace(/standard edition/gi, "")
+		.replace(/[\s\-–:,]+$/g, "")
+		.trim();
+}
+
 export function produktReihe(
 	produkte: readonly ProduktRoh[],
 	spielTitel: string,
@@ -275,21 +334,27 @@ export function produktReihe(
 	standardId: string | null,
 ): ProduktRoh[] {
 	const praefixe = PLATTFORM_PRAEFIX[plattform] ?? [];
-	const kandidaten = produkte.filter((p) => praefixe.some((pre) => p.id.includes(`-${pre}`)));
-	const schluessel = titelSchluessel(spielTitel);
-	const gleich = kandidaten.filter((p) => p.name !== null && titelSchluessel(p.name) === schluessel);
+	// Probespiele raus, bevor gruppiert wird - es sei denn, der Titel traegt
+	// dasselbe Merkmal (20j-b).
+	const titelMerkmale = probeMerkmale(spielTitel);
+	const keineProbe = (p: ProduktRoh) => p.name === null || [...probeMerkmale(p.name)].every((w) => titelMerkmale.has(w));
+	const kandidaten = produkte.filter((p) => praefixe.some((pre) => p.id.includes(`-${pre}`)) && keineProbe(p));
+	const schluessel = vergleichsSchluessel(spielTitel);
+	const gleich = kandidaten.filter((p) => p.name !== null && vergleichsSchluessel(p.name) === schluessel);
 	const verwandt = (p: ProduktRoh) => {
 		if (p.name === null) return false;
-		const k = titelSchluessel(p.name);
+		const k = vergleichsSchluessel(p.name);
 		return k !== "" && (k.includes(schluessel) || schluessel.includes(k));
 	};
 	const rest = kandidaten.filter((p) => !gleich.includes(p) && (p.id === standardId || verwandt(p)));
 	const laenge = (p: ProduktRoh) => p.name?.length ?? 0;
+	const kernLaenge = (p: ProduktRoh) => (p.name === null ? 0 : namensKern(p.name).length);
 	const standardZuerst = (p: ProduktRoh) => (p.id === standardId ? -1 : 0);
-	// In der Treffergruppe ist der schlichteste Name das Basisspiel; Sonys
+	// In der Treffergruppe ist der schlichteste Name das Basisspiel - gemessen
+	// ohne "Standard Edition" und Plattformangabe (20j-b); Sonys
 	// Standardprodukt entscheidet dort nur bei gleicher Laenge.
 	const kuerzesterZuerst = (a: ProduktRoh, b: ProduktRoh) =>
-		laenge(a) - laenge(b) || standardZuerst(a) - standardZuerst(b);
+		kernLaenge(a) - kernLaenge(b) || standardZuerst(a) - standardZuerst(b);
 	// Ausserhalb gibt es keinen Titelbeleg - dort ist Sonys Wahl die beste.
 	const standardVorn = (a: ProduktRoh, b: ProduktRoh) =>
 		standardZuerst(a) - standardZuerst(b) || laenge(a) - laenge(b);

@@ -131,18 +131,20 @@ async function portion(
 	// wirklich eine braucht: Beim Einzelabruf mit eingefuegter Produktadresse
 	// spart das die halbe Wartezeit, im Nachtlauf aendert es nichts, weil dort
 	// ohnehin fast immer eines ohne Id dabei ist.
+	// Gestempelt wird nur, was in der IGDB-Anfrage stand (Nachtrag 20j-b):
+	// Ein Spiel ohne IGDB-Id kann nicht gefragt werden, und mehr als
+	// IGDB_IDS_JE_ANFRAGE wirft der Client, statt still zu kuerzen - hier
+	// kommt ohnehin nur ein Release an (`einesPruefen`).
 	const offen = repos.store
 		.nochOhneConcept(ziele)
-		.filter((z) => !OHNE_WEBSTORE.includes(z.plattform) && z.produktId === null);
+		.filter((z) => !OHNE_WEBSTORE.includes(z.plattform) && z.produktId === null)
+		.flatMap((z) => (z.igdbId === null ? [] : [{ gameId: z.gameId, igdbId: z.igdbId }]));
 	if (offen.length > 0 && igdb.konfiguriert()) {
 		try {
-			const roh = await igdb.storeNachIds(offen.map((z) => z.igdbId).filter((id): id is number => id !== null));
+			const roh = await igdb.storeNachIds(offen.map((z) => z.igdbId));
 			anfragen++;
 			const treffer = storeConceptIds(roh);
-			await repos.store.conceptSetzen(
-				treffer,
-				offen.map((z) => ({ gameId: z.gameId, igdbId: z.igdbId })),
-			);
+			await repos.store.conceptSetzen(treffer, offen);
 			for (const z of ziele) {
 				const neu = z.igdbId === null ? undefined : treffer.get(z.igdbId);
 				if (neu !== undefined) z.conceptId = neu;
