@@ -188,3 +188,10 @@ Abweichung vom Budget durch den Standort (DEN) als bekannt gilt oder kleinere Po
 **Offen, gefunden beim Bau von 18o-b:** Spitze und Volllauf der Spielzeit ordnen gespielte Titel zu, ohne ein
 Ereignis zu schreiben (`spielzeitSchreiben`); CLAUDE.md verlangt eines, 8.5 nennt den Fall nicht. Die lokale
 Zuordnung aus 18o-b protokolliert (Entscheidung des Nutzers vom 04.12.2026).
+
+**Erster Volllauf mit 100 Titeln je Seite (Nacht zum 05.12.2026):** 20 ms (DEN, mit Anmeldung), 15 (ORD),
+12 (DEN), 12 (AMS), Median 13,5 – alle vier über 10 ms, einer über 15. Je Standort gegen die Seiten zu 200 und
+180 Titeln der Nächte zum 29. und 30.11.: DEN 15 → 12, ORD 17 (mit Anmeldung) → 15 (ohne), AMS 12 → 12. Die
+Spitze sinkt (bis 35 ms am 28.11., Standort nicht mehr in der Telemetry), die CPU der Nacht steigt (vier Aufrufe
+statt zwei). Läuft nur alle 30 Tage; „nur Geändertes schreiben" bleibt zurückgestellt (7.7). Die übrige Nacht:
+60 Aufrufe ok, kein Leerlauf über 10 ms, gelesen 18 706 (PSN) und 31 394 Zeilen (Wartung).
