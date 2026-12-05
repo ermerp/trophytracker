@@ -126,6 +126,13 @@ Produktion fehlten 210 Berechtigungen. Behoben in 18e mit `{fehlerAm}`.
 → Regel: Erfolg und Fehler dürfen nie dieselbe Marke hinterlassen. Gilt für jeden
 periodischen Schritt mit Frist.
 
+**27.11.2026 (gefunden 04.12., Nachtrag 20j-b) – 161 Store-Lücken aus einem stillen Kürzen.** Die Route nahm
+bis zu 2 000 Releases für die Concept-Abfrage, der IGDB-Client schnitt still auf 50 ab, und gestempelt wurden
+**alle** 207 – die nie gefragten als „nichts da" (46 mit Id). Die Frist von 30 Tagen hätte sie bis Ende Dezember
+liegen lassen. Gesehen hat es der Nutzer an der Zahl in den Einstellungen, nicht ein Wächter. → Wer kürzt, wirft
+(`RangeError` über 50), und gestempelt wird nur, was in der Anfrage stand – „nicht gefragt" und „nichts da" sind
+zwei Ausgänge wie Erfolg und Fehler.
+
 **27.09.2026 – die Nebenwirkung hing am Auslöser statt am Schritt.** Das
 Wegräumen eines alten `fehler` am Zugang stand in `cronSchritt`. Der Knopf
 „Kaufliste jetzt abrufen" holte daraufhin 210 Berechtigungen, und in den
@@ -193,6 +200,11 @@ NPSSO-Urteil am 05.12. warten, 18s „frühestens am 25.11." kommen und sein Tes
 Auf die Frage des Nutzers nach dem Vorteil blieb jedes Mal keiner; 18s ging am selben Tag in einem Rutsch hinaus.
 Wer Warten oder Teilen empfiehlt, nennt vorher, was sonst konkret verloren ginge.
 
+**04.12.2026 – zum dritten Mal: „frühestens morgen".** Für 20j-b nannte ich den Deploy „frühestens morgen";
+der Nutzer fragte „warum nicht mehr heute?". Die Store-Action läuft außerhalb des Cron-Fensters, ein Grund gab
+es nicht – deployt wurde am selben Tag nach Durchsicht der Liste. Die Regel oben gilt also auch für Termine, die
+ich aus Gewohnheit setze.
+
 **27.09.2026 – die Egress-Vermutung ist widerlegt.** Der Ausfall der Kaufliste
 in 18c war mit „Cloudflares Egress gegen `web.np.playstation.com`" erklärt
 worden. Derselbe Worker erreicht den Host; die Kaufliste antwortet einwandfrei
@@ -242,6 +254,18 @@ selbst um" war falsch.
 → Regel: Wer eine Auswahlregel korrigiert, sagt dazu, dass **Altbestand sie nicht
 sieht**, und baut einen Weg, sie zurückzunehmen (beim Store: Feld leeren löst
 sofort neu auf).
+
+**04.12.2026 (Nachtrag 20j-b) – die Demo stand seit dem 03.10. im Bestand.** Die Liste des ersten Laufs zeigte
+eine Demo für 0,25 € als Preis; der Bestand hatte dieselbe Falle bei einem zweiten Spiel (PS4, „…Demo"). Der
+Schutz vom 02.10. galt nur dem **Rückfall**, gewählt wurde die Demo aber in der ersten Stufe. Jetzt fallen
+Probe-Wörter vor jeder Stufe heraus. Und weil Altbestand die Regel nicht sieht, muss der Nutzer das zweite Spiel
+von Hand neu auflösen lassen – die Regel aus 21c, zum zweiten Mal gebraucht.
+
+**04.12.2026 – „41 Käufe erledigt" war gezählt, nicht geprüft.** Ich meldete dem Nutzer nach dem Aufräumen der
+Käufe ohne Spiel die Summen (übernommen, vermerkt, ausgeblendet). Er fragte, ob ich falsche Zuordnungen oder
+ausgeblendete echte Spiele gefunden hätte – gesucht hatte ich nicht. Erst danach las ich die Zeilen: ein Spiel
+doppelt (anderes Jahr, PS4-Remaster), rund ein Dutzend echte Spiele unter den ausgeblendeten. → Die Durchsicht
+einer Arbeit des Nutzers ist eine Liste wie der erste Lauf, keine Summe.
 
 ---
 
