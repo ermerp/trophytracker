@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { anfrage, type IgdbKandidat } from './api'
+import { ANKER, einstellungenZiel } from './einstellungstexte'
 import { IgdbSuche, KandidatenListe } from './IgdbSuche'
 
 /**
@@ -81,7 +82,7 @@ export function IgdbZuordnung() {
       <p className="zeile">
         Spiele ohne eindeutigen Treffer. Kandidat übernehmen, anders suchen oder als „gibt es
         bei IGDB nicht" ablegen – jede Entscheidung ist sofort gespeichert. Der Abgleich selbst
-        läuft in den <Link to="/einstellungen">Einstellungen</Link>.
+        läuft in den <Link to={einstellungenZiel(ANKER.igdb)}>Einstellungen</Link>.
       </p>
 
       {meldung && <p role="status">{meldung}</p>}

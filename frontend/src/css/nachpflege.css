@@ -40,3 +40,34 @@
 .nachpflegezeile [role='status'] {
   grid-column: 1 / -1;
 }
+
+/* Die eigene Ansicht „Store-Eintraege nachtragen" (Stufe f1l). Neue Namen
+   `nachpflegeseite` und `nachpflegekopf`, vorher ueber frontend/src gegrept.
+   Am Desktop nicht ueber 48 rem, wie „Kaeufe ohne Spiel". */
+.nachpflegeseite {
+  max-width: 48rem;
+}
+
+/* Die Zahl je Plattform ueber der Liste. */
+.nachpflegekopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--a2);
+  margin: var(--a2) 0 var(--a3);
+}
+
+/* Titel links, „Im Store suchen" rechts – auch, wenn ein langer Titel den
+   Link in die naechste Zeile schiebt (`margin-left: auto`, nicht
+   `space-between`, das ihn dann nach links holte). */
+.nachpflegetitel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--a1) var(--a3);
+}
+
+.nachpflegetitel > a {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 400;
+}

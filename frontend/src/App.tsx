@@ -1,8 +1,6 @@
 import { useEffect } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
-import { Abweichungen } from './Abweichungen'
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { Aenderungen } from './Aenderungen'
-import { Anzeigewerte } from './Anzeigewerte'
 import { Backlog } from './Backlog'
 import { Luecken } from './Luecken'
 import { Einstellungen } from './Einstellungen'
@@ -10,7 +8,6 @@ import { ErscheintBald } from './ErscheintBald'
 import { Kaeufe } from './Kaeufe'
 import { KAEUFE_PFAD } from './kaeufeansicht'
 import { Kaufliste } from './Kaufliste'
-import { Igdb } from './Igdb'
 import { IgdbZuordnung } from './IgdbZuordnung'
 import { NachOben } from './NachOben'
 import { Navigation } from './Navigation'
@@ -21,7 +18,8 @@ import { Pruefliste } from './Pruefliste'
 import { Sammlung } from './Sammlung'
 import { Scannen } from './Scannen'
 import { SammlungPruefen } from './SammlungPruefen'
-import { Sicherung } from './Sicherung'
+import { STORE_NACHTRAGEN_PFAD } from './einstellungstexte'
+import { StoreNachtragen } from './StoreNachtragen'
 import { Todo } from './Todo'
 import { Spieldetail } from './spieldetail/Spieldetail'
 import { Wunschliste } from './Wunschliste'
@@ -57,36 +55,20 @@ import './App.css'
  * wo man sie verlassen hat – dieselbe Absicht wie bei den Filtern in der URL
  * (Abschnitt 13). Gemessen: Der Rückweg stellt die Höhe heute ohnehin nicht
  * wieder her, weder mit noch ohne diese Zusicherung.
+ *
+ * **Nicht mit Anker** (Stufe f1l): Eine Adresse wie `/einstellungen#igdb`
+ * (die Glocke) will an eine Stelle, nicht nach oben. Den Sprung macht die
+ * Ansicht selbst, sobald ihr Ziel steht (`useSprung`, Einstellungen.tsx).
  */
 function NeuerOrtBeginntOben() {
-	const { pathname } = useLocation()
+	const { pathname, hash } = useLocation()
 	const art = useNavigationType()
 
 	useEffect(() => {
-		if (art !== 'POP') window.scrollTo(0, 0)
-	}, [pathname, art])
+		if (art !== 'POP' && !hash) window.scrollTo(0, 0)
+	}, [pathname, hash, art])
 
 	return null
-}
-
-/** Werkzeuge, die keine Dauernavigation sind (Abschnitt 13). */
-function Werkzeuge() {
-  return (
-    <section>
-      <h2>Werkzeuge</h2>
-      <ul>
-        <li><Link to="/pruefliste">Prüfliste</Link> – Trophäenbestand einmal durchgehen, danach nur Änderungen</li>
-        <li><Link to="/zuordnung">Zuordnung</Link> – Trophäenlisten zu Spielen und Releases machen</li>
-        <li><Link to="/igdb">IGDB-Zuordnung</Link> – Spiele ohne eindeutigen IGDB-Treffer nachziehen</li>
-        <li><Link to="/import">Wunschliste importieren</Link> – Textdateien einlesen, abgleichen, durchsehen</li>
-        <li><Link to="/ohne-zuordnung">Ohne Zuordnung</Link> – alles ohne IGDB-Eintrag, listenübergreifend nachziehen</li>
-        <li><Link to={KAEUFE_PFAD}>Käufe ohne Spiel</Link> – was Sony als gekauft nennt, ohne Release in der Sammlung</li>
-        <li><Link to="/erscheint-bald">Erscheint bald</Link> – vorgemerkte Titel, die noch nicht erschienen sind</li>
-        <li><Link to="/aenderungen">Änderungen</Link> – wer wann was geschrieben hat, nach Quelle</li>
-        <li><Link to="/pruefen">Sammlung prüfen</Link> – alle Zuordnungen als Tabelle</li>
-      </ul>
-    </section>
-  )
 }
 
 function App() {
@@ -111,20 +93,8 @@ function App() {
           <Route path="/erscheint-bald" element={<ErscheintBald />} />
           <Route path="/scannen" element={<Scannen />} />
           <Route path="/pruefliste" element={<Pruefliste />} />
-          <Route
-            path="/einstellungen"
-            element={
-              <>
-                <h1>Einstellungen</h1>
-                <Einstellungen />
-                <Igdb />
-                <Sicherung />
-                <Abweichungen />
-                <Anzeigewerte />
-                <Werkzeuge />
-              </>
-            }
-          />
+          <Route path="/einstellungen" element={<Einstellungen />} />
+          <Route path={STORE_NACHTRAGEN_PFAD} element={<StoreNachtragen />} />
           <Route path="/zuordnung" element={<Zuordnung />} />
           <Route path="/igdb" element={<IgdbZuordnung />} />
           <Route path="/import" element={<WunschlisteImport />} />

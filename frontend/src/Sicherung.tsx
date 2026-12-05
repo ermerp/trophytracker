@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { anfrage } from './api'
+import { Bereich } from './Automatik'
+import type { Sicherungsstand } from './einstellungsdaten'
+import { ANKER, sicherungStand, sicherungVeraltet } from './einstellungstexte'
 
 /**
  * Sicherung und Export (Abschnitt 14, Use Case 13).
@@ -14,12 +15,6 @@ import { anfrage } from './api'
  * nur ein Umweg mit mehr Code.
  */
 
-export type Sicherungsstand = {
-  letzterErfolgAm: string | null
-  letzterCommit: string | null
-  tageSeit: number | null
-}
-
 /** Die sieben Listen aus Abschnitt 14.4, mit ihren Anzeigenamen. */
 export const CSV_LISTEN: Array<[datei: string, name: string]> = [
   ['sammlung', 'Sammlung'],
@@ -31,67 +26,53 @@ export const CSV_LISTEN: Array<[datei: string, name: string]> = [
   ['trophaeen', 'Trophäen'],
 ]
 
-const zeitpunkt = (wert: string | null) =>
-  wert ? new Date(wert).toLocaleString('de-DE') : null
-
-export function Sicherung() {
-  const [stand, setStand] = useState<Sicherungsstand | null>(null)
-
-  useEffect(() => {
-    anfrage<Sicherungsstand>('/api/backup/status').then(setStand).catch(() => {})
-  }, [])
-
-  const nie = stand !== null && stand.letzterErfolgAm === null
-  const veraltet = stand?.tageSeit != null && stand.tageSeit > 8
+/**
+ * Seit Stufe f1l ein Bereich wie die der Automatik: Zugeklappt sagt die
+ * Zeile, wann die letzte Sicherung lief; aufgeklappt stehen Erklärung und
+ * Export. Der Stand kommt von der Seite (`useEinstellungsdaten`).
+ */
+export function Sicherung({ stand }: { stand: Sicherungsstand | null }) {
+  const ausgeblieben = stand !== null && sicherungVeraltet(stand)
 
   return (
     <section>
-      <h2>Sicherung</h2>
-
-      {stand && (
-        <p>
-          {nie ? (
-            <strong>Noch keine Sicherung.</strong>
-          ) : (
-            <>
-              Letzte Sicherung: <strong>{zeitpunkt(stand.letzterErfolgAm)}</strong>
-              {stand.letzterCommit && ` (Commit ${stand.letzterCommit})`}
-              {stand.tageSeit !== null && ` – vor ${stand.tageSeit} Tagen`}
-            </>
+      <h2 id="sicherung">Sicherung</h2>
+      <div className="bereiche">
+        <Bereich
+          id={ANKER.backup}
+          name="Wöchentliche Sicherung"
+          zustand={ausgeblieben ? 'weg' : null}
+          stand={stand === null ? 'wird geladen …' : sicherungStand(stand)}
+        >
+          {ausgeblieben && (
+            <p className="hinweis">
+              Bleibt sie aus, lässt sie sich auf GitHub unter Actions → „Sicherung" → „Run workflow" von Hand starten.
+            </p>
           )}
-        </p>
-      )}
-
-      {(nie || veraltet) && (
-        <p className="hinweis">
-          Die Sicherung läuft sonntags automatisch. Bleibt sie aus, lässt sie sich auf
-          GitHub unter Actions → „Sicherung" → „Run workflow" von Hand starten.
-        </p>
-      )}
-
-      <p className="zeile">
-        Eine GitHub Action legt sonntags eine Kopie im privaten Repository
-        <code> trophytracker-backup</code> ab: <code>backup.sql</code> zum
-        Wiedereinspielen und <code>backup.json</code> als lesbare Zweitform.
-      </p>
-
-      <h3>Export</h3>
-      <p className="zeile">
-        CSV mit Semikolon für Excel im deutschen Gebietsschema. Ein leeres Feld heißt
-        „unbekannt", nie „0". CSV ist zum Auswerten gedacht, nicht als Sicherung –
-        die Beziehungen zwischen den Tabellen gehen dabei verloren.
-      </p>
-      <ul className="exportliste">
-        {CSV_LISTEN.map(([datei, name]) => (
-          <li key={datei}>
-            <a href={`/api/export/${datei}.csv`}>{name} (CSV)</a>
-          </li>
-        ))}
-        <li>
-          <a href="/api/export/backup.json">Vollsicherung (JSON)</a> – alle Fachtabellen,
-          ohne Rohantworten und Zugangsdaten
-        </li>
-      </ul>
+          <p>
+            Eine GitHub Action legt sonntags eine Kopie im privaten Repository <code>trophytracker-backup</code> ab:{' '}
+            <code>backup.sql</code> zum Wiedereinspielen und <code>backup.json</code> als lesbare Zweitform. Bleibt sie
+            aus, steht das rot an der Glocke.
+            {stand?.letzterCommit && ` Letzter Commit ${stand.letzterCommit}.`}
+          </p>
+          <p>
+            <b>Export</b> – CSV mit Semikolon für Excel im deutschen Gebietsschema. Ein leeres Feld heißt „unbekannt",
+            nie „0". CSV ist zum Auswerten gedacht, nicht als Sicherung – die Beziehungen zwischen den Tabellen gehen
+            dabei verloren.
+          </p>
+          <ul className="exportliste">
+            {CSV_LISTEN.map(([datei, name]) => (
+              <li key={datei}>
+                <a href={`/api/export/${datei}.csv`}>{name} (CSV)</a>
+              </li>
+            ))}
+            <li>
+              <a href="/api/export/backup.json">Vollsicherung (JSON)</a> – alle Fachtabellen, ohne Rohantworten und
+              Zugangsdaten
+            </li>
+          </ul>
+        </Bereich>
+      </div>
     </section>
   )
 }

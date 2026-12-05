@@ -1,122 +1,29 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState, type MouseEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { alsDatum, datumMitJahr } from './api'
-import { ANKER_KAEUFE, type OffeneKaeufe } from './Offenes'
-import { ortsstunde, ortszeit } from './ortszeit'
+import { Automatik, usePsnAktionen } from './Automatik'
+import { Diagnose } from './Diagnose'
+import { useEinstellungsdaten, type MarktStand, type Zugang, type ZugangVerlauf } from './einstellungsdaten'
+import { ABSCHNITTE, ANKER } from './einstellungstexte'
+import { IgdbKarte, useIgdbAktionen } from './Igdb'
+import { ANKER_KAEUFE } from './Offenes'
 import { KAEUFE_PFAD } from './kaeufeansicht'
+import { Sicherung } from './Sicherung'
+import { Werkzeuge } from './Werkzeuge'
 import { zugangHaeltWeiter } from './zugangsatz'
 
 /**
- * Einstellungen: NPSSO hinterlegen und Sync auslösen.
+ * Die Einstellungen (Stufe f1l, Prototyp vom 04.12.2026, entschieden am
+ * selben Tag): eine Sprungleiste und fünf Abschnitte – Verbindungen,
+ * Automatik, Sicherung, Werkzeuge, Diagnose. Bis dahin standen Zugang,
+ * Abruf, Automatik, IGDB, Sicherung, Abweichungen, Anzeige und Werkzeuge
+ * untereinander, und wer von der Glocke kam, suchte.
  *
- * Der Sync holt pro Aufruf nur wenige Seiten (10-ms-CPU-Grenze). Solange
- * `weiter` zurückkommt, ruft diese Ansicht erneut auf und zeigt den
- * Fortschritt – damit ist die Blätterung auch ohne Cron bedienbar.
+ * Jeder Bereich hat einen Anker (`ANKER` in `einstellungstexte.ts`); die
+ * Glocke verlinkt dorthin, und ein Sprung auf einen zugeklappten Bereich
+ * klappt ihn auf (`useSprung`). Keine Route und kein Schreibpfad hat sich
+ * geändert.
  */
-
-type Zugang = {
-  eingerichtet: boolean
-  status: 'ok' | 'abgelaufen' | 'fehler' | null
-  npssoHinterlegtAm: string | null
-  /** Sonys Ankündigung aus `expires_in` – eine Angabe, keine Zusage (7.1). */
-  npssoLaeuftAbUm: string | null
-  refreshLaeuftAbUm: string | null
-  letzterErfolgAm: string | null
-}
-
-/** Ein aufgezeichneter Zugang (Stufe 19e) – nur Zeitpunkte, nie ein Token. */
-type ZugangVerlauf = {
-  eingetragenAm: string
-  angekuendigtBis: string | null
-  letzterErfolgAm: string | null
-  ausgang: 'gestorben' | 'ersetzt' | 'offen'
-  endeAm: string | null
-}
-
-type Lauf = {
-  status: string
-  ausloeser: 'nutzer' | 'cron'
-  gestartetAm: string
-  beendetAm: string | null
-  titlesSeen: number | null
-  offset: number
-  meldung: string | null
-} | null
-
-/** Seit Stufe 18 auch der juengste Lauf des Cron (Abschnitt 10.1). */
-export type StatusAntwort = {
-  zugang: Zugang
-  letzterLauf: Lauf
-  letzterAutomatischerLauf: Lauf
-  /** Was die letzten Cron-Aufrufe taten, neueste zuerst (Stufe 18b). */
-  cronVerlauf: string[]
-  trophaeen: number
-  /** Stand der wöchentlichen Kaufliste (Stufe 18e, 7.7). */
-  besitz?: { fertigAm: string | null; fehlerAm: string | null; laeuft: boolean }
-  /** Wie lange die bisherigen Zugänge gehalten haben (Stufe 19e). */
-  zugaenge?: ZugangVerlauf[]
-}
-
-type SyncAntwort = {
-  status: 'erfolg' | 'laufend' | 'fehler'
-  phase: 'abruf' | 'normalisierung'
-  offset: number
-  seitenGeholt: number
-  titlesSeen: number | null
-  offeneSeiten?: number
-  vorbelegt?: number
-  eingereiht?: number
-  eingereihtNachGrund?: { erstimport: number; neueTrophaeen: number; dlcErweitert: number }
-  weiter: boolean
-  meldung?: string
-  /** Fehlversuche an derselben Seite, wenn dieser Aufruf einen hatte (Stufe 18e). */
-  fehlversuche?: number
-}
-
-/** Was POST /api/sync/besitz zurückgibt (Stufe 18e). */
-type BesitzAntwort = {
-  status: 'erfolg' | 'fehler'
-  geholt: number
-  kauf: number
-  plus: number
-  entfallen: number
-  erledigt?: number
-  weiter: boolean
-  meldung?: string
-  fehler?: string
-}
-
-/** "3 neu in der Prüfliste (1 zum ersten Mal, 1 weitergespielt, 1 DLC)" - nur, was nicht null ist. */
-function eingereihtText(d: SyncAntwort): string {
-  if (!d.eingereiht) return ''
-  const teile = d.eingereihtNachGrund
-    ? [
-        [d.eingereihtNachGrund.erstimport, 'zum ersten Mal'],
-        [d.eingereihtNachGrund.neueTrophaeen, 'weitergespielt'],
-        [d.eingereihtNachGrund.dlcErweitert, 'DLC'],
-      ].filter(([n]) => n)
-    : []
-  const klammer = teile.length > 1 ? ` (${teile.map(([n, t]) => `${n} ${t}`).join(', ')})` : ''
-  return ` ${d.eingereiht} neu in der Prüfliste${klammer}.`
-}
-
-/** Nur der Tag - fuer Marken, die ohnehin nur ein Datum sind (Stufe 18e). */
-const datumNurTag = (wert: string | null) =>
-  wert ? new Date(`${wert}T00:00:00Z`).toLocaleDateString('de-DE') : 'noch keiner'
-
-const datum = (wert: string | null) =>
-  wert ? new Date(wert.replace(' ', 'T') + (wert.includes('Z') ? '' : 'Z')).toLocaleString('de-DE') : 'unbekannt'
-
-const AUSLOESERTEXT: Record<string, string> = { nutzer: 'von Hand', cron: 'automatisch' }
-
-/** Eine Zeile zu einem Lauf: Status, Ausloeser, Start, Titel, Meldung. */
-function laufText(lauf: NonNullable<Lauf>): string {
-  return (
-    `${lauf.status}, ${AUSLOESERTEXT[lauf.ausloeser] ?? lauf.ausloeser}, gestartet ${datum(lauf.gestartetAm)}` +
-    (lauf.titlesSeen !== null ? ` – ${lauf.titlesSeen} Titel` : '') +
-    (lauf.meldung ? ` – ${lauf.meldung}` : '')
-  )
-}
 
 /**
  * Der Zugangsblock (Stufe 19e).
@@ -266,8 +173,8 @@ export function ZugangBlock({
   const gemessen = zugaenge.filter((z) => z.ausgang === 'gestorben' && z.endeAm)
 
   return (
-    <section className={`karte zugang ${zustand}`}>
-      <h2>PlayStation-Verbindung</h2>
+    <section className={`karte zugang ${zustand}`} id={ANKER.playstation}>
+      <h2>PlayStation</h2>
 
       <div className="zugangkopf">
         <span className="punkt" />
@@ -404,111 +311,66 @@ function tageZwischen(von: string, bis: string | null): number | string {
   return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000))
 }
 
-/** Was `GET /api/sync/trophaeen` sagt (Stufe 19b). */
-type TrophaeenStand = {
-  offen: number
-  gesamt: number
-  gespeichert: number
-  level: { level: number; punkte: number; bisNaechstes: number; prozent: number } | null
-  /** Ausgang des letzten Drucks – überlebt das Neuladen (Stufe 19b, 01.10.2026). */
-  letzte: { am: string; listen: number; trophaeen: number; offen: number; meldung?: string } | null
+/** Die eBay-Karte (Stufe f1l): Zugangsdaten liegen als Secret, hier ist nichts einzutragen. */
+function EbayKarte({ markt }: { markt: MarktStand | null }) {
+  const zustand = markt === null ? '' : markt.zugangsdaten ? 'ok' : 'weg'
+  return (
+    <section className={`karte zugang ${zustand}`.trim()} id={ANKER.ebay}>
+      <h2>eBay</h2>
+      {markt === null ? (
+        <p className="still zugangsatz">wird geladen …</p>
+      ) : (
+        <>
+          <div className="zugangkopf">
+            <span className="punkt" />
+            <span className="zugangwort">{markt.zugangsdaten ? 'Verbunden' : 'Nicht eingerichtet'}</span>
+          </div>
+          <p className="still zugangsatz">
+            {markt.zugangsdaten
+              ? 'Für die Gebrauchtpreise. Zugangsdaten liegen als Secret beim Worker und bei GitHub, hier ist nichts einzutragen.'
+              : 'Für die Gebrauchtpreise. Ohne die eBay-Secrets bei GitHub bleiben sie „unbekannt"; die übrige Anwendung läuft.'}
+          </p>
+        </>
+      )}
+    </section>
+  )
 }
 
-/** Was `GET /api/sync/markt` sagt (Stufe 20). */
-type MarktStand = {
-  zugangsdaten: boolean
-  mitPreis: number
-  geprueft: number
-  ohneAngebot: number
-  offen: number
+/**
+ * Der Sprung auf einen Bereich – von der Glocke (`/einstellungen#igdb`) und
+ * aus der Sprungleiste.
+ *
+ * Ein zugeklappter Bereich wird aufgeklappt, sonst landete man auf einer
+ * Zeile, deren Inhalt man erst suchen muss. Gescrollt wird zweimal: sofort,
+ * und noch einmal, wenn alle ersten Anfragen beantwortet sind – bis dahin
+ * wachsen die Abschnitte darüber noch, und das Ziel rutschte nach unten.
+ * `NeuerOrtBeginntOben` (App.tsx) lässt eine Adresse mit Anker deshalb in
+ * Ruhe.
+ */
+function springen(id: string) {
+  const ziel = document.getElementById(id)
+  if (!ziel) return
+  // `closest` schließt das Ziel selbst ein: ein Bereich oder ein Block darin.
+  const block = ziel.closest('details')
+  if (block) block.open = true
+  ziel.scrollIntoView({ block: 'start' })
 }
 
-/** Was `GET /api/sync/store` sagt (Stufe 21). */
-type StoreStand = {
-  mitPreis: number
-  imAngebot: number
-  imPlusKatalog: number
-  geprueft: number
-  ohneId: number
-  ohneWebstore: number
-}
-
-/** Ein Eintrag der Nachpflegeliste (`GET /api/sync/store/offen`, Stufe 21d). */
-type StoreOffen = { releaseId: number; gameId: number; titel: string; plattform: string }
-
-/** Was der Einzelabruf zurueckgibt (`POST /api/sync/store/:releaseId`, Stufe 21d). */
-type StoreAntwort = {
-  status: 'erfolg' | 'fehler'
-  geprueft: number
-  mitPreis: number
-  imAngebot: number
-  imPlusKatalog: number
-  zugeordnet: number
-  ohneTreffer: number
-  nochOffen: number
-  anfragen: number
-  weiter: boolean
-  meldung?: string
-  fehler?: string
-}
-
-/** Was eine Portion zurueckgibt (`POST /api/sync/trophaeen`). */
-type TrophaeenAntwort = {
-  listen: number
-  trophaeen: number
-  offen: number
-  gesamt: number
-  meldung?: string
+function useSprung(bereit: boolean) {
+  const { hash } = useLocation()
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1))
+    if (id) springen(id)
+  }, [hash, bereit])
 }
 
 export function Einstellungen() {
-  const [status, setStatus] = useState<StatusAntwort | null>(null)
-  const [meldung, setMeldung] = useState<string | null>(null)
-  const [laeuft, setLaeuft] = useState(false)
-  const [fortschritt, setFortschritt] = useState<string | null>(null)
-  const [trophaeen, setTrophaeen] = useState<TrophaeenStand | null>(null)
-  const [trophText, setTrophText] = useState<string | null>(null)
-  const [markt, setMarkt] = useState<MarktStand | null>(null)
-  const [store, setStore] = useState<StoreStand | null>(null)
-  const [storeOffen, setStoreOffen] = useState<StoreOffen[] | null>(null)
-  const [kaeufe, setKaeufe] = useState<OffeneKaeufe | null>(null)
+  const d = useEinstellungsdaten()
+  const psn = usePsnAktionen(d)
+  const igdbAktionen = useIgdbAktionen(d.igdb, d.igdbLaden)
   const { hash } = useLocation()
   const navigate = useNavigate()
-
-  const statusLaden = useCallback(async () => {
-    const antwort = await fetch('/api/sync/status')
-    if (antwort.ok) setStatus((await antwort.json()) as StatusAntwort)
-  }, [])
-
-  const trophaeenStandLaden = useCallback(async () => {
-    const antwort = await fetch('/api/sync/trophaeen')
-    if (antwort.ok) setTrophaeen((await antwort.json()) as TrophaeenStand)
-  }, [])
-
-  const marktStandLaden = useCallback(async () => {
-    const antwort = await fetch('/api/sync/markt')
-    if (antwort.ok) setMarkt((await antwort.json()) as MarktStand)
-  }, [])
-
-  const storeStandLaden = useCallback(async () => {
-    const antwort = await fetch('/api/sync/store')
-    if (antwort.ok) setStore((await antwort.json()) as StoreStand)
-    const offen = await fetch('/api/sync/store/offen')
-    if (offen.ok) setStoreOffen(((await offen.json()) as { eintraege: StoreOffen[] }).eintraege)
-  }, [])
-
-  const kaeufeLaden = useCallback(async () => {
-    const antwort = await fetch('/api/psn/kaeufe-offen')
-    if (antwort.ok) setKaeufe((await antwort.json()) as OffeneKaeufe)
-  }, [])
-
-  useEffect(() => {
-    void statusLaden()
-    void trophaeenStandLaden()
-    void marktStandLaden()
-    void storeStandLaden()
-    void kaeufeLaden()
-  }, [statusLaden, trophaeenStandLaden, marktStandLaden, storeStandLaden, kaeufeLaden])
+  useSprung(d.bereit)
 
   // Bis Stufe 18t-b stand die Liste der Käufe hier, und die Glocke
   // verlinkte auf ihren Anker. Seitdem hat sie eine eigene Ansicht; ein alter
@@ -517,526 +379,52 @@ export function Einstellungen() {
     if (hash === `#${ANKER_KAEUFE}`) navigate(KAEUFE_PFAD, { replace: true })
   }, [hash, navigate])
 
-  /**
-   * Normalisierung erneut ausführen – ohne PSN-Zugriff.
-   * Nützlich, wenn die Abbildung korrigiert wurde: Die Rohdaten liegen schon.
-   */
-  async function neuNormalisieren() {
-    setMeldung(null)
-    setLaeuft(true)
-    setFortschritt('Normalisierung wird zurückgesetzt …')
-    try {
-      const antwort = await fetch('/api/sync/normalize', { method: 'POST' })
-      const daten = (await antwort.json()) as { fehler?: string; zurueckgesetzt?: number }
-      if (!antwort.ok) {
-        setMeldung(daten.fehler ?? 'Zurücksetzen fehlgeschlagen.')
-        setFortschritt(null)
-        return
-      }
-      await weiterlaufen(`${daten.zurueckgesetzt} Seiten werden neu ausgewertet …`)
-    } finally {
-      setLaeuft(false)
-    }
-  }
-
-  /** Ruft POST /api/sync, solange etwas offen ist. */
-  async function weiterlaufen(start: string) {
-    setFortschritt(start)
-    for (let runde = 0; runde < 100; runde++) {
-      const antwort = await fetch('/api/sync', { method: 'POST' })
-      const daten = (await antwort.json()) as SyncAntwort
-
-      if (daten.status === 'fehler') {
-        setMeldung(daten.meldung ?? 'Der Abruf ist fehlgeschlagen.')
-        break
-      }
-      // Ein Fehlversuch beendet den Lauf nicht mehr (Stufe 18e): Er bleibt
-      // offen und wird fortgesetzt. Ohne diesen Zweig endete die Schleife
-      // stumm, weil `weiter` dann false ist.
-      if (daten.meldung) {
-        setMeldung(
-          `${daten.meldung} Versuch ${daten.fehlversuche ?? 1} von 3 – der Lauf bleibt offen, „Jetzt abrufen" macht weiter.`,
-        )
-        break
-      }
-      setFortschritt(
-        daten.phase === 'abruf'
-          ? `Abruf: ${daten.offset} von ${daten.titlesSeen ?? '?'} Titeln …`
-          : daten.weiter
-            ? `Auswertung: noch ${daten.offeneSeiten ?? '?'} Seiten …`
-            : `Fertig: ${daten.titlesSeen ?? 0} Titel ausgewertet.` +
-              (daten.vorbelegt ? ` ${daten.vorbelegt} Status vorbelegt.` : '') +
-              eingereihtText(daten),
-      )
-      if (!daten.weiter) break
-    }
-    await statusLaden()
-  }
-
-  /**
-   * Die Kaufliste von Hand holen (Stufe 18e, 7.7).
-   *
-   * Der Schritt lief bisher nur wöchentlich im Cron, und als er am
-   * 23.09.2026 stumm scheiterte, war er von hier aus nicht anzustoßen.
-   * Fünfzehn Seiten à 50 Einträge – dieselbe Schleife wie beim Sync.
-   */
-  async function kauflisteHolen() {
-    setMeldung(null)
-    setLaeuft(true)
-    setFortschritt('Kaufliste wird abgerufen …')
-    let kauf = 0
-    let plus = 0
-    try {
-      for (let runde = 0; runde < 40; runde++) {
-        const antwort = await fetch('/api/sync/besitz', { method: 'POST' })
-        const daten = (await antwort.json()) as BesitzAntwort
-        if (daten.status !== 'erfolg') {
-          setMeldung(daten.meldung ?? daten.fehler ?? 'Der Abruf der Kaufliste ist fehlgeschlagen.')
-          setFortschritt(null)
-          break
-        }
-        kauf += daten.kauf
-        plus += daten.plus
-        setFortschritt(
-          daten.weiter
-            ? `Kaufliste: ${kauf} gekauft, ${plus} über PS Plus erkannt …`
-            : `Fertig: ${kauf} gekauft, ${plus} über PS Plus, ${daten.entfallen} nicht mehr im Katalog.` +
-              (daten.erledigt ? ` ${daten.erledigt} Einträge erledigt.` : ''),
-        )
-        if (!daten.weiter) break
-      }
-      await statusLaden()
-      await kaeufeLaden()
-    } finally {
-      setLaeuft(false)
-    }
-  }
-
-  /**
-   * Einzeltrophäen holen (Stufe 19b, 7.7).
-   *
-   * Ruft Portionen nach, bis nichts mehr offen ist – 431 Listen sind rund
-   * 31 Aufrufe und zusammen etwa vier Minuten. Dass die Oberfläche das
-   * treiben muss, ist keine Umständlichkeit: Ein Worker-Aufruf darf
-   * höchstens 50 Fremdanfragen machen, und eine Liste kostet zwei bis drei.
-   *
-   * Bricht ab, sobald eine Portion eine Meldung zurückgibt – bei `429` ist
-   * das Sonys Bitte aufzuhören. Was geschrieben wurde, bleibt stehen; der
-   * nächste Druck macht dort weiter.
-   */
-  async function trophaeenHolen() {
-    setTrophText('Trophäen werden geholt …')
-    setLaeuft(true)
-    // `listen` zaehlt, was DIESER Druck geholt hat; `erledigt` kommt vom
-    // Server und ist der Stand des ganzen Bestands. Die beiden sind
-    // auseinanderzuhalten: Beim ersten Entwurf stand die eine Zahl neben der
-    // Gesamtzahl der anderen – nach einem Abbruch begann die Anzeige damit
-    // wieder bei null, obwohl schon 168 Listen geholt waren (Rückmeldung des
-    // Nutzers vom 01.10.2026).
-    let listen = 0
-    let trophaeen = 0
-
-    /*
-     * Den Bildschirm wach halten, solange es läuft.
-     *
-     * Der Durchlauf dauert rund vier Minuten, und auf dem Handy sperrt der
-     * Bildschirm vorher. Ein Tab im Hintergrund bekommt seine Zeitgeber
-     * gedrosselt und laufende Abrufe abgebrochen – genau daran ist der erste
-     * Durchlauf am 01.10.2026 bei 126 von 431 Listen stehengeblieben.
-     * `wakeLock` gibt es nicht überall; fehlt es, läuft alles wie bisher,
-     * nur eben mit dem Risiko.
-     */
-    let wach: WakeLockSentinel | null = null
-    try {
-      wach = (await navigator.wakeLock?.request('screen')) ?? null
-    } catch {
-      wach = null
-    }
-
-    try {
-      for (let runde = 0; runde < 150; runde++) {
-        /*
-         * Jede Portion in ihrem eigenen try.
-         *
-         * Vorher lag nur ein try um die ganze Schleife, und ein
-         * fehlgeschlagener `fetch` sprang heraus: keine Meldung, der
-         * Fortschrittstext fror bei der letzten Zahl ein, und der Block
-         * darüber zeigte weiter den alten Stand. Von außen sah das aus wie
-         * „hängt", obwohl nur die Verbindung weg war (Befund vom 01.10.2026).
-         * Jetzt wird ein Netzfehler einmal wiederholt und danach benannt.
-         */
-        let daten: TrophaeenAntwort
-        try {
-          daten = await einePortion()
-        } catch {
-          await new Promise((fertig) => setTimeout(fertig, 1_500))
-          try {
-            daten = await einePortion()
-          } catch {
-            setTrophText(
-              `Die Verbindung ist abgerissen – ${listen} Listen in diesem Durchlauf geholt. ` +
-                'Ein erneuter Druck macht dort weiter.',
-            )
-            break
-          }
-        }
-
-        listen += daten.listen
-        trophaeen += daten.trophaeen
-        // Die Zahl im Block mitziehen, nicht erst am Ende: Sie ist das, was
-        // der Nutzer ansieht, und sie stand bisher bis zum Schluss still
-        // (Rückmeldung vom 01.10.2026: „geht nur hoch, wenn ich neu lade").
-        setTrophaeen((alt) =>
-          alt ? { ...alt, offen: daten.offen, gespeichert: alt.gespeichert + daten.trophaeen } : alt,
-        )
-        setTrophText(
-          daten.offen > 0
-            ? `${daten.gesamt - daten.offen} von ${daten.gesamt} Listen · ${trophaeen} Trophäen in diesem Durchlauf …`
-            : `Fertig: alle ${daten.gesamt} Listen. ${trophaeen} Trophäen in diesem Durchlauf geholt.`,
-        )
-        if (daten.meldung) {
-          /*
-           * Bei einem Ratenlimit ist „gleich nochmal" der falsche Rat: Sonys
-           * Fenster läuft weiter, und der nächste Druck liefe sofort wieder
-           * hinein. Vermutet am 01.10.2026, nachdem der Knopf zweimal
-           * hintereinander anhielt – beim zweiten Mal schon nach zwei
-           * Portionen, also deutlich früher als beim ersten. Das passt zu
-           * einem Fenster, das vom ersten Durchlauf noch offen war. Belegt
-           * ist es nicht; die aufgezeichnete Meldung sagt es beim nächsten
-           * Mal.
-           */
-          const limit = daten.meldung.includes('429')
-          setTrophText(
-            `${daten.meldung} Angehalten bei ${daten.gesamt - daten.offen} von ${daten.gesamt} Listen – ` +
-              (limit
-                ? 'PlayStation drosselt gerade. Warte ein paar Minuten, dann macht ein erneuter Druck dort weiter.'
-                : 'ein erneuter Druck macht dort weiter.'),
-          )
-          break
-        }
-        if (daten.offen === 0) break
-        // Pause zwischen den Portionen: Die Trophäen-API ist inoffiziell, und
-        // 940 Anfragen am Stück wären ein Schwall (Entscheidung des Nutzers
-        // vom 01.10.2026).
-        await new Promise((fertig) => setTimeout(fertig, 250))
-      }
-    } finally {
-      // Beides gehört hierher und nicht ans Ende des Versuchs: Nach einem
-      // Abbruch muss der Block erst recht den echten Stand zeigen.
-      await trophaeenStandLaden()
-      void wach?.release()
-      setLaeuft(false)
-    }
-  }
-
-  /**
-   * Eine Portion holen; wirft bei Netzfehler, Zeitüberschreitung und bei
-   * einer Fehlerantwort.
-   *
-   * **Die Zeitgrenze ist der Kern.** `fetch` wartet von sich aus unbegrenzt,
-   * und ein Wiederholen bei *Fehler* hilft nicht gegen eine Anfrage, die
-   * schlicht nie antwortet. Genau das ist am 01.10.2026 passiert: Die
-   * Portion davor lief sauber durch – der Server hat sie aufgezeichnet –,
-   * die nächste Anfrage kam nie zurück, und die Oberfläche wartete still
-   * weiter. Für den Nutzer sah es aus, als zähle nichts mehr hoch; in
-   * Wahrheit hing die Schleife mitten im Abruf.
-   */
-  async function einePortion(): Promise<TrophaeenAntwort> {
-    const antwort = await fetch('/api/sync/trophaeen', {
-      method: 'POST',
-      signal: AbortSignal.timeout(30_000),
-    })
-    const daten = (await antwort.json()) as TrophaeenAntwort
-    if (!antwort.ok) throw new Error(daten.meldung ?? 'Der Abruf der Trophäen ist fehlgeschlagen.')
-    return daten
-  }
-
-  async function synchronisieren() {
-    setMeldung(null)
-    setLaeuft(true)
-    try {
-      await weiterlaufen('Abruf läuft …')
-    } finally {
-      setLaeuft(false)
-    }
-  }
-
-  const zugang = status?.zugang
-
-  return (
-    <section>
-      <ZugangBlock
-        zugang={zugang}
-        zugaenge={status?.zugaenge ?? []}
-        trophaeen={status?.trophaeen}
-        neuLaden={statusLaden}
-      />
-
-      <h2>Trophäen abrufen</h2>
-      <p>
-        Der Abruf legt die Antworten zuerst unverändert ab und wertet sie danach aus.
-        {status?.trophaeen ? ` Aktuell ${status.trophaeen} Titel ausgewertet.` : ''}
-      </p>
-      <button type="button" onClick={synchronisieren} disabled={laeuft || !zugang?.eingerichtet}>
-        Jetzt abrufen
-      </button>{' '}
-      <button type="button" onClick={neuNormalisieren} disabled={laeuft}>
-        Nur neu auswerten
-      </button>
-      <p className="zeile">
-        „Nur neu auswerten" nutzt die gespeicherten Rohdaten und spricht PlayStation
-        nicht an.
-      </p>
-      {fortschritt && <p>{fortschritt}</p>}
-      {status?.letzterLauf && <p>Letzter Lauf: {laufText(status.letzterLauf)}</p>}
-
-      <h2>Automatik</h2>
-      <p>
-        Der Worker arbeitet nachts in zwei Fenstern, alle fünf Minuten je ein kleiner Schritt. Zwischen{' '}
-        {ortsstunde(0)} und {ortsstunde(3)} Uhr (00:00–02:59 UTC) alles, was PlayStation anspricht: Trophäen,
-        Spielzeiten und einmal wöchentlich die Kaufliste. Zwischen {ortsstunde(3)} und {ortsstunde(5)} Uhr
-        (03:00–04:59 UTC) die Wartung – erschienene Titel freigeben, IGDB-Metadaten und Disc-Fassungen
-        auffrischen, alte PSN-Rohantworten wegräumen. Gebraucht- und Store-Preise holen nachmittags zwei GitHub
-        Actions, unten bei ihren Abschnitten.
-      </p>
-      <p>
-        Eine gescheiterte Seite wird bis zu dreimal erneut geholt, bevor der Lauf aufgegeben wird; danach ist
-        die nächste Nacht wieder dran. Bei abgelaufenem NPSSO ruht der Abruf, bis ein neues eingetragen ist.
-      </p>
-
-      <p>
-        Letzter automatischer Abruf:{' '}
-        {status?.letzterAutomatischerLauf ? laufText(status.letzterAutomatischerLauf) : 'noch keiner'}
-      </p>
-      <h3>Kaufliste</h3>
-      <p>
-        Letzter vollständiger Durchlauf: {datumNurTag(status?.besitz?.fertigAm ?? null)}
-        {status?.besitz?.fehlerAm ? ` – letzter Fehlversuch: ${datumNurTag(status.besitz.fehlerAm)}` : ''}
-        {status?.besitz?.laeuft ? ' – ein Durchlauf ist gerade offen.' : ''}
-      </p>
-      <button type="button" onClick={kauflisteHolen} disabled={laeuft || !zugang?.eingerichtet}>
-        Kaufliste jetzt abrufen
-      </button>
-      <p className="zeile">
-        Sonys Kaufliste sagt, was gekauft und was über PS Plus im Katalog ist. Sie läuft sonst einmal
-        wöchentlich mit und zusätzlich in der Nacht, in der eine neue Trophäenliste ohne Spiel in der Sammlung
-        auftaucht; der Knopf holt sie sofort.
-      </p>
-      {kaeufe !== null && (kaeufe.anzahl > 0 || kaeufe.ausgeblendetAnzahl > 0) && (
-        <p className="zeile">
-          {kaeufe.anzahl > 0 ? (
-            <>
-              <strong>{kaeufe.anzahl}</strong> {kaeufe.anzahl === 1 ? 'Kauf' : 'Käufe'} ohne Spiel in der Sammlung
-            </>
-          ) : (
-            'Keine offenen Käufe ohne Spiel'
-          )}
-          {kaeufe.ausgeblendetAnzahl > 0 && `, ${kaeufe.ausgeblendetAnzahl} ausgeblendet`}.{' '}
-          <Link to={KAEUFE_PFAD}>Ansehen</Link>
-        </p>
-      )}
-      <h3>Gebrauchtpreise</h3>
-      <p className="zeile">
-        {markt === null
-          ? 'Wird geladen …'
-          : !markt.zugangsdaten
-            ? 'Keine eBay-Zugangsdaten hinterlegt – Preise bleiben „unbekannt".'
-            : `${markt.geprueft} Releases gefragt, ${markt.mitPreis} mit Preis, ${markt.ohneAngebot} ohne jedes Angebot.`}
-      </p>
-      <p className="zeile">
-        Gesucht wird bei eBay – zuerst bei rebuy und medimops, dann im breiten Gebrauchtmarkt. Die Zahl ist
-        eine Forderung bei einem Anbieter, kein Wert. Findet die Suche in der Plattform-Kategorie gar nichts,
-        steht das in der Lückenansicht als Hinweis auf eine reine Download-Fassung; ob es die Disc gibt,
-        entscheidest weiter nur du.
-      </p>
-      <p className="zeile">
-        Die Preise holt jeden Nachmittag um {ortszeit(13, 17)} Uhr (13:17 UTC) eine GitHub Action, alle fälligen Releases in einem Lauf.
-        Von Hand starten:{' '}
-        <a href="https://github.com/ermerp/trophytracker/actions/workflows/markt.yml" target="_blank" rel="noreferrer noopener">
-          Gebrauchtpreise in GitHub Actions
-        </a>{' '}
-        → „Run workflow“. Ihr letzter Lauf steht im Verlauf unten.
-      </p>
-      <h3>Store-Preise</h3>
-      <p className="zeile">
-        {store === null
-          ? 'Wird geladen …'
-          : `${store.geprueft} Releases gefragt, ${store.mitPreis} mit Preis, ${store.imAngebot} im Angebot, ` +
-            `${store.imPlusKatalog} im PS Plus-Katalog.`}
-      </p>
-      <p className="zeile">
-        Gefragt wird der PlayStation Store, und zwar nur für offene Wünsche, die Kaufliste und Titel ohne
-        Disc-Fassung – nicht für die ganze Sammlung. Genommen wird der Kaufpreis, nie der Preis eines
-        Probespiels oder eines Abos; liegt ein Titel im PS Plus-Katalog, steht das daneben. Zugangsdaten
-        braucht es nicht.
-      </p>
-      <p className="zeile">
-        Die Preise holt jeden Nachmittag um {ortszeit(13, 47)} Uhr (13:47 UTC) eine GitHub Action, alle fälligen Releases in einem Lauf.
-        Von Hand starten:{' '}
-        <a href="https://github.com/ermerp/trophytracker/actions/workflows/store.yml" target="_blank" rel="noreferrer noopener">
-          Store-Preise in GitHub Actions
-        </a>{' '}
-        → „Run workflow“. Ihr letzter Lauf steht im Verlauf unten.
-      </p>
-      {storeOffen !== null && storeOffen.length > 0 && (
-        <StoreNachpflege eintraege={storeOffen} laeuft={laeuft} onFertig={storeStandLaden} />
-      )}
-      {store !== null && store.ohneWebstore > 0 && (
-        <p className="zeile still">
-          Dazu {store.ohneWebstore} PS3- und Vita-Releases, für die der Web-Store keine Seiten mehr führt – sie werden gar
-          nicht erst gefragt.
-        </p>
-      )}
-      <h3>Einzeltrophäen</h3>
-      <p className="zeile">
-        {trophaeen === null
-          ? 'Wird geladen …'
-          : trophaeen.offen === 0
-            ? `Vollständig: ${trophaeen.gespeichert} Trophäen aus ${trophaeen.gesamt} Listen.`
-            : `${trophaeen.gesamt - trophaeen.offen} von ${trophaeen.gesamt} Listen geholt, ${trophaeen.gespeichert} Trophäen.`}
-        {trophaeen?.level ? ` Trophäen-Level ${trophaeen.level.level}.` : ''}
-      </p>
-      <button
-        type="button"
-        onClick={trophaeenHolen}
-        disabled={laeuft || !zugang?.eingerichtet}
-      >
-        {trophaeen?.offen === 0 ? 'Level und Jahre auffrischen' : 'Trophäen jetzt holen'}
-      </button>
-      {/*
-        Fortschritt und Grund stehen HIER, direkt unter ihrem Knopf.
-        Vorher teilten sie sich die Zeilen mit dem Kauflisten-Knopf: der
-        Fortschritt stand über dem Block, die Meldung mehrere Bildschirme
-        darunter. Am 01.10.2026 blieb der Durchlauf zweimal stehen, und der
-        Nutzer konnte beide Male nicht sehen, warum – die Erklärung war da,
-        nur nicht dort, wo er hinsah.
-      */}
-      {trophText && (
-        <p className="zeile" role="status">
-          {trophText}
-        </p>
-      )}
-      {!trophText && trophaeen?.letzte?.meldung && (
-        <p className="zeile">
-          Zuletzt angehalten ({datum(trophaeen.letzte.am)}): {trophaeen.letzte.meldung}
-        </p>
-      )}
-      <p className="zeile">
-        Holt Name, Beschreibung, Seltenheit und Erspiel-Datum jeder einzelnen Trophäe. Der erste
-        Durchlauf dauert rund vier Minuten und lässt sich jederzeit abbrechen – der nächste Druck
-        macht dort weiter. Danach hält der Nachtlauf den Bestand selbst aktuell.
-      </p>
-      <h3>Letzte Cron-Aufrufe</h3>
-      {status && status.cronVerlauf.length === 0 ? (
-        <p className="zeile">Noch keiner vermerkt.</p>
-      ) : (
-        <ul className="cron-verlauf">
-          {status?.cronVerlauf.map((zeile) => (
-            <li key={zeile}>{zeile}</li>
-          ))}
-        </ul>
-      )}
-      <p className="zeile">
-        Aufeinanderfolgende Aufrufe derselben Arbeit stehen als eine Zeile da („sync ×5
-        offset=100→400"), damit eine ganze Nacht in den Verlauf passt. Bewegt sich die Zahl dabei nicht,
-        ist der Schritt hängengeblieben. Zeilen mit einer Meldung werden nie zusammengefasst.
-      </p>
-
-      {meldung && <p role="status">{meldung}</p>}
-    </section>
+  /** Die Sprungleiste: scrollen und den Anker in die Adresse schreiben, ohne Verlaufseintrag. */
+  const sprung = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>, id: string) => {
+      e.preventDefault()
+      springen(id)
+      navigate({ hash: id }, { replace: true })
+    },
+    [navigate],
   )
-}
-
-
-/**
- * Nachpflege fehlender Store-Zuordnungen (Stufe 21d).
- *
- * Warum es diese Liste gibt: Die Store-Id kommt von IGDB, und für manche
- * Spiele hat dort niemand den PlayStation-Store-Eintrag hinterlegt – gemessen
- * am 03.10.2026 für 9 von 79 Releases. Verhindern lässt sich das nicht, die
- * Lücke sitzt in fremden Daten. Was sich bauen lässt, ist, dass sie nicht
- * still bleibt: Der Zähler steht an der Glocke, und hier steht die Arbeit.
- *
- * Eingefügt wird die aus dem Browser kopierte Adresse. Eine **Produkt**-Adresse
- * gilt für dieses Release, eine **Concept**-Adresse für das ganze Spiel – bei
- * einem Cross-Gen-Titel also für beide Fassungen auf einmal.
- *
- * Gespeichert wird und der Preis kommt im selben Aufruf: Ohne das stünde die
- * Zeile bis zum nächsten Preislauf stumm da, weil die Tagesfrist greift.
- */
-function StoreNachpflege({
-  eintraege,
-  laeuft,
-  onFertig,
-}: {
-  eintraege: StoreOffen[]
-  laeuft: boolean
-  onFertig: () => Promise<void>
-}) {
-  const [werte, setWerte] = useState<Record<number, string>>({})
-  const [aktiv, setAktiv] = useState<number | null>(null)
-  const [meldungen, setMeldungen] = useState<Record<number, string>>({})
-
-  async function eintragen(e: StoreOffen) {
-    const adresse = (werte[e.releaseId] ?? '').trim()
-    if (adresse === '') return
-    setAktiv(e.releaseId)
-    try {
-      const antwort = await fetch(`/api/sync/store/${e.releaseId}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ adresse }),
-        signal: AbortSignal.timeout(30_000),
-      })
-      const daten = (await antwort.json()) as StoreAntwort & { fehler?: string }
-      if (!antwort.ok) throw new Error(daten.fehler ?? 'Das hat nicht geklappt.')
-      setMeldungen((m) => ({
-        ...m,
-        [e.releaseId]: daten.mitPreis > 0 ? 'Preis geholt.' : 'Gespeichert, aber der Store nennt dazu keinen Kaufpreis.',
-      }))
-      if (daten.mitPreis > 0) await onFertig()
-    } catch (fehler) {
-      setMeldungen((m) => ({ ...m, [e.releaseId]: fehler instanceof Error ? fehler.message : 'Unbekannter Fehler' }))
-    } finally {
-      setAktiv(null)
-    }
-  }
 
   return (
-    <div className="nachpflege">
-      <p className="zeile">
-        <strong>{eintraege.length}</strong> {eintraege.length === 1 ? 'Eintrag hat' : 'Einträge haben'} keinen
-        Store-Eintrag bei IGDB. Öffne das Spiel im PlayStation Store, kopiere die Adresse aus der Adresszeile und füge
-        sie hier ein – eine Produktseite gilt für dieses Release, eine Concept-Seite für beide Plattformen.
-      </p>
-      {eintraege.map((e) => (
-        <div key={e.releaseId} className="nachpflegezeile">
-          <span className="nachpflegetitel">
-            {e.titel} <span className="still">· {e.plattform}</span>
-          </span>
-          <input
-            type="url"
-            inputMode="url"
-            placeholder="Store-Adresse einfügen"
-            value={werte[e.releaseId] ?? ''}
-            onChange={(ev) => setWerte((w) => ({ ...w, [e.releaseId]: ev.target.value }))}
-            disabled={laeuft || aktiv !== null}
-            aria-label={`Store-Adresse für ${e.titel}`}
+    <>
+      <header className="kopfzeile">
+        <h1>Einstellungen</h1>
+      </header>
+      <nav className="sprung" aria-label="Abschnitte">
+        {ABSCHNITTE.map(([id, name]) => (
+          <a key={id} className="chip" href={`#${id}`} onClick={(e) => sprung(e, id)}>
+            {name}
+          </a>
+        ))}
+      </nav>
+
+      <section>
+        <h2 id="verbindungen">Verbindungen</h2>
+        <p className="wozu">Woher die Daten kommen – und was dort gerade auf dich wartet.</p>
+        <div className="verbindungen">
+          <ZugangBlock
+            zugang={d.status?.zugang}
+            zugaenge={d.status?.zugaenge ?? []}
+            trophaeen={d.status?.trophaeen}
+            neuLaden={d.statusLaden}
           />
-          <button
-            type="button"
-            onClick={() => void eintragen(e)}
-            disabled={laeuft || aktiv !== null || (werte[e.releaseId] ?? '').trim() === ''}
-          >
-            {aktiv === e.releaseId ? 'läuft …' : 'eintragen'}
-          </button>
-          {meldungen[e.releaseId] && (
-            <span className="zeile still" role="status">
-              {meldungen[e.releaseId]}
-            </span>
-          )}
+          <IgdbKarte status={d.igdb} a={igdbAktionen} />
+          <EbayKarte markt={d.markt} />
         </div>
-      ))}
-    </div>
+      </section>
+
+      <Automatik d={d} a={psn} />
+      <Sicherung stand={d.sicherung} />
+      <Werkzeuge
+        igdbPruefung={d.igdb?.zurPruefung ?? null}
+        kaeufe={d.kaeufe?.anzahl ?? null}
+        storeOffen={d.storeOffen?.length ?? null}
+      />
+      <Diagnose cronVerlauf={d.status?.cronVerlauf ?? null} igdb={d.igdb} psn={psn} igdbAktionen={igdbAktionen} />
+    </>
   )
 }

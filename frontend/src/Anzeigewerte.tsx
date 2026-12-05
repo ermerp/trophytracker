@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ANKER } from './einstellungstexte'
 
 /**
  * Was das Gerät wirklich misst (Stufe 19c, Nachbesserung).
@@ -69,9 +70,10 @@ export function Anzeigewerte() {
 		}
 	}, [fuehler, neu])
 
+	// Seit Stufe f1l ein zugeklappter Block unter „Diagnose". Der Messfühler
+	// steht davor, nicht darin: Im zugeklappten Block wird nichts gezeichnet.
 	return (
-		<section>
-			<h2>Anzeige</h2>
+		<>
 			{/* Der Messfühler: nimmt die sicheren Bereiche als Polsterung auf,
 			    damit sie sich in Pixeln auslesen lassen. */}
 			<div
@@ -90,52 +92,57 @@ export function Anzeigewerte() {
 					paddingRight: 'env(safe-area-inset-right)',
 				}}
 			/>
-			{werte === null ? (
-				<p className="zeile">wird gemessen …</p>
-			) : (
-				<table>
-					<tbody>
-						<tr>
-							<td>Fenster</td>
-							<td>{werte.fenster}</td>
-						</tr>
-						<tr>
-							<td>Bildschirm</td>
-							<td>{werte.geraet}</td>
-						</tr>
-						<tr>
-							<td>Sichere Bereiche</td>
-							<td>{werte.sicher}</td>
-						</tr>
-						<tr>
-							<td>Diese Seite</td>
-							<td>{werte.seite}</td>
-						</tr>
-						<tr>
-							<td>Überhang</td>
-							<td>{werte.ueberhang <= 0 ? 'keiner' : `${werte.ueberhang} px scrollbar`}</td>
-						</tr>
-						<tr>
-							<td>Inhaltsbereich</td>
-							<td>{werte.main}</td>
-						</tr>
-						<tr>
-							<td>Modus</td>
-							<td>{werte.modus}</td>
-						</tr>
-					</tbody>
-				</table>
-			)}
-			<p className="zeile">
-				Fenster, Bildschirm, sichere Bereiche und Modus gehören zum <strong>Gerät</strong> und
-				gelten überall. „Diese Seite", „Überhang" und „Inhaltsbereich" beschreiben dagegen die
-				Einstellungen – die sind lang und scrollen immer.
-			</p>
-			<p>
-				<button type="button" className="klein" onClick={neu}>
-					Neu messen
-				</button>
-			</p>
-		</section>
+			<details className="block" id={ANKER.anzeige}>
+				<summary>Anzeige</summary>
+				<div>
+					{werte === null ? (
+						<p>wird gemessen …</p>
+					) : (
+						<table>
+							<tbody>
+								<tr>
+									<td>Fenster</td>
+									<td>{werte.fenster}</td>
+								</tr>
+								<tr>
+									<td>Bildschirm</td>
+									<td>{werte.geraet}</td>
+								</tr>
+								<tr>
+									<td>Sichere Bereiche</td>
+									<td>{werte.sicher}</td>
+								</tr>
+								<tr>
+									<td>Diese Seite</td>
+									<td>{werte.seite}</td>
+								</tr>
+								<tr>
+									<td>Überhang</td>
+									<td>{werte.ueberhang <= 0 ? 'keiner' : `${werte.ueberhang} px scrollbar`}</td>
+								</tr>
+								<tr>
+									<td>Inhaltsbereich</td>
+									<td>{werte.main}</td>
+								</tr>
+								<tr>
+									<td>Modus</td>
+									<td>{werte.modus}</td>
+								</tr>
+							</tbody>
+						</table>
+					)}
+					<p>
+						Fenster, Bildschirm, sichere Bereiche und Modus gehören zum <strong>Gerät</strong> und
+						gelten überall. „Diese Seite", „Überhang" und „Inhaltsbereich" beschreiben dagegen die
+						Einstellungen – die sind lang und scrollen immer.
+					</p>
+					<p>
+						<button type="button" className="klein" onClick={neu}>
+							Neu messen
+						</button>
+					</p>
+				</div>
+			</details>
+		</>
 	)
 }

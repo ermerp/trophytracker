@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PLAN_ARTTEXT, anfrage, type IgdbKandidat, type PlanArt } from './api'
+import { ANKER, einstellungenZiel } from './einstellungstexte'
 import { IgdbSuche } from './IgdbSuche'
 
 /**
@@ -90,7 +91,7 @@ export function OhneZuordnung() {
       <p className="zeile">
         Einträge ohne IGDB-Eintrag haben kein Cover, keine Kritikerwertung und keinen Rang. Hier lassen sie sich listenübergreifend
         nachziehen. Spiele in der <Link to="/igdb">IGDB-Zuordnung</Link> haben dort ihre Kandidaten; der Abgleich für noch nicht gesuchte
-        Spiele läuft in den <Link to="/einstellungen">Einstellungen</Link>.
+        Spiele läuft in den <Link to={einstellungenZiel(ANKER.igdb)}>Einstellungen</Link>.
       </p>
       <label className="zeile">
         <input type="checkbox" checked={abgelehnte} onChange={(e) => setAbgelehnte(e.target.checked)} /> auch abgelehnte zeigen

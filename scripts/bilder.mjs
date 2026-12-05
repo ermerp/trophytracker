@@ -41,12 +41,18 @@ const PORT = Number(process.env.CDP_PORT ?? 9222);
 const BASIS = process.env.BASIS ?? "http://localhost:8787";
 const AUS = process.env.AUS ?? ".";
 
-/** 360 ist das Geraet des Nutzers; was bei 390 gerade eben passt, schneidet dort ab. */
-const BREITEN = [
-	[360, 800],
-	[390, 844],
-	[1280, 900],
-];
+/**
+ * 360 ist das Geraet des Nutzers; was bei 390 gerade eben passt, schneidet dort ab.
+ * `BREITEN='[[1624,900]]'` ersetzt die Liste – etwa fuer die Fensterbreite des
+ * Nutzers am Desktop (Erinnerung „Geraet des Nutzers").
+ */
+const BREITEN = process.env.BREITEN
+	? JSON.parse(process.env.BREITEN)
+	: [
+			[360, 800],
+			[390, 844],
+			[1280, 900],
+		];
 
 /** Wie lange nach dem Laden und nach jedem Handgriff gewartet wird. */
 const LADEN_MS = 1800;
