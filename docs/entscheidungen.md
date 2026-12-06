@@ -457,3 +457,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 06.12.2026 | 20j-d: Anzeige **Variante D** (Fassungsname ohne Spieltitel, zweite Zeile „günstiger als Grundversion …"/„deine Fassung …"), „Digital:" **mit Doppelpunkt**; die **Listen bleiben unverändert** | [7.4](spec/07-4-store-produktwahl.md) |
 | 06.12.2026 | 20j-d: Das Diagramm **nennt die höhere Fassung beim Antippen**, ohne eigene Markierung an der Linie | [7.4](spec/07-4-store-produktwahl.md) |
 | 06.12.2026 | **Store-Punkte vor dem letzten Zuordnungswechsel** werden in Preisverlauf und Preisalarm ausgeblendet, nicht gelöscht; die Regel „Punkte bei Befund `fremd` ausblenden" ist verworfen, weil das einzige Release inzwischen zugeordnet ist | [7.4](spec/07-4-store-befunde.md) |
+| 06.12.2026 | 20j-c: „Grundspiel“ in der Menüzeile **bleibt wie gebaut** (erst nach dem Laden der Liste); die Zeile zeigt den Store-Namen der gewählten Fassung | [16.4](spec/16-4-einstellungen.md) |
+| 06.12.2026 | Plattform aus `platforms` statt Präfix als **eigener Nachtrag 20j-e**, gebaut erst nach dem ersten Lauf von 20j-d | [16.4](spec/16-4-einstellungen.md) |

@@ -203,7 +203,7 @@ Gilt für `/catchup` vor dessen allgemeinen Schritten. **Es gibt kein `plan.md` 
 - Dazu die **ersten fünf Tabellenzeilen** von `docs/changelog.md` (neueste zuerst – nicht `tail`) und `git log --oneline -10`.
 - **Nicht** gelesen werden die übrige Spezifikation, `lehren.md` und `entscheidungen.md`.
 - Zu `git log`/`git status` gehört der Branch: Wer nicht auf `main` steht oder einen ungemergten `stufe-*`-Branch findet, hat eine halbe Stufe vor sich und sagt das.
-- Unstimmigkeiten heißen hier: „gebaut" in der Spezifikation ohne Merge, ein Merge ohne Zeile im Changelog, oder ein Projektstand, der hinter `git log` zurückliegt. Steht eine Nachtauswertung an, wird sie genannt, nicht begonnen.
+- Unstimmigkeiten heißen hier: „gebaut" in der Spezifikation ohne Merge, ein Merge ohne Zeile im Changelog, oder ein Projektstand, der hinter `git log` zurückliegt. Steht eine Nachtauswertung an, wird sie genannt, nicht begonnen. Was an eine Uhrzeit gebunden ist, wird gegen `date -u` gelesen, bevor es als machbar gilt.
 
 ## Session-Abschluss
 

@@ -1150,3 +1150,12 @@ Chrome (18 Bilder) und Daueranfragen 54 s, 5,9 GB; **zwei** Testläufe und der B
 84 s je Lauf, 4,1 GB frei, nie Swap, CPU zeitweise voll. Alle Läufe 1635/1635. Bei derselben Messung beendete
 `pkill -f` die eigene Shell – die alte Warnung gilt weiter. → Eine Grenze, die mit der Maschine begründet ist, wird
 nach einem Gerätewechsel neu gemessen; Port-Konflikte bleiben (CLAUDE.md, „Oberfläche wird angesehen").
+
+## Termine aus der Erinnerung, ohne Uhr
+
+**06.12.2026.** Beim Session-Start nannte ich die CPU-Messung der Fassungs-Route „schon jetzt machbar“ und den
+Store-Lauf „vielleicht noch zu früh“. Es war 10:07 UTC: Der Lauf kam erst um 13:47, und die Zeitangabe der Aufrufe im
+Projektstand (10:15–10:30 UTC) lag in der Zukunft – die Aufrufe liefen tatsächlich um 09:47–09:59. Der Nutzer fragte
+nach („sicher, dass die Aufrufe schon durch sind?“). → Was der Projektstand an einen Zeitpunkt bindet, wird beim
+Session-Start gegen `date -u` gelesen, bevor es als machbar genannt wird, und Uhrzeiten in der Erinnerung kommen aus
+der Quelle (Telemetry, Lauf), nicht aus dem Gedächtnis (CLAUDE.md, „Session-Start“).

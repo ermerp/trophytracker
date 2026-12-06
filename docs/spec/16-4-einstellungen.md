@@ -1,6 +1,6 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l), Store-Version wählen (20j-c) und höhere Fassung (20j-d)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d gebaut am 06.12.2026** auf `stufe-20j-d-hoehere-fassung`, nicht deployt.
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d deployt am 06.12.2026** (Merge `8682017`; Produktion geprüft: Migration 0046 angewendet, Asset-Hash, Demo-Punkt an Resident Evil 2 ausgeblendet). Der erste Store-Lauf danach (13:47 UTC, Rückfall 15:47) ist noch zu lesen; danach **20j-e** (unten).
 
 #### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
@@ -84,15 +84,15 @@ bei Resident Evil 3, nicht bei 2).
    Seite (14 Blöcke, Preisblock bis 270 KB) **0,9–1,4 ms**, die echte Far-Cry-6-Seite **2,5 ms** (P90 3,1). Nach
    dem Deploy an `workersInvocationsAdaptive` prüfen.
 
-**Abweichung, offen zur Entscheidung:** „Grundspiel" steht in der Menüzeile erst, nachdem die Liste in dieser
-Ansicht einmal geholt wurde – welche Fassung das Grundspiel ist, weiß nur die Concept-Seite, und das Menü lädt
-nichts (Variante B). Eine gespeicherte Markierung bräuchte eine Spalte.
+**Bleibt so** (Entscheidung des Nutzers vom 06.12.2026): „Grundspiel" steht in der Menüzeile erst, nachdem die
+Liste in dieser Ansicht einmal geholt wurde; die Zeile zeigt den Store-Namen der gewählten Fassung. Die seit 20j-d
+gespeicherte Markierung `store_eigen_grundspiel` wird dafür nicht benutzt.
 
 **Verworfen** (06.12.2026): ein Verweis auf Bündel bei beiden Spielen – er bräuchte die Fassungen aller Concepts
 gespeichert. **Unverändert:** Wird eine gewählte Fassung unkäuflich, löst der Store-Lauf wie bisher übers Concept
 neu auf und nimmt das Grundspiel; die eBay-Suche (7.3) kennt keine Fassung.
 
-#### 20j-d – höhere Fassung, wenn sie gleich viel oder weniger kostet (gebaut am 06.12.2026)
+#### 20j-d – höhere Fassung, wenn sie gleich viel oder weniger kostet (deployt am 06.12.2026)
 
 Entscheidungen des Nutzers vom 06.12.2026, Regel, Messung und Anzeige in [7.4](07-4-store-produktwahl.md).
 **Stand:** Migration 0046 (nur `ADD COLUMN`: `release.store_hoeher_id`, `store_hoeher_name`, `store_eigen_cents`,
@@ -109,8 +109,19 @@ gleichem Preis) – erwartet rund so viele neue Punkte wie Releases mit Preis; k
 Fassung; Dauer gegen 105–153 s vorher (gemessen hochgerechnet 205 s für die Concept-Seiten). Der Prüfwert für das
 Ausblenden: genau ein Punkt (Resident Evil 2, PS4, 0,25 €).
 
-**Offen:** `store_eigen_grundspiel` ist jetzt gespeichert; die Menüzeile benutzt es nicht (die offene Frage aus 20j-c,
-„Grundspiel" erst nach dem Holen der Liste, bleibt zur Entscheidung).
+**Einzelabruf und erste Auflösung** lesen weiter nur die Produktseite (CPU: die Concept-Seite kostete die
+Fassungs-Route 6–12 ms, oben); eine höhere Fassung gilt dort erst ab dem nächsten Lauf der Action.
+
+#### 20j-e – Plattform aus `platforms` statt aus dem Präfix (geplant, Entscheidung des Nutzers vom 06.12.2026)
+
+**Befund vom 06.12.2026, lesend:** Von 11 Releases mit Befund `fremd` sind **8 falsch** – alles PS4-Releases, deren
+Concept-Seite das Spiel als **ein** `PPSA`-Produkt mit `platforms: ["PS4","PS5"]` führt (Cross-Gen-Kauf);
+`aufPlattform` liest nur das Präfix und verwirft sie. Die 3 PS5-Releases sind zu Recht `fremd` (nur `CUSA`-Produkte
+mit `["PS4"]`). Gesehen an Resident Evil 2 (PS4), das der Nutzer am 06.12. selbst einem solchen Produkt zuordnete.
+**Plan:** Plattform aus `platforms`, Präfix nur als Rückfall; trifft auch die Fassungsliste (20j-c) und die Wahl der
+höheren Fassung (20j-d) für PS4. Die 8 Releases haben keine Produkt-Id und lösen sich im nächsten Lauf neu auf –
+die Liste des ersten Laufs wird vorgelegt. **Gebaut erst nach dem ersten Lauf von 20j-d**, damit jeder Lauf für sich
+lesbar bleibt.
 
 #### Befunde aus dem Aufräumen der Käufe ohne Spiel (04.12.2026)
 
