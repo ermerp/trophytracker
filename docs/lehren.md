@@ -1159,3 +1159,12 @@ Projektstand (10:15–10:30 UTC) lag in der Zukunft – die Aufrufe liefen tats�
 nach („sicher, dass die Aufrufe schon durch sind?“). → Was der Projektstand an einen Zeitpunkt bindet, wird beim
 Session-Start gegen `date -u` gelesen, bevor es als machbar genannt wird, und Uhrzeiten in der Erinnerung kommen aus
 der Quelle (Telemetry, Lauf), nicht aus dem Gedächtnis (CLAUDE.md, „Session-Start“).
+
+## Der Zeitplan ist nicht die Startzeit
+
+**06.12.2026.** Beim Session-Start nannte ich den Store-Lauf „um 13:47 UTC, Rückfall 15:47“ als bald lesbar und
+startete einen Hintergrundauftrag, der ab 15:47 bis 17:18 auf ihn wartete. Er kam nicht: Die Läufe der Vortage hatten
+erst um 21:30–22:45 UTC begonnen, rund acht Stunden nach dem Zeitplan – nachzulesen in `gh run list`, das ich erst auf
+die Frage des Nutzers ansah. Einen zweiten Warteauftrag lehnte er ab („mach das nicht“). → Wann ein geplanter Lauf
+kommt, sagen die Startzeiten der letzten Läufe, nicht der `cron` der Workflow-Datei; gewartet wird darauf nicht im
+Hintergrund, der Lauf wird in der nächsten Session gelesen (CLAUDE.md, „Session-Start“: gegen `date -u` lesen).

@@ -1,6 +1,6 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l), Store-Version wählen (20j-c) und höhere Fassung (20j-d)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d deployt am 06.12.2026** (Merge `8682017`; Produktion geprüft: Migration 0046 angewendet, Asset-Hash, Demo-Punkt an Resident Evil 2 ausgeblendet). Der erste Store-Lauf danach (13:47 UTC, Rückfall 15:47) ist noch zu lesen; danach **20j-e** (unten).
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d deployt am 06.12.2026** (Merge `8682017`; Produktion geprüft: Migration 0046 angewendet, Asset-Hash, Demo-Punkt an Resident Evil 2 ausgeblendet). Der erste Store-Lauf danach ist noch zu lesen – angesetzt 13:47/15:47 UTC, bis 17:18 nicht gestartet; GitHub startete am 04. und 05.12. erst um 21:30–22:45 UTC. Danach **20j-e** (unten).
 
 #### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
@@ -123,7 +123,7 @@ höheren Fassung (20j-d) für PS4. Die 8 Releases haben keine Produkt-Id und lö
 die Liste des ersten Laufs wird vorgelegt. **Gebaut erst nach dem ersten Lauf von 20j-d**, damit jeder Lauf für sich
 lesbar bleibt.
 
-#### 20j-c-b – Im Store suchen und Nicht im Store (gebaut am 06.12.2026)
+#### 20j-c-b – Im Store suchen und Nicht im Store (deployt am 06.12.2026, Merge `0e50f7e`)
 
 **Anlass (06.12.2026):** Beim Abarbeiten von `/store-nachtragen` (19 Einträge, `store_befund = 'ohne_id'`) fand der
 Nutzer *Dark Souls Trilogy* (PS4) nicht im Store – vermutlich ein reines Disc-Bündel, digital gibt es die Spiele
