@@ -591,7 +591,7 @@ describe("To-Do, Backlog und Kandidaten (Stufe 12)", () => {
 		expect((await sende(a, "POST", "/api/plans", { art: "backlog", spielId: 1, status: "erledigt" })).status).toBe(400);
 	});
 
-	// Nachtrag f1e-b (5.4): `nurPlus` sagt, ob die Zeile "Auf die Wunschliste"
+	// Nachtrag f1e-b (5.4): `nurPlus` sagt, ob die Zeile "auf die Wunschliste"
 	// anbietet - nur, wenn weder Disc noch eine andere Berechtigung da ist.
 	it("nennt je Kandidat, ob er nur ueber PS Plus im Besitz ist", async () => {
 		const [plus, disc, kauf, plusUndKauf, plusUndDisc] = await spiel(1, "Returnal", ["PS4", "PS5", "PS3", "PSVITA", "PS4"]);

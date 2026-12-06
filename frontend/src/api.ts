@@ -481,7 +481,7 @@ export type BacklogKandidat = {
   bild: string | null
   kritik: number | null
   spieler: number | null
-  /** Nur über PS Plus im Besitz – die Zeile bietet „Auf die Wunschliste" an (Nachtrag f1e-b). */
+  /** Nur über PS Plus im Besitz – die Zeile bietet „auf die Wunschliste" an (Nachtrag f1e-b). */
   nurPlus: boolean
 }
 

@@ -1,5 +1,5 @@
 /**
- * Ob eine Zeile der Backlog-Kandidaten „Auf die Wunschliste" anbietet
+ * Ob eine Zeile der Backlog-Kandidaten „auf die Wunschliste" anbietet
  * (Nachtrag f1e-b, Entscheidung des Nutzers vom 06.12.2026, Abschnitt 5.4).
  *
  * Nur bei reinem PS-Plus-Besitz: keine Disc, keine Berechtigung außer PS Plus.

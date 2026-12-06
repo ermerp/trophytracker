@@ -167,7 +167,7 @@ export const KAUF_KANDIDATEN =
 /**
  * Backlog-Kandidaten mit `nur_plus` (Nachtrag f1e-b): 1, wenn das Release
  * weder eine Disc noch eine Berechtigung ausser PS Plus hat - dann bietet die
- * Zeile "Auf die Wunschliste" an. Kandidat heisst schon "im Besitz", also
+ * Zeile "auf die Wunschliste" an. Kandidat heisst schon "im Besitz", also
  * bleibt bei 1 nur PS Plus. Berechnet, nicht gespeichert; zwei NOT EXISTS
  * ueber idx_physical_copy_release und idx_digital_release statt eines OR.
  */

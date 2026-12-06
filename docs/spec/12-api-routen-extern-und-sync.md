@@ -48,7 +48,7 @@ GET    /api/gaps?verworfene=1&unbekannte=1  { anzahl, verworfen, unbekannt, luec
                                       gebrauchtpreisUrl (Stufe 20e), je Zeile planId des verworfenen Kaufeintrags
 POST   /api/gaps/:releaseId/verwerfen „physisch nicht gewünscht": plan_entry kauf/luecke/verworfen (5.3); 409 bei vorhandenem Kaufeintrag; Rückgängig über DELETE /api/plans/:id
 GET    /api/purchase-candidates       { anzahl, luecken, wuensche, kandidaten[] } aus v_kaufkandidaten: quelle, planId, releaseId, spielId, titel, plattform, bild, kritik, favorit, besterGebrauchtpreisCents (Stufe 15)
-GET    /api/backlog-candidates        { anzahl, abgelehnt, kandidaten[] } aus v_backlog_kandidaten (5.4)
+GET    /api/backlog-candidates        { anzahl, abgelehnt, kandidaten[] } aus v_backlog_kandidaten, je Kandidat nurPlus (5.4)
 
 POST   /api/scan                      Body: { ean } – 400 bei Form oder Prüfziffer; speichert seit Stufe 17d nichts (scans: 0); { ean, treffer: mapping|angebot|keiner, release? { releaseId, spielId, titel, plattform, bild, exemplare },
                                       angebot? { titel, plattform }, scans }

@@ -31,7 +31,7 @@ import { wunschAnbieten } from './backlogkandidat'
  * (offen, 5.4: der Schreibweg stempelt die Durchsicht und legt eine Zeile an, die
  * kein bestehender Weg wieder entfernt).
  *
- * „Auf die Wunschliste" (Nachtrag f1e-b, Entscheidung des Nutzers vom
+ * „auf die Wunschliste" (Nachtrag f1e-b, Entscheidung des Nutzers vom
  * 06.12.2026) nur bei reinem PS-Plus-Besitz (`wunschAnbieten`): legt über
  * POST /api/plans einen Wunsch an genau diesem Release an; der offene Wunsch
  * nimmt den Titel aus den Kandidaten. Rückgängig löscht ihn wie bei den
