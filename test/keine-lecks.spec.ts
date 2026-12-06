@@ -362,6 +362,8 @@ describe("Dichtheitsprüfung", () => {
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ adresse: "https://store.playstation.com/de-de/concept/1" }),
 			}),
+			// Die Fassungsliste (Nachtrag 20j-c) reicht Produktnamen durch.
+			await ruf(app, "/api/sync/store/1/fassungen"),
 			await ruf(app, "/api/settings/npsso", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -707,9 +709,12 @@ describe("Dichtheitsprüfung", () => {
 		await createRepositories(env.DB, env.NPSSO_KEY).credentials.npssoSpeichern(
 			new Geheimnis(MARKIERUNGEN.npsso),
 		);
-		const app = createApp(psnKaputt);
+		const app = createApp(psnKaputt, undefined, undefined, undefined, storeKaputt);
 
 		const antworten = [
+			// Der Store wirft einen Fehlertext voller Markierungen zurueck
+			// (Nachtrag 20j-c): Die 502-Meldung darf ihn nicht zitieren.
+			await ruf(app, "/api/sync/store/1/fassungen"),
 			await ruf(app, "/api/settings/npsso", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -733,6 +738,8 @@ describe("Dichtheitsprüfung", () => {
 			}),
 		];
 
+		// Sonst bewiese die Fassungsliste nichts: Der Store muss gefragt sein.
+		expect(antworten[0]).toContain("antwortete mit 500");
 		for (const text of antworten) {
 			expect(istDicht(text), `Leck in: ${text.slice(0, 200)}`).toMatchObject({ dicht: true });
 		}

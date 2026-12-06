@@ -1,5 +1,32 @@
 import { useState } from 'react'
+import { anfrage } from '../api'
 import type { Release } from './typen'
+
+/**
+ * Eine Store-Adresse speichern und sofort den Preis holen – oder, mit
+ * `null`, die Zuordnung zurücksetzen und neu auflösen (Stufe 21e): Das ist
+ * auch „automatisch (Grundspiel)" in der Fassungswahl (20j-c). Ohne den
+ * zweiten Schritt bliebe die Zeile wegen der Tagesfrist bis zum nächsten
+ * Morgen stumm, und genau das ist der Weg, mit dem man eine falsche
+ * Zuordnung loswird.
+ */
+export function storeAdresseSpeichern(
+  releaseId: number,
+  wert: string | null,
+  tue: (aktion: () => Promise<unknown>, erfolg?: string) => Promise<void>,
+  erfolg?: string,
+): Promise<void> {
+  if (wert === null) {
+    return tue(async () => {
+      await anfrage(`/api/releases/${releaseId}`, { methode: 'PATCH', koerper: { psnProductId: null } })
+      return anfrage(`/api/sync/store/${releaseId}`, { methode: 'POST', koerper: {} })
+    }, erfolg ?? 'Zurückgesetzt und neu aufgelöst.')
+  }
+  return tue(
+    () => anfrage(`/api/sync/store/${releaseId}`, { methode: 'POST', koerper: { adresse: wert } }),
+    erfolg ?? 'Eingetragen, Preis geholt.',
+  )
+}
 
 /**
  * Die Store-Zuordnung eines Releases (Stufe 21, Feld seit 21d toleranter).

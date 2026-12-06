@@ -7,9 +7,12 @@ import {
 	kaufpreisAus,
 	produkteAus,
 	standardProdukt,
+	FassungsSammler,
 	type ProduktRoh,
 	type StoreErgebnis,
+	type StoreFassungen,
 } from "../domain/store";
+import type { Plattform } from "../domain/titel";
 
 /**
  * Anbindung an den PlayStation Store (Abschnitt 7.4, Stufe 21).
@@ -60,6 +63,16 @@ const GEGENPROBE = "en-gb";
  */
 const HOECHSTENS_BYTES = 256 * 1024;
 
+/**
+ * Lesegrenze fuer die Fassungsliste (Nachtrag 20j-c) - hoeher als
+ * `HOECHSTENS_BYTES`, weil der Block mit Preisen und Inhaltslisten aller
+ * Fassungen spaet und gross sein kann: bei *Far Cry 6* von Byte 201 744 bis
+ * 268 448 (gemessen am 06.12.2026), also UEBER 256 KB. Gelesen wird ohnehin
+ * nur, bis jede Fassung einen Preis hat; die Grenze greift nur bei einer
+ * Fassung ohne Kaufknopf oder einer umgebauten Seite.
+ */
+export const FASSUNGEN_HOECHSTENS_BYTES = 384 * 1024;
+
 /** Zeitgrenze je Seite - wie beim eBay-Client (Stufe 19b: ein haengender Abruf kostete einen Cron-Aufruf). */
 const ZEITGRENZE_MS = 10_000;
 
@@ -78,19 +91,21 @@ export type ConceptStand = {
 
 export function erstelleStoreClient(hole: FetchFn = fetch) {
 	/**
-	 * Eine Seite lesen und den ersten Block zurueckgeben, den `pruefen`
-	 * annimmt. `null` heisst "nicht gefunden" - und zwar fuer alle
-	 * harmlosen Gruende zugleich: 302 (der Store kennt das Produkt nicht),
-	 * Seite ohne den Block, Obergrenze erreicht.
+	 * Eine Seite als Strom lesen und jeden vollstaendigen Block an `jeBlock`
+	 * geben, bis der `true` sagt (`"fertig"`). Sonst endet das Lesen am
+	 * Seitenende oder an der Lesegrenze (`"ausgelesen"`). `"fehlt"` ist ein
+	 * 301/302: Der Store kennt die Seite nicht.
 	 *
 	 * Ein 302 kostet nichts: Er wird am Status erkannt, ohne den Koerper
-	 * anzufassen.
+	 * anzufassen. Ein Serverfehler oder ein Netzfehler wirft
+	 * `StoreAbrufError`.
 	 */
-	async function ersterBlock<T>(
+	async function liesSeite(
 		pfad: string,
-		pruefen: (daten: unknown) => T | null,
+		jeBlock: (daten: unknown) => boolean,
 		sprache: string = LOKAL,
-	): Promise<{ art: "treffer"; wert: T } | { art: "fehlt" } | { art: "unlesbar" }> {
+		grenze: number = HOECHSTENS_BYTES,
+	): Promise<"fertig" | "ausgelesen" | "fehlt"> {
 		let antwort: Response;
 		try {
 			antwort = await hole(`${BASIS}/${sprache}${pfad}`, {
@@ -107,9 +122,9 @@ export function erstelleStoreClient(hole: FetchFn = fetch) {
 		// Und ausdruecklich etwas ANDERES als eine Seite, die wir nicht lesen
 		// konnten: Das eine ist endgueltig, das andere einen Versuch wert
 		// (Nachtrag 21e).
-		if (antwort.status >= 300 && antwort.status < 400) return { art: "fehlt" };
+		if (antwort.status >= 300 && antwort.status < 400) return "fehlt";
 		if (!antwort.ok) throw new StoreAbrufError(`Der Store antwortete mit ${antwort.status}.`);
-		if (!antwort.body) return { art: "unlesbar" };
+		if (!antwort.body) return "ausgelesen";
 
 		const leser = antwort.body.getReader();
 		const zerleger = new TextDecoder();
@@ -123,16 +138,38 @@ export function erstelleStoreClient(hole: FetchFn = fetch) {
 				const stueck = value ? zerleger.decode(value, { stream: true }) : "";
 				if (value) gelesen += value.byteLength;
 				for (const daten of bloecke.weiter(done ? stueck + zerleger.decode() : stueck)) {
-					const treffer = pruefen(daten);
-					if (treffer !== null) return { art: "treffer", wert: treffer };
+					if (jeBlock(daten)) return "fertig";
 				}
-				if (done) return { art: "unlesbar" };
-				if (gelesen > HOECHSTENS_BYTES) return { art: "unlesbar" };
+				if (done) return "ausgelesen";
+				if (gelesen > grenze) return "ausgelesen";
 			}
 		} finally {
 			// Der Rest der Seite interessiert nicht mehr - das ist der ganze Sinn.
 			await leser.cancel().catch(() => undefined);
 		}
+	}
+
+	/**
+	 * Eine Seite lesen und den ersten Block zurueckgeben, den `pruefen`
+	 * annimmt. `unlesbar` heisst: Seite ohne den Block oder Obergrenze
+	 * erreicht; `fehlt` heisst 302 (der Store kennt die Seite nicht).
+	 */
+	async function ersterBlock<T>(
+		pfad: string,
+		pruefen: (daten: unknown) => T | null,
+		sprache: string = LOKAL,
+	): Promise<{ art: "treffer"; wert: T } | { art: "fehlt" } | { art: "unlesbar" }> {
+		const fund: { wert: T | null } = { wert: null };
+		const aus = await liesSeite(
+			pfad,
+			(daten) => {
+				fund.wert = pruefen(daten);
+				return fund.wert !== null;
+			},
+			sprache,
+		);
+		if (aus === "fehlt") return { art: "fehlt" };
+		return aus === "fertig" && fund.wert !== null ? { art: "treffer", wert: fund.wert } : { art: "unlesbar" };
 	}
 
 	/**
@@ -184,6 +221,34 @@ export function erstelleStoreClient(hole: FetchFn = fetch) {
 		async kenntAndereRegion(conceptId: string): Promise<boolean> {
 			const aus = await conceptIn(conceptId, GEGENPROBE);
 			return aus !== "fehlt" && aus !== null && !aus.ohneProdukt;
+		},
+
+		/**
+		 * Die Fassungen eines Releases auf seiner Concept-Seite (Nachtrag
+		 * 20j-c), fuer die Auswahl im Punktmenue.
+		 *
+		 * Gelesen wird, bis zu jeder Fassung der Plattform ein Kaufpreis
+		 * gesehen ist - die Preise stehen in einem SPAETEREN Block als die
+		 * Produktliste -, sonst bis zum Seitenende oder zur Lesegrenze
+		 * `FASSUNGEN_HOECHSTENS_BYTES`. Dieselben drei Ausgaenge wie
+		 * `holeConcept`: Stand, `"fehlt"` (302), `null` (kein Concept-Block).
+		 */
+		async holeFassungen(
+			conceptId: string,
+			spielTitel: string,
+			plattform: Plattform,
+		): Promise<StoreFassungen | "fehlt" | null> {
+			const sammler = new FassungsSammler(spielTitel, plattform);
+			const aus = await liesSeite(
+				`/concept/${encodeURIComponent(conceptId)}`,
+				(daten) => {
+					sammler.aufnehmen(daten);
+					return sammler.vollstaendig();
+				},
+				LOKAL,
+				FASSUNGEN_HOECHSTENS_BYTES,
+			);
+			return aus === "fehlt" ? "fehlt" : sammler.fassungen();
 		},
 
 		/**

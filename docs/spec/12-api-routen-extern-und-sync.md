@@ -82,6 +82,9 @@ GET    /api/sync/store                { mitPreis, imAngebot, imPlusKatalog, gepr
 POST   /api/sync/store/:releaseId     EIN Release jetzt pruefen, ohne Frist (Stufe 21d); Koerper optional
                                       { adresse } – kopierte Store-Adresse (Produkt oder Concept) oder blosse
                                       Id, 400 wenn unlesbar. Speichert und holt den Preis im selben Aufruf
+GET    /api/sync/store/:releaseId/fassungen
+                                      Fassungen im Store zur Wahl (20j-c), schreibt nichts: { liste, gewaehlt }
+                                      oder { liste: null, grund } (plattform, ohne_concept, fehlt); 502 bei Store-Fehler
 GET    /api/sync/store/offen          { eintraege } – die Faelle, bei denen Nachpflege etwas bringt
                                       (`ohne_id`, ohne PS3 und Vita); fuer Glocke und Nachpflegeliste
 GET    /api/sync/store/lage           { ziele[] } – alle faelligen Releases fuer die Store-Action (Stufe 20j),
