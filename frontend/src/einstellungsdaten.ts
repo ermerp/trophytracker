@@ -85,6 +85,9 @@ export type StoreStand = {
 /** Ein Eintrag der Nachpflegeliste (`GET /api/sync/store/offen`, Stufe 21d). */
 export type StoreOffen = { releaseId: number; gameId: number; titel: string; plattform: string }
 
+/** Ein als „nicht im Store" vermerktes Release (dieselbe Route, Feld `vermerkt`, Nachtrag 20j-c-b). */
+export type StoreVermerkt = StoreOffen & { vermerktAm: string }
+
 /** Was `GET /api/backup/status` sagt (Abschnitt 14). */
 export type Sicherungsstand = {
   letzterErfolgAm: string | null

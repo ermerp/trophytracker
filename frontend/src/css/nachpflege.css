@@ -64,10 +64,33 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--a1) var(--a3);
+  /* Die Titelzeile ueberspannt beide Spalten und traegt seit 20j-c-b zwei
+     Wege rechts. Als ueberspannendes Element wuerde sie die Knopfspalte
+     (`auto`) auf ihre eigene Breite ziehen: Am Desktop wurde „eintragen"
+     breit, bei 360 px das Feld schmal. `width: 0` nimmt sie aus der
+     Bemessung, `min-width: 100%` gibt ihr die Zeile zurueck. */
+  width: 0;
+  min-width: 100%;
 }
 
-.nachpflegetitel > a {
+/* „Im Store suchen" und „Nicht im Store" (Nachtrag 20j-c-b) rechts neben
+   dem Titel. Neuer Name `nachpflegewege`, vorher ueber frontend/src gegrept.
+   Der Knopf ist `.knopf.leiser` (textbausteine.css) und erbt die Schrift
+   von hier - `font: inherit`, also ohne das Fett des Titels. */
+.nachpflegewege {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--a1) var(--a3);
   margin-left: auto;
   font-size: 0.85rem;
   font-weight: 400;
+}
+
+/* Der Platzhalter eines vermerkten Release (`.rueck`, einstellungen.css)
+   steht in der Liste an der Stelle der Zeile: Den Abstand gibt die Liste,
+   und ein langer Titel bricht um, statt den Knopf hinauszuschieben. */
+.nachpflege > .rueck {
+  margin-top: 0;
+  flex-wrap: wrap;
 }

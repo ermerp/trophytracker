@@ -29,8 +29,8 @@ Sprungleiste besteht aus `.chip` (vorhandenes Element) statt eigener Pillen. Wer
 tragen keine Zahl (Trophäenlisten, Prüfliste, Ohne IGDB-Eintrag) – bleibt so, eine Zahl kostete je eine Anfrage
 (Entscheidung des Nutzers vom 05.12.2026).
 
-**Offen, klein:** In `/store-nachtragen` wird bei 360 px das Eingabefeld einer Zeile mit zweizeiligem Titel schmaler
-und schneidet den Platzhalter ab (Produktion, 05.12.2026).
+**Behoben in 20j-c-b:** In `/store-nachtragen` wurde bei 360 px das Eingabefeld einer Zeile mit zweizeiligem Titel
+schmaler und schnitt den Platzhalter ab (Produktion, 05.12.2026) – Ursache unten.
 
 **Nach 20j-b kleiner:** Die 161 Store-Lücken vom 04.12. waren ein Fehler (Concept-Abfrage still auf 50
 gekürzt, [7.4](07-4-store-befunde.md)); nach dem ersten Lauf mit 20j-b (05.12.2026) stehen 19 ohne Concept-Id. Die
@@ -122,6 +122,41 @@ mit `["PS4"]`). Gesehen an Resident Evil 2 (PS4), das der Nutzer am 06.12. selbs
 höheren Fassung (20j-d) für PS4. Die 8 Releases haben keine Produkt-Id und lösen sich im nächsten Lauf neu auf –
 die Liste des ersten Laufs wird vorgelegt. **Gebaut erst nach dem ersten Lauf von 20j-d**, damit jeder Lauf für sich
 lesbar bleibt.
+
+#### 20j-c-b – Im Store suchen und Nicht im Store (gebaut am 06.12.2026)
+
+**Anlass (06.12.2026):** Beim Abarbeiten von `/store-nachtragen` (19 Einträge, `store_befund = 'ohne_id'`) fand der
+Nutzer *Dark Souls Trilogy* (PS4) nicht im Store – vermutlich ein reines Disc-Bündel, digital gibt es die Spiele
+einzeln. Es gab keinen Weg, das festzuhalten; der Posten bliebe dauerhaft in Liste und Glocke. Außerdem fehlte im
+Spieldetail der Link „Im Store suchen", den die Nachpflegeliste hat. **Vor 20j-e gezogen** (Entscheidung des
+Nutzers vom 06.12.2026).
+
+- **Eigene Spalte, kein Befund:** `release.store_nicht_im_store_am` (Migration 0047, `NULL` = nicht vermerkt,
+  Teilindex `idx_release_nicht_im_store`). `store_befund` ist der Fremdbefund, den der Store-Lauf alle 12 h
+  überschreibt; der Vermerk ist eine Aussage des Nutzers, beides wird nicht vermischt. **Der Store-Lauf ist
+  unverändert** und fasst die Spalte nicht an (Test).
+- **Schreibpfad** `StoreRepository.nichtImStoreSetzen`: alter Wert per Primärschlüssel, bei Gleichheit nichts;
+  sonst ein Batch aus Ereignis (`release_geaendert`, Feld `store_nicht_im_store_am`, Quelle `nutzer`) und UPDATE.
+  Routen `POST`/`DELETE /api/sync/store/:releaseId/nicht-im-store`, `400` für PS3 und Vita, `404` unbekannt.
+- **Eintragen löscht den Vermerk** – am Schritt, nicht an der Route: `releaseAendern` mit einer Produkt-Id
+  (Adressfeld, Fassungswahl, `PATCH`) und `conceptVonHand` (nur am eingetragenen Release, die andere Plattform
+  kann trotzdem fehlen), Ereignis mit `detail='adresse'`. Zurücksetzen (`psnProductId: null`) lässt ihn stehen.
+- **`/store-nachtragen`:** je Zeile „Nicht im Store" neben „Im Store suchen"; Reiter **„Offen / Nicht im
+  Store"** in der Adresse (`?reiter=nicht-im-store`), der vermerkte Eintrag steht bis zum Verlassen als
+  Platzhalter mit Rückgängig an seiner Stelle (Muster „Käufe ohne Spiel", Logik in `storenachtragen.ts`). Im
+  zweiten Reiter „zurücknehmen". `GET /api/sync/store/offen` liefert `{ eintraege, vermerkt }` in einem
+  D1-Aufruf; Glocke und Einstellungen zählen nur `eintraege`.
+- **Spieldetail** (Punktmenü ohne Concept-Id, Auswahltafel ohne Liste, `OhneStoreSeite.tsx`): unter dem
+  Adressfeld „Im Store suchen" und „Nicht im Store", vermerkt „Nicht im Store – von dir vermerkt" mit
+  „zurücknehmen"; nicht bei PS3/Vita. Die Karte sagt „Digital: nicht im Store (von dir vermerkt)" nur statt
+  eines Befunds ohne Aussage (7.4, Entscheidung des Nutzers vom 06.12.2026).
+- **Lesekosten** (161 `ohne_id`, Produktionszahl vor 20j-b): Route vorher **812** Zeilen, nachher **814** ohne
+  Vermerk (zweite Anweisung über den Teilindex), mit 20 Vermerken 832; Vermerken und Zurücknehmen je 8 Zeilen in
+  zwei D1-Aufrufen.
+- **Nebenbei behoben:** Die Titelzeile zog als überspannendes Grid-Element die Knopfspalte auf ihre Breite
+  (schmales Feld bei 360 px, „Offen, klein" oben). `.menuetafel` rechnete die Höchstbreite ohne Polsterung und
+  Kartenabstand: Eine so breite Tafel ragte bei 360 px **33 px** links hinaus (06.12.2026). Jetzt `border-box`,
+  `min-width: 17rem`; vom Nutzer am 06.12.2026 bestätigt, Sortierung 268 → 272 px.
 
 #### Befunde aus dem Aufräumen der Käufe ohne Spiel (04.12.2026)
 

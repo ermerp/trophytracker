@@ -81,6 +81,15 @@ describe("beschreibeEreignis", () => {
 		);
 	});
 
+	it("liest am Vermerk 'nicht im Store' nur, ob er kam oder ging - nicht die Zeitpunkte (20j-c-b)", () => {
+		const feld = { kind: "release_geaendert" as const, field: "store_nicht_im_store_am" };
+		expect(beschreibeEreignis(ereignis({ ...feld, new_value: "2026-12-06 10:00:00" }))).toBe("Als nicht im Store vermerkt");
+		expect(beschreibeEreignis(ereignis({ ...feld, old_value: "2026-12-06 10:00:00" }))).toBe("Vermerk „nicht im Store“ zurückgenommen");
+		expect(beschreibeEreignis(ereignis({ ...feld, old_value: "2026-12-06 10:00:00", detail: "adresse" }))).toBe(
+			"Vermerk „nicht im Store“ zurückgenommen (Store-Adresse eingetragen)",
+		);
+	});
+
 	it("uebersetzt Statuswerte und nennt alt → neu", () => {
 		expect(beschreibeEreignis(ereignis({ kind: "status_geaendert", old_value: "am_spielen", new_value: "durchgespielt" }))).toBe(
 			"Status: am Spielen → durchgespielt",

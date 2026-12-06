@@ -215,6 +215,15 @@ export function beschreibeEreignis(e: Ereignis): string {
 		case "release_geaendert":
 			// Die Grenze des Preisalarms (Stufe 20g) steht in Cent und wird als
 			// Euro gelesen - gespeichert bleibt die Zahl.
+			// "Nicht im Store" (Nachtrag 20j-c-b): Die Werte sind Zeitpunkte -
+			// gelesen wird nur, ob der Vermerk kam oder ging. `detail='adresse'`:
+			// Er fiel, weil eine Store-Adresse eingetragen wurde.
+			if (e.field === "store_nicht_im_store_am") {
+				if (e.new_value !== null && e.new_value !== "") return "Als nicht im Store vermerkt";
+				return e.detail === "adresse"
+					? "Vermerk „nicht im Store“ zurückgenommen (Store-Adresse eingetragen)"
+					: "Vermerk „nicht im Store“ zurückgenommen";
+			}
 			if (e.field === "preis_grenze_cents") {
 				return `${RELEASE_FELD.preis_grenze_cents}: ${wert(euroText(e.old_value))} → ${wert(euroText(e.new_value))}`;
 			}

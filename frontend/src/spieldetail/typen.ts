@@ -50,6 +50,11 @@ export type Release = {
   discFassung: DiscFassung
   discQuelle: string | null
   psnProductId: string | null
+  /**
+   * Vermerk „nicht im Store" (Nachtrag 20j-c-b): eine Aussage des Nutzers,
+   * kein Befund des Store-Laufs. null: nicht vermerkt.
+   */
+  nichtImStoreAm: string | null
   /** Gebrauchtangebot aus eBay (Stufe 20); null heißt: noch nie gefragt. */
   markt: {
     geprueftAm: string

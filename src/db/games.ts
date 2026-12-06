@@ -5,6 +5,7 @@ import { SUCHE_SQL, suchbar, titelSchluessel, type Plattform } from "../domain/t
 import { eins, einzeln, ersteZeile, geaendert, zeilen, type Baustein } from "./baustein";
 import { NUR_WUNSCH_GEJOINT } from "./stats";
 import type { EventRepository } from "./events";
+import { nichtImStoreLoeschen } from "./store";
 
 export type ZuOrdnenderRelease = {
 	npCommunicationId: string;
@@ -194,6 +195,8 @@ export type SpielDetail = {
 		store_eigen_grundspiel: number | null;
 		store_befund: string | null;
 		store_geprueft_am: string | null;
+		/** Vermerk des Nutzers "nicht im Store" (20j-c-b); null: nicht vermerkt. */
+		store_nicht_im_store_am: string | null;
 		preis_cents: number | null;
 		preis_anbieter: string | null;
 		preis_zustand: string | null;
@@ -836,7 +839,7 @@ aeenliste haengt
 				"SELECT r.id, r.platform, r.edition, r.region, r.physical_release_status, r.physical_source, " +
 					"r.psn_product_id, r.markt_geprueft_am, r.markt_rohangebote, " +
 					"r.store_price_cents, r.store_base_price_cents, r.store_is_sale, r.store_plus, " +
-					"r.store_produkt_name, r.store_befund, r.store_geprueft_am, " +
+					"r.store_produkt_name, r.store_befund, r.store_geprueft_am, r.store_nicht_im_store_am, " +
 					"r.store_hoeher_id, r.store_hoeher_name, r.store_eigen_cents, r.store_eigen_grundspiel, " +
 					"t.np_communication_id, t.title_name, t.icon_url, t.progress_pct, " +
 					"t.defined_bronze, t.defined_silver, t.defined_gold, t.defined_platinum, " +
@@ -1233,10 +1236,18 @@ aeenliste haengt
 				}),
 			);
 		}
+		// Eine eingetragene Store-Fassung loescht den Vermerk "nicht im Store"
+		// (Nachtrag 20j-c-b) - hier am Schritt, damit Adressfeld, Fassungswahl
+		// und PATCH ihn gleich erben. Ereignis und UPDATE tragen dieselbe
+		// Bedingung; ohne Vermerk laufen beide ins Leere. Zuruecksetzen (null)
+		// laesst den Vermerk stehen: Das ist keine Aussage, dass es den Titel gibt.
+		const vermerkWeg =
+			felder.psnProductId !== undefined && felder.psnProductId !== null ? nichtImStoreLoeschen(this.db, this.events, id) : [];
 		if (setzungen.length > 0) {
 			await this.db.batch([
 				...ereignisse,
 				this.db.prepare(`UPDATE release SET ${setzungen.join(", ")} WHERE id = ?`).bind(...werte, id),
+				...vermerkWeg,
 			]);
 		}
 		return lesen();

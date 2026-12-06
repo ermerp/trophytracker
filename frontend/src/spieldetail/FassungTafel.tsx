@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { anfrage, storeUrl } from '../api'
+import { OhneStoreSeite } from './OhneStoreSeite'
 import { PsnProduktId, storeAdresseSpeichern } from './PsnProduktId'
 import {
   fassungPreisText,
   fassungStattText,
-  ohneListeText,
   probeText,
   type FassungenAntwort,
   type OhneListe,
@@ -32,12 +32,15 @@ type Zustand =
  */
 export function FassungTafel({
   release: r,
+  titel,
   laeuft,
   schliessen,
   tue,
   onGrundspiel,
 }: {
   release: Release
+  /** Der Titel des Spiels, für „Im Store suchen" (20j-c-b). */
+  titel: string
   laeuft: boolean
   schliessen: () => void
   tue: (aktion: () => Promise<unknown>, erfolg?: string) => Promise<void>
@@ -105,10 +108,15 @@ export function FassungTafel({
       )}
 
       {zustand.art === 'ohne' && (
-        <>
-          <p className="still">{ohneListeText(zustand.grund)}</p>
-          {adressfeld}
-        </>
+        <OhneStoreSeite
+          release={r}
+          titel={titel}
+          grund={zustand.grund}
+          adressfeld={adressfeld}
+          laeuft={laeuft}
+          tue={tue}
+          schliessen={schliessen}
+        />
       )}
 
       {zustand.art === 'liste' && (

@@ -6,6 +6,8 @@ import { STORE_CONCEPTS_JE_POST, STORE_LAGE_HOECHSTENS, type Rueckbefund, type S
 import { alarmPruefen, istEntfallen } from "../domain/preisalarm";
 import { einesPruefen, storeActionZeile, STORE_JE_POST, type StoreActionErgebnis } from "../sync/store";
 import { liesJson } from "./validierung";
+import type { Context } from "hono";
+import type { NichtImStoreAusgang } from "../db/store";
 import type { AppEnv } from "../types";
 
 /**
@@ -17,6 +19,13 @@ const STORE_MELDUNG = {
 } as const;
 
 const ganz = (w: unknown, bis: number): w is number => typeof w === "number" && Number.isInteger(w) && w >= 0 && w <= bis;
+
+/** Die Antwort beider Wege von "Nicht im Store" (Nachtrag 20j-c-b). */
+function nichtImStoreAntwort(c: Context<AppEnv>, a: NichtImStoreAusgang) {
+	if (a.art === "unbekannt") return c.json({ fehler: "Release nicht gefunden." }, 404);
+	if (a.art === "plattform") return c.json({ fehler: "Für PS3 und Vita führt der Web-Store keine Seiten." }, 400);
+	return c.json({ geaendert: a.geaendert, vermerktAm: a.am });
+}
 
 /** Ein Preis aus dem Koerper - oder null, wenn er nicht danach aussieht. */
 function preisAus(roh: unknown): StoreErgebnis | null {
@@ -289,7 +298,7 @@ export const storeRoutes = new Hono<AppEnv>()
 				// 'nutzer' im Protokoll steht (8.5) - sie ist seine Entscheidung.
 				await c.var.repos.games.releaseAendern(releaseId, { psnProductId: adresse.id });
 			} else {
-				await c.var.repos.store.conceptVonHand(ziel.gameId, adresse.id);
+				await c.var.repos.store.conceptVonHand(ziel.gameId, adresse.id, releaseId);
 			}
 		}
 
@@ -333,10 +342,26 @@ export const storeRoutes = new Hono<AppEnv>()
 
 	/**
 	 * Die Eintraege, bei denen Nachpflege etwas bringt - fuer die Liste in
-	 * den Einstellungen und die Zeile an der Glocke.
+	 * den Einstellungen und die Zeile an der Glocke. `eintraege` sind die
+	 * offenen (das zaehlen Glocke und Einstellungen), `vermerkt` die als
+	 * "nicht im Store" vermerkten fuer den zweiten Reiter (Nachtrag 20j-c-b).
 	 */
 	.get("/store/offen", async (c) => {
-		return c.json({ eintraege: await c.var.repos.store.ohneZuordnung() });
+		return c.json(await c.var.repos.store.nachpflege());
+	})
+
+	/**
+	 * "Nicht im Store" vermerken (POST) oder zuruecknehmen (DELETE) - ein
+	 * Vermerk des Nutzers, den der Store-Lauf nicht anfasst (Nachtrag
+	 * 20j-c-b). Nur PS4 und PS5: PS3 und Vita fuehrt der Web-Store gar
+	 * nicht, dort ist "nicht im Store" keine Aussage (400). Ein zweites
+	 * Vermerken aendert nichts und protokolliert nichts.
+	 */
+	.post("/store/:releaseId{[0-9]+}/nicht-im-store", async (c) => {
+		return nichtImStoreAntwort(c, await c.var.repos.store.nichtImStoreSetzen(Number(c.req.param("releaseId")), true));
+	})
+	.delete("/store/:releaseId{[0-9]+}/nicht-im-store", async (c) => {
+		return nichtImStoreAntwort(c, await c.var.repos.store.nichtImStoreSetzen(Number(c.req.param("releaseId")), false));
 	})
 
 	/** Wie weit der Zuschnitt gefragt ist - fuer die Einstellungen. */
