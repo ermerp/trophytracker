@@ -1133,3 +1133,20 @@ Aufruf. Dazu ruhte der alte Vorschlag auf einem einzigen Wertepaar (ORD, 27.11.)
 (1 statt 5–10 ms). → Ein Befund wird als Problem (gegen welches Ziel, wie oft), Ursache und Behebung vorgelegt,
 und ein Hebel wird an der ganzen Nacht gerechnet, nicht am einen Aufruf (CLAUDE.md, „Was berichtet … wird,
 kommt aus der Sache selbst").
+
+## Der Pfad in der Auswahlbox
+
+**06.12.2026.** Für die Entscheidung über 20j-c stand der Pfad zum Prototyp nur in einer Frage der Auswahlbox.
+Dort lässt sich nichts kopieren; der Nutzer brach die Frage ab, und auch die Antwort darauf (Pfad als Codeblock)
+erreichte ihn nicht – erst als Fließtext. → Was der Nutzer öffnen oder kopieren soll, steht im Antworttext,
+als Fließtext und nicht nur als Codeblock, bevor eine Frage gestellt wird (CLAUDE.md, „nennt die Stelle … eine, die er erreicht").
+
+## Die Regel vom alten Rechner
+
+**06.12.2026.** Die Regel „höchstens ein `wrangler dev` und ein Chrome, nie neben Vitest oder dem Build – das WSL
+trägt das nicht“ stammte vom alten Laptop. Auf dem neuen (i7-1185G7, WSL ohne `.wslconfig`: 15,6 GB, 8 Threads)
+gemessen, mit `vmstat` je Sekunde: Testsuite allein 60 s, kleinster freier Speicher 6,8 GB; neben `wrangler dev`,
+Chrome (18 Bilder) und Daueranfragen 54 s, 5,9 GB; **zwei** Testläufe und der Build gleichzeitig neben `wrangler dev`
+84 s je Lauf, 4,1 GB frei, nie Swap, CPU zeitweise voll. Alle Läufe 1635/1635. Bei derselben Messung beendete
+`pkill -f` die eigene Shell – die alte Warnung gilt weiter. → Eine Grenze, die mit der Maschine begründet ist, wird
+nach einem Gerätewechsel neu gemessen; Port-Konflikte bleiben (CLAUDE.md, „Oberfläche wird angesehen").

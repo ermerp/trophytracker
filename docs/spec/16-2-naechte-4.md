@@ -180,3 +180,20 @@ null, 02.12. 4 051 (die Rückfälle), am 29.11. 952 410 (Stunde 13 631 823, 16 1
 mit f1k und dem Abschluss) und am 03.12. 300 661, davon **Stunde 16 285 533** neben dem Markt-Lauf (der sonst rund
 24 000 liest) – vermutlich Öffnen der App, **nicht zerlegt**. `rows_read_24h` am 04.12. um 09:25 UTC **342 008**,
 `rows_written_24h` 4 209.
+
+#### Nacht zum 06.12.2026 – Wochennacht der Kaufliste
+
+60 Cron-Aufrufe, alle ok, 10 Standorte, kein Leerlauf über 10 ms. Ausgewertet am 06.12.2026 um 08:45 UTC
+(die Telemetry der Nacht zum 29.11. war da schon verfallen; Vergleich mit der Tabelle oben).
+
+| Nacht | Sync Median (min–max), über 10 | Spielzeit | Kaufliste Median (min–max), über 10 / 15 | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|---|
+| 06.12. | 7 (3–13), 3 | 15 (AMS), `spitze` | **10 (7–16), 6 / 1** (n = 15) | 4 / 4 | 21 299 / 25 480 |
+
+- **Kaufliste (`lauf=woche`):** 735 Einträge (14 × 50, 1 × 35) wie am 29.11., `kauf=0`, `plus=1`; gemerkt
+  `offen=50` (29.11.: 62 – der Nutzer hat am 04.12. aufgeräumt). Teuerster Aufruf der letzte, in dem gemerkt wird
+  (02:10 DEN, 16 ms). Weiter über dem Budget (Median ≤ 8), kein Abbruch; keine Änderung (Entscheidung des Nutzers
+  vom 06.12.: Optimierung erst nach der Disc-Messung um den 16.12.).
+- **Wartung:** `jahre` 8, `igdb_auffrischen` 14 ms (NRT, 38 Spiele), Leerlauf 1–9.
+- **Anmeldung:** drei `refresh` (00:00, 00:55, 01:45); danach Frist **16.12.** ([7.1](07-1-psn-trophaeen.md)).
+- `rows_read_24h` am 06.12. um 08:50 UTC **385 044**; Preisläufe vom 05.12. (13 UTC bis 00 UTC) 23 104 Zeilen.

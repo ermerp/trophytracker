@@ -1,6 +1,6 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l) und Store-Version wählen (20j-c)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c gebaut am 06.12.2026, noch nicht deployt.**
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route in der Produktion noch nicht gelesen).
 
 #### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
@@ -36,7 +36,7 @@ und schneidet den Platzhalter ab (Produktion, 05.12.2026).
 gekürzt, [7.4](07-4-store-befunde.md)); nach dem ersten Lauf mit 20j-b (05.12.2026) stehen 19 ohne Concept-Id. Die
 Nachtrage-Ansicht ist für diese und für künftige da.
 
-#### 20j-c – Store-Fassung im Punktmenü wählen (gebaut am 06.12.2026)
+#### 20j-c – Store-Fassung im Punktmenü wählen (deployt am 06.12.2026)
 
 Entscheidung des Nutzers vom 04.12.2026 ([7.4](07-4-store-produktwahl.md)): Die Produktwahl nimmt das
 Grundspiel; eine andere Fassung wählt der Nutzer im Punktmenü des Releases. Am Prototyp entschieden am

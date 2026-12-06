@@ -151,7 +151,9 @@ Datenbank hält nur den letzten Wert. Wann Sony die Frist neu setzt, bleibt offe
 `refresh`, kein Rückfall. Bis zum 29.11. stand der Punkt auf dem 07.12.; am 04.12. um 09:20 UTC steht er auf
 **13.12. 00:55:46.826**, zehn Tage nach der Anmeldung um 00:55 in der Nacht zum 03.12. – **der Sprung kam ohne
 gültiges NPSSO**, wieder aus einer Erneuerung mit dem Refresh-Token ([Nächte](16-2-naechte-4.md)). Ob er
-am 30.11., 01. oder 02.12. schon einmal sprang, ist nicht zu sehen. Wann Sony die Frist neu setzt, bleibt offen.
+am 30.11., 01. oder 02.12. schon einmal sprang, ist nicht zu sehen. Am 06.12. um 08:50 UTC stand er auf
+**16.12. 01:45:45.777**, zehn Tage nach der Anmeldung um 01:45 in der Nacht zum 06.12. – der dritte beobachtete
+Sprung ohne gültiges NPSSO. Wann Sony die Frist neu setzt, bleibt offen.
 Bleibt der Lauf länger als zehn Tage aus oder lehnt Sony eine Erneuerung ab, fällt der nächste Aufruf auf
 Schritt 2 zurück – ob das NPSSO nach Sonys Datum noch angenommen wird, ist nicht geprüft.
 
