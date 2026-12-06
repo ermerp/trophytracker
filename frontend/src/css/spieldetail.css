@@ -378,8 +378,17 @@
   right: 0;
   left: auto;
   width: max-content;
-  min-width: 15rem;
-  max-width: min(22rem, calc(100vw - 2 * var(--a3)));
+  /* 17 rem samt Polsterung - so breit wie bis 20j-c-b 15 rem ohne sie. */
+  min-width: 17rem;
+  /* Die Grenze gilt fuer die ganze Tafel samt Polsterung (`border-box`), und
+     sie laesst links Platz fuer den Seitenrand (`--a4`) und den Abstand des
+     Knopfs zum Kartenrand (`--a3`): Die Tafel haengt rechts am Knopf, nicht
+     am Fensterrand. Bis 20j-c-b stand hier `100vw - 2 * --a3` ohne
+     Polsterung - jede Tafel, die so breit wurde, ragte bei 360 px um 33 px
+     links aus dem Fenster (gemessen am 06.12.2026, Store-Fassung ohne
+     Concept-Id). */
+  box-sizing: border-box;
+  max-width: min(22rem, calc(100vw - 2 * var(--a4) - var(--a3)));
 }
 
 /* Das Menue der Kopfzeile haengt an der klebenden Leiste, nicht an der Karte. */

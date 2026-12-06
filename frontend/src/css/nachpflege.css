@@ -64,6 +64,13 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--a1) var(--a3);
+  /* Die Titelzeile ueberspannt beide Spalten und traegt seit 20j-c-b zwei
+     Wege rechts. Als ueberspannendes Element wuerde sie die Knopfspalte
+     (`auto`) auf ihre eigene Breite ziehen: Am Desktop wurde „eintragen"
+     breit, bei 360 px das Feld schmal. `width: 0` nimmt sie aus der
+     Bemessung, `min-width: 100%` gibt ihr die Zeile zurueck. */
+  width: 0;
+  min-width: 100%;
 }
 
 /* „Im Store suchen" und „Nicht im Store" (Nachtrag 20j-c-b) rechts neben

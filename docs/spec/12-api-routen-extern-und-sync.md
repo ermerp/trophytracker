@@ -84,8 +84,10 @@ POST   /api/sync/store/:releaseId     EIN Release jetzt pruefen, ohne Frist (Stu
                                       Id, 400 wenn unlesbar. Speichert und holt den Preis im selben Aufruf
 GET    /api/sync/store/:releaseId/fassungen
                                       Fassungen zur Wahl, schreibt nichts (20j-c, 16.4)
-GET    /api/sync/store/offen          { eintraege } – die Faelle, bei denen Nachpflege etwas bringt
-                                      (`ohne_id`, ohne PS3 und Vita); fuer Glocke und Nachpflegeliste
+GET    /api/sync/store/offen          { eintraege, vermerkt } – eintraege: wo Nachpflege etwas bringt
+                                      (`ohne_id`, ohne PS3/Vita, ohne Vermerk; zaehlt die Glocke), vermerkt:
+                                      als "nicht im Store" vermerkte (20j-c-b, 16.4)
+POST   /api/sync/store/:id/nicht-im-store   Vermerk setzen; DELETE nimmt ihn zurueck. 400 PS3/Vita, 404
 GET    /api/sync/store/lage           { ziele[] } – alle faelligen Releases fuer die Store-Action (Stufe 20j),
                                       ein D1-Aufruf mit einer Abfrage, nichts sonst
 POST   /api/sync/store/concepts       Body: { releaseIds } – Concept-Ids aus IGDB fuer die, denen eine fehlt;
