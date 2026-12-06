@@ -238,6 +238,8 @@ export function kandidatAntwort(k: KandidatZeile) {
 		bild: k.cover_url,
 		kritik: k.critic_score,
 		spieler: k.user_score,
+		// Nachtrag f1e-b: nur PS Plus - die Zeile bietet "auf die Wunschliste" an.
+		nurPlus: k.nur_plus === 1,
 	};
 }
 

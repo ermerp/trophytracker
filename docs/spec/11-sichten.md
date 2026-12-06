@@ -121,6 +121,10 @@ ORDER BY g.release_date IS NULL, g.release_date, g.title;
 -- Seit Migration 0014 mit Spiel-Id, Cover und Wertung für die Anzeige, und
 -- 'verworfen' schliesst den als "nicht vorgesehen" abgelehnten Kandidaten
 -- aus (5.4) – sonst tauchte er bei jeder Abfrage wieder auf.
+-- Seit Migration 0048 (Nachtrag f1e-b) nimmt ein offener Wunsch am selben
+-- Release den Titel heraus (5.4). Das unäre + an kind und status ist
+-- zwingend: Ohne es wählt die Produktion idx_plan_offen und liest je Release
+-- alle offenen Wünsche.
 CREATE VIEW v_backlog_kandidaten AS
 SELECT g.id AS game_id, g.title, g.cover_url, g.critic_score, r.id AS release_id, r.platform
 FROM release r
@@ -134,7 +138,11 @@ AND COALESCE((SELECT status FROM play_status WHERE release_id = r.id),
              'nicht_gespielt') = 'nicht_gespielt'
 AND r.id NOT IN (SELECT release_id FROM plan_entry
                  WHERE kind IN ('todo','backlog') AND status IN ('offen','verworfen')
-                   AND release_id IS NOT NULL);
+                   AND release_id IS NOT NULL)
+AND NOT EXISTS (
+  SELECT 1 FROM plan_entry w
+  WHERE w.release_id = r.id AND +w.kind = 'wunsch' AND +w.status = 'offen'
+);
 
 -- Trophäen und eigene Bewertung weichen ab. Nicht als Fehler behandeln,
 -- nur zur Durchsicht anzeigen.

@@ -580,7 +580,7 @@ describe("To-Do, Backlog und Kandidaten (Stufe 12)", () => {
 		expect(await hole(a, "/api/backlog-candidates")).toEqual({
 			anzahl: 1,
 			abgelehnt: 0,
-			kandidaten: [{ releaseId: ps4, spielId: 1, titel: "Bloodborne", plattform: "PS4", bild: "c.jpg", kritik: null, spieler: null }],
+			kandidaten: [{ releaseId: ps4, spielId: 1, titel: "Bloodborne", plattform: "PS4", bild: "c.jpg", kritik: null, spieler: null, nurPlus: false }],
 		});
 
 		const p = await sende(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4, status: "verworfen" });
@@ -589,6 +589,47 @@ describe("To-Do, Backlog und Kandidaten (Stufe 12)", () => {
 		expect(await hole(a, "/api/backlog-candidates")).toMatchObject({ anzahl: 0, abgelehnt: 1 });
 
 		expect((await sende(a, "POST", "/api/plans", { art: "backlog", spielId: 1, status: "erledigt" })).status).toBe(400);
+	});
+
+	// Nachtrag f1e-b (5.4): `nurPlus` sagt, ob die Zeile "auf die Wunschliste"
+	// anbietet - nur, wenn weder Disc noch eine andere Berechtigung da ist.
+	it("nennt je Kandidat, ob er nur ueber PS Plus im Besitz ist", async () => {
+		const [plus, disc, kauf, plusUndKauf, plusUndDisc] = await spiel(1, "Returnal", ["PS4", "PS5", "PS3", "PSVITA", "PS4"]);
+		const recht = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, ?)");
+		const regal = env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)");
+		await env.DB.batch([
+			recht.bind(plus, "plus"),
+			regal.bind(disc),
+			recht.bind(kauf, "kauf"),
+			recht.bind(plusUndKauf, "plus"),
+			recht.bind(plusUndKauf, "kauf"),
+			recht.bind(plusUndDisc, "plus"),
+			regal.bind(plusUndDisc),
+		]);
+		const { kandidaten } = await hole<{ kandidaten: Array<{ releaseId: number; nurPlus: boolean }> }>(app(), "/api/backlog-candidates");
+		const nurPlus = Object.fromEntries(kandidaten.map((k) => [k.releaseId, k.nurPlus]));
+		expect(nurPlus).toEqual({ [plus]: true, [disc]: false, [kauf]: false, [plusUndKauf]: false, [plusUndDisc]: false });
+	});
+
+	it("setzt einen Plus-Kandidaten auf die Wunschliste und nimmt das zurueck", async () => {
+		const [ps4] = await spiel(1, "Returnal", ["PS4"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'plus')").bind(ps4).run();
+		const a = app();
+		const vorher = await hole(a, "/api/backlog-candidates");
+		expect(vorher).toMatchObject({ anzahl: 1, kandidaten: [{ releaseId: ps4, nurPlus: true }] });
+
+		// Der bestehende Schreibweg: kein absichtenErledigen, der Wunsch bleibt offen.
+		const w = await sendeJson(a, "POST", "/api/plans", { art: "wunsch", releaseId: ps4 });
+		expect(w).toMatchObject({ art: "wunsch", releaseId: ps4, status: "offen" });
+		expect(await hole(a, "/api/backlog-candidates")).toMatchObject({ anzahl: 0, abgelehnt: 0 });
+		const ereignis = await env.DB.prepare("SELECT kind, field FROM game_event WHERE release_id = ? ORDER BY id DESC").bind(ps4).first();
+		expect(ereignis).toEqual({ kind: "liste_eintrag_angelegt", field: "wunsch" });
+
+		// Rueckgaengig: Wunsch weg, Besitz und Release bleiben, der Kandidat ist wieder da.
+		expect((await sende(a, "DELETE", `/api/plans/${w.id}`)).status).toBe(200);
+		expect(await hole(a, "/api/backlog-candidates")).toEqual(vorher);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_entry").first()).toEqual({ n: 0 });
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM digital_entitlement WHERE release_id = ?").bind(ps4).first()).toEqual({ n: 1 });
 	});
 
 	it("raeumt beim Loeschen Release und Spiel auf, die nur fuer den Eintrag entstanden", async () => {
