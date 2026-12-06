@@ -2451,9 +2451,10 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			env.DB.prepare("DELETE FROM preis_alarm"),
 		]);
 		const wunsch = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', ?, 'manuell', 'offen')");
+		// Store-Punkte mit Produkt-Id (20j-d): der Stand nach dem ersten Lauf.
 		const punkt = env.DB.prepare(
-			"INSERT INTO price_snapshot (release_id, channel, kanal, source, price_cents, ebay_item_id, captured_at) " +
-				"VALUES (?, ?, ?, 'ebay', ?, ?, datetime('now', '-' || ? || ' days'))",
+			"INSERT INTO price_snapshot (release_id, channel, kanal, source, price_cents, ebay_item_id, captured_at, product_id) " +
+				"VALUES (?, ?, ?, 'ebay', ?, ?, datetime('now', '-' || ? || ' days'), CASE WHEN ?2 = 'psn_store' THEN 'EP9000-CUSA13323_00-GHOSTSHIP0000000' END)",
 		);
 		const alarm = env.DB.prepare(
 			"INSERT INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, erstellt_am, aktualisiert_am, quittiert_am) " +
@@ -2468,6 +2469,17 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 				anweisungen.push(punkt.bind(r, "gebraucht", "markt", 3_000 - t, `11${r}${t}`, t * 3));
 				anweisungen.push(punkt.bind(r, "psn_store", null, 6_000 - t, null, t * 3));
 			}
+		}
+		// Je Release zwei alte Zuordnungswechsel und zehn andere Ereignisse:
+		// Die Lage blendet Store-Punkte vor dem letzten Wechsel aus (06.12.2026)
+		// und liest dafuer die Ereignisse des Release ueber idx_event_release.
+		const ereignis = env.DB.prepare(
+			"INSERT INTO game_event (release_id, source, label, kind, field, occurred_at) VALUES (?, 'sync', 'x', ?, ?, datetime('now', '-' || ? || ' days'))",
+		);
+		for (let spiel = 1; spiel <= 60; spiel++) {
+			anweisungen.push(ereignis.bind(releaseVon(spiel), "release_geaendert", "psn_product_id", 400));
+			anweisungen.push(ereignis.bind(releaseVon(spiel), "release_geaendert", "psn_product_id", 380));
+			for (let i = 0; i < 10; i++) anweisungen.push(ereignis.bind(releaseVon(spiel), "status_geaendert", "play_status", i));
 		}
 		for (let i = 0; i < 200; i++) anweisungen.push(alarm.bind(releaseVon((i % 60) + 1), "2026-01-01 00:00:00"));
 		for (let r = 1; r <= 5; r++) anweisungen.push(alarm.bind(releaseVon(r), null));
@@ -2510,9 +2522,19 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Ohne Absicht: der haeufige Fall, 371 von 431 - die Lage darf nichts kosten.
 		const ohneAbsicht = await markt([101, 102, 103, 104, 105].map(releaseVon), 1_000);
 		const store = await route("/api/sync/store/ergebnisse", {
+			// Die Haelfte mit einer hoeheren Fassung (20j-d) - der teurere Fall.
 			ergebnisse: [31, 32, 33, 34, 35, 36, 37, 38, 39, 40].map((id) => ({
 				releaseId: releaseVon(id),
-				preis: { produktId: "EP9000-CUSA13323_00-GHOSTSHIP0000000", produktName: "Spiel", preisCents: 1999, grundpreisCents: 1999, waehrung: "EUR", istSale: false, imPlusKatalog: false },
+				preis: {
+					produktId: "EP9000-CUSA13323_00-GHOSTSHIP0000000",
+					produktName: "Spiel",
+					preisCents: 1999,
+					grundpreisCents: id % 2 === 0 ? 4999 : 1999,
+					waehrung: "EUR",
+					istSale: id % 2 === 0,
+					imPlusKatalog: false,
+					...(id % 2 === 0 ? { hoeher: { produktId: "EP9000-CUSA13323_00-GHOSTSHIPDELUXE0", produktName: "Spiel Deluxe", eigenCents: 2999 }, eigenGrundspiel: true } : {}),
+				},
 			})),
 		});
 		const glocke = await route("/api/preisalarme");
@@ -2599,10 +2621,26 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			);
 		}
 		await env.DB.batch(sperren);
+		// Ausblenden vor dem letzten Zuordnungswechsel (06.12.2026): Das
+		// Release traegt drei Wechsel und 60 andere Ereignisse - die
+		// Unterabfrage liest sie ueber idx_event_release, einmal, nicht je Punkt.
+		const ereignis = env.DB.prepare(
+			"INSERT INTO game_event (release_id, source, label, kind, field, occurred_at) VALUES (?, 'nutzer', 'x', ?, ?, datetime('now', '-' || ? || ' days'))",
+		);
+		await env.DB.batch([
+			...[400, 350, 310].map((t) => ereignis.bind(releaseVon(1), "release_geaendert", "psn_product_id", t)),
+			...Array.from({ length: 60 }, (_, i) => ereignis.bind(releaseVon(1), "status_geaendert", "play_status", i)),
+		]);
 
-		const verlauf = await zeilenGelesen(VERLAUF_SQL, releaseVon(1));
-		const verlaufLeer = await zeilenGelesen(VERLAUF_SQL, 4711);
+		const verlauf = await zeilenGelesen(VERLAUF_SQL, releaseVon(1), releaseVon(1));
+		const verlaufLeer = await zeilenGelesen(VERLAUF_SQL, 4711, 4711);
 		console.info({ verlauf, verlaufLeer });
+		// Der letzte Zuordnungswechsel (06.12.2026) ist eine NICHT korrelierte
+		// Unterabfrage ueber idx_event_release: einmal je Aufruf, nicht je
+		// Punkt. Gegen die Produktion am 06.12.2026 derselbe Plan.
+		const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${VERLAUF_SQL}`).bind(1, 1).all<{ detail: string }>()).results.map((z) => z.detail);
+		expect(plan).toContain("SEARCH e USING INDEX idx_event_release (release_id=?)");
+		expect(plan).toContain("SCALAR SUBQUERY 1");
 
 		// 450 Punkte, und je Punkt zwei Index-Lookups auf die Sperrliste.
 		// Heute gegen die Produktion gemessen: 38 Zeilen fuer das Release
@@ -2616,6 +2654,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM price_snapshot"),
 			env.DB.prepare("DELETE FROM market_offer_verworfen"),
+			env.DB.prepare("DELETE FROM game_event"),
 		]);
 	});
 

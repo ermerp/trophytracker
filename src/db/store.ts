@@ -438,10 +438,13 @@ export class StoreRepository {
 				releaseId,
 				ergebnis.produktId,
 			),
+			// Der Preis ist der GELTENDE (20j-d), Produkt-Id und Name bleiben die
+			// der eigenen Fassung; die hoehere steht daneben oder wird geleert.
 			this.db
 				.prepare(
 					"UPDATE release SET psn_product_id = ?, store_produkt_name = ?, store_price_cents = ?, " +
 						"store_base_price_cents = ?, store_is_sale = ?, store_plus = ?, store_befund = 'preis', " +
+						"store_hoeher_id = ?, store_hoeher_name = ?, store_eigen_cents = ?, store_eigen_grundspiel = ?, " +
 						"store_geprueft_am = datetime('now') WHERE id = ?",
 				)
 				.bind(
@@ -451,6 +454,10 @@ export class StoreRepository {
 					ergebnis.grundpreisCents,
 					ergebnis.istSale ? 1 : 0,
 					ergebnis.imPlusKatalog ? 1 : 0,
+					ergebnis.hoeher?.produktId ?? null,
+					ergebnis.hoeher?.produktName ?? null,
+					ergebnis.hoeher?.eigenCents ?? null,
+					ergebnis.eigenGrundspiel === undefined || ergebnis.eigenGrundspiel === null ? null : ergebnis.eigenGrundspiel ? 1 : 0,
 					releaseId,
 				),
 			this.verlaufSchreiben(releaseId, ergebnis),
@@ -482,6 +489,7 @@ export class StoreRepository {
 		return this.db
 			.prepare(
 				"UPDATE release SET store_price_cents = NULL, store_base_price_cents = NULL, store_is_sale = 0, " +
+					"store_hoeher_id = NULL, store_hoeher_name = NULL, store_eigen_cents = NULL, " +
 					"store_plus = ?, store_befund = ?, store_geprueft_am = datetime('now') WHERE id = ?",
 			)
 			.bind(imPlusKatalog ? 1 : 0, befund, releaseId);
@@ -489,8 +497,16 @@ export class StoreRepository {
 
 	/**
 	 * Preisverlauf, nur bei Aenderung (Abschnitt 6): Der INSERT laeuft ins
-	 * Leere, wenn der juengste Eintrag denselben Preis nennt. Set-basiert,
-	 * weil ein Lesen davor eine zweite Abfrage je Release waere.
+	 * Leere, wenn der juengste Eintrag denselben Preis **derselben Fassung**
+	 * nennt. Set-basiert, weil ein Lesen davor eine zweite Abfrage je Release
+	 * waere.
+	 *
+	 * `product_id` ist die Fassung, deren Preis der Punkt ist (20j-d), der
+	 * Name steht nur bei einer hoeheren Fassung (fuer das Diagramm). Weil die
+	 * Fassung zum Vergleich gehoert, schreibt der erste Lauf nach Migration 0046
+	 * je Release mit Preis einen Punkt, auch bei gleichem Preis: Die alten
+	 * Punkte tragen keine Produkt-Id. Daran erkennt der Preisalarm danach, dass
+	 * der erste Lauf vorbei ist.
 	 *
 	 * `kanal` bleibt NULL - er trennt die beiden Reihen INNERHALB des
 	 * Gebrauchtkanals (haendler/markt, 0030). Der Store hat nur eine Reihe,
@@ -498,12 +514,13 @@ export class StoreRepository {
 	 * Diagramm aus 20f filtert erst nach `channel`, dann nach `kanal`.
 	 */
 	private verlaufSchreiben(releaseId: number, ergebnis: StoreErgebnis): D1PreparedStatement {
+		const produkt = ergebnis.hoeher?.produktId ?? ergebnis.produktId;
 		return this.db
 			.prepare(
-				"INSERT INTO price_snapshot (release_id, channel, source, price_cents, is_sale, currency, captured_at) " +
-					"SELECT ?, 'psn_store', 'psn', ?, ?, ?, datetime('now') " +
+				"INSERT INTO price_snapshot (release_id, channel, source, price_cents, is_sale, currency, captured_at, product_id, product_name) " +
+					"SELECT ?, 'psn_store', 'psn', ?, ?, ?, datetime('now'), ?, ? " +
 					"WHERE NOT EXISTS (SELECT 1 FROM price_snapshot p WHERE p.release_id = ? AND p.channel = 'psn_store' " +
-					"AND p.price_cents = ? AND p.captured_at = " +
+					"AND p.price_cents = ? AND p.product_id IS ? AND p.captured_at = " +
 					"(SELECT MAX(q.captured_at) FROM price_snapshot q WHERE q.release_id = ? AND q.channel = 'psn_store'))",
 			)
 			.bind(
@@ -511,8 +528,11 @@ export class StoreRepository {
 				ergebnis.preisCents,
 				ergebnis.istSale ? 1 : 0,
 				ergebnis.waehrung,
+				produkt,
+				ergebnis.hoeher ? ergebnis.hoeher.produktName : null,
 				releaseId,
 				ergebnis.preisCents,
+				produkt,
 				releaseId,
 			);
 	}

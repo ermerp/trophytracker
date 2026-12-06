@@ -175,6 +175,7 @@ export function storeAntwort(z: {
 	store_plus: number | null;
 	store_produkt_name: string | null;
 	psn_product_id: string | null;
+	store_hoeher_id?: string | null;
 }) {
 	if (z.store_price_cents === null) return null;
 	const name = z.store_produkt_name;
@@ -185,7 +186,9 @@ export function storeAntwort(z: {
 		imAngebot: z.store_is_sale === 1,
 		imPlusKatalog: z.store_plus === 1,
 		produktName: abweichend ? name : null,
-		produktId: z.psn_product_id,
+		// Der Link fuehrt zur Fassung, deren Preis dasteht - bei einer
+		// hoeheren (20j-d) also dorthin, nicht zur eigenen.
+		produktId: z.store_hoeher_id ?? z.psn_product_id,
 	};
 }
 

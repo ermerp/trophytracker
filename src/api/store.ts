@@ -28,6 +28,19 @@ function preisAus(roh: unknown): StoreErgebnis | null {
 	if (!ganz(p.preisCents, 100_000) || !ganz(p.grundpreisCents, 100_000)) return null;
 	if (typeof p.waehrung !== "string" || !/^[A-Z]{3}$/.test(p.waehrung)) return null;
 	if (typeof p.istSale !== "boolean" || typeof p.imPlusKatalog !== "boolean") return null;
+	// Hoehere Fassung (20j-d): fehlend und `null` heissen beide "die eigene
+	// gilt" - ein Lauf ohne Concept-Seite kennt keine hoehere.
+	let hoeher: StoreErgebnis["hoeher"] = null;
+	if (p.hoeher !== undefined && p.hoeher !== null) {
+		if (typeof p.hoeher !== "object") return null;
+		const h = p.hoeher as Record<string, unknown>;
+		if (typeof h.produktId !== "string" || !PRODUKT_ID.test(h.produktId) || h.produktId === p.produktId) return null;
+		if (h.produktName !== null && (typeof h.produktName !== "string" || h.produktName.length > 300)) return null;
+		if (!ganz(h.eigenCents, 100_000)) return null;
+		hoeher = { produktId: h.produktId, produktName: h.produktName, eigenCents: h.eigenCents };
+	}
+	// Fehlend und `null` heissen "unbekannt"; nur ein Boolean ist eine Aussage.
+	if (p.eigenGrundspiel !== undefined && p.eigenGrundspiel !== null && typeof p.eigenGrundspiel !== "boolean") return null;
 	return {
 		produktId: p.produktId,
 		produktName: p.produktName,
@@ -36,6 +49,8 @@ function preisAus(roh: unknown): StoreErgebnis | null {
 		waehrung: p.waehrung,
 		istSale: p.istSale,
 		imPlusKatalog: p.imPlusKatalog,
+		hoeher,
+		eigenGrundspiel: typeof p.eigenGrundspiel === "boolean" ? p.eigenGrundspiel : null,
 	};
 }
 
@@ -150,7 +165,18 @@ export const storeRoutes = new Hono<AppEnv>()
 			const lage = alarmLage.get(r.releaseId);
 			if (!lage) return [];
 			// Ein Befund heisst "kein Preis": Unlesbares kommt gar nicht bis hierher.
-			const neu = "preis" in r ? [{ reihe: "store" as const, preisCents: r.preis.preisCents, ebayItemId: null }] : [];
+			// Gilt eine hoehere Fassung (20j-d), traegt der Preis ihren Namen mit.
+			const neu =
+				"preis" in r
+					? [
+							{
+								reihe: "store" as const,
+								preisCents: r.preis.preisCents,
+								ebayItemId: null,
+								fassung: r.preis.hoeher ? { name: r.preis.hoeher.produktName } : null,
+							},
+						]
+					: [];
 			const a = alarmPruefen(lage, "store", neu, jetzt);
 			return a ? [a] : [];
 		});

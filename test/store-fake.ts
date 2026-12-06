@@ -149,6 +149,8 @@ export type FakeFassung = {
 	preisCents?: number;
 	/** Nur ein PS-Plus-Knopf, kein Kauf. */
 	ohneKauf?: boolean;
+	/** Neben dem Kauf ein Katalog-Knopf - im selben Block wie der Preis (gemessen am 06.12.2026). */
+	plus?: boolean;
 	/** `edition.features`; `undefined` laesst das Feld ganz weg. */
 	inhalt?: string[];
 };
@@ -190,6 +192,10 @@ export function fassungsSeite(
 			? ctaEintrag({ typ: "UPSELL_PS_PLUS_GAME_CATALOG", produktId: f.id, preisCents: 0, grundCents: f.grundCents ?? 1999, marke: ["PS_PLUS"] })
 			: ctaEintrag({ typ: "ADD_TO_CART", produktId: f.id, grundCents: f.grundCents, preisCents: f.preisCents });
 		editionen[cta[0]] = cta[1];
+		if (f.plus && !f.ohneKauf) {
+			const k = ctaEintrag({ typ: "UPSELL_PS_PLUS_GAME_CATALOG", produktId: f.id, sku: `${f.id}-E001:SUB`, preisCents: 0, grundCents: f.grundCents ?? 1999, marke: ["PS_PLUS"] });
+			editionen[k[0]] = k[1];
+		}
 	}
 	return (
 		`<!doctype html><html><body>${fuellung(10_000)}` +

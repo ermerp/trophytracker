@@ -25,7 +25,14 @@ export function ReleaseMenue({
   onFassungAendern: () => void
 }) {
   useEscape(schliessen)
-  const zeile = menueZeile(r.psnProductId, r.store, grundspielId)
+  // Gilt gerade eine höhere Fassung (20j-d), steht oben deren Preis – hier
+  // aber die GEWÄHLTE Fassung, also ihr eigener Preis (ohne Normalpreis, den
+  // speichert der Lauf nur für die geltende).
+  const eigene =
+    r.store?.hoeher != null
+      ? { ...r.store, preisCents: r.store.hoeher.eigenCents, grundpreisCents: null, imAngebot: false }
+      : r.store
+  const zeile = menueZeile(r.psnProductId, eigene, grundspielId)
   const adressfeld = (
     <PsnProduktId
       key={r.psnProductId ?? ''}

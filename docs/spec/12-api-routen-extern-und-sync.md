@@ -98,6 +98,9 @@ POST   /api/sync/store/ergebnisse     Body: { ergebnisse: [{ releaseId, preis } 
                                       unbekannte Id uebergangen und gezaehlt. { geprueft, mitPreis,
                                       imAngebot, imPlusKatalog, zugeordnet, ohneTreffer, unbekannt,
                                       preisalarme, alarmeEntfallen } – seit 20g mit den Meldungen im selben Schreib-Batch
+                                      preis traegt seit 20j-d optional hoeher { produktId, produktName,
+                                      eigenCents } und eigenGrundspiel; fehlend und null heissen beide
+                                      "die eigene Fassung gilt" bzw. "unbekannt"
 POST   /api/sync/store/ausgang        Body: { art: 'begonnen' } oder { art: 'ende', sechs Zahlen, fehler? }
                                       – Beginn unter `store_begonnen`, Ausgang unter `store` mit
                                       Verlaufszeile; `store_geprueft`, wenn geprueft > 0 oder ohne Meldung

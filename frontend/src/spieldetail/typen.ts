@@ -1,3 +1,4 @@
+import type { HoehereFassung } from './hoeherefassung'
 import type { Bewertung, DiscFassung, Platin, PlanArt, Plattform, Quelle, ReleaseStatus } from '../api'
 
 /**
@@ -76,6 +77,11 @@ export type Release = {
     produktName: string | null
     produktId: string | null
     conceptId: string | null
+    /**
+     * Die höhere Fassung, deren Preis oben steht (Nachtrag 20j-d); null: Es
+     * gilt die eigene. `eigenGrundspiel` null heißt unbekannt.
+     */
+    hoeher: HoehereFassung | null
   } | null
   /**
    * Preisalarm (Stufe 20g); null heißt: keine offene Absicht, also keine

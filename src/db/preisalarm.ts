@@ -1,5 +1,6 @@
 import type { AlarmArt, AlarmAusgang, AlarmKanal, AlarmLage, AlarmReihe, Punkt } from "../domain/preisalarm";
 import { GESEHEN_TAGE, istEntfallen } from "../domain/preisalarm";
+import { letzterStoreWechsel } from "./preise";
 
 /**
  * Preisalarm (Stufe 20g): die Lage vor dem Schreiben, die Meldungen hinter
@@ -32,6 +33,8 @@ export type OffenerAlarm = {
 	reihe: AlarmReihe;
 	preisCents: number;
 	vorherCents: number;
+	/** Name der hoeheren Fassung, deren Preis gemeldet ist (20j-d) - sonst null. */
+	fassungName: string | null;
 	aktualisiertAm: string;
 };
 
@@ -72,7 +75,13 @@ export class PreisalarmRepository {
 					"SELECT r.id AS release_id, r.physical_release_status AS disc, r.preis_grenze_cents, r.preis_grenze_am, " +
 						"EXISTS (SELECT 1 FROM plan_entry k WHERE k.release_id = r.id AND k.kind = 'kauf' AND k.status = 'verworfen') AS kauf_verworfen, " +
 						"EXISTS (SELECT 1 FROM price_snapshot s WHERE s.release_id = r.id AND s.channel = 'gebraucht' AND s.kanal IS NOT NULL) AS hat_gebraucht, " +
-						"(SELECT MAX(a.erstellt_am) FROM preis_alarm a WHERE a.release_id = r.id AND a.art = 'grenze') AS letzte_grenze " +
+						"(SELECT MAX(a.erstellt_am) FROM preis_alarm a WHERE a.release_id = r.id AND a.art = 'grenze') AS letzte_grenze, " +
+						// Der letzte Wechsel der Store-Zuordnung (06.12.2026): Store-Punkte
+						// davor fallen beim Lesen heraus. Je RELEASE einmal ueber
+						// idx_event_release - als Bedingung je Punkt waeren es bei 120
+						// Punkten und zwoelf Ereignissen rund 14 000 Zeilen je Portion
+						// (gemessen in test/lesekosten.spec.ts).
+						`${kanal === "store" ? letzterStoreWechsel("r.id") : "NULL"} AS store_wechsel ` +
 						`FROM release r WHERE r.id IN (${p}) AND ${OFFENE_ABSICHT}`,
 				)
 				.bind(...ids),
@@ -87,7 +96,7 @@ export class PreisalarmRepository {
 			this.db
 				.prepare(
 					"SELECT p.release_id, CASE WHEN p.channel = 'psn_store' THEN 'store' ELSE p.kanal END AS reihe, " +
-						"p.price_cents, p.captured_at FROM price_snapshot p JOIN release r ON r.id = p.release_id " +
+						"p.price_cents, p.captured_at, p.product_id IS NOT NULL AS mit_produkt FROM price_snapshot p JOIN release r ON r.id = p.release_id " +
 						`WHERE p.release_id IN (${p}) AND ${kanal === "gebraucht" ? "p.channel = 'gebraucht' AND p.kanal IS NOT NULL" : "p.channel = 'psn_store'"} ` +
 						`AND ${OFFENE_ABSICHT} ` +
 						"AND NOT EXISTS (SELECT 1 FROM market_offer_verworfen v WHERE v.release_id = p.release_id AND v.ebay_item_id = p.ebay_item_id)",
@@ -98,6 +107,7 @@ export class PreisalarmRepository {
 			anweisungen,
 			lesen: ([releases, offen, punkte]) => {
 				const lage = new Map<number, AlarmLage>();
+				const wechsel = new Map<number, string>();
 				for (const z of (releases?.results ?? []) as Array<{
 					release_id: number;
 					disc: string;
@@ -106,6 +116,7 @@ export class PreisalarmRepository {
 					kauf_verworfen: number;
 					hat_gebraucht: number;
 					letzte_grenze: string | null;
+					store_wechsel: string | null;
 				}>) {
 					lage.set(z.release_id, {
 						releaseId: z.release_id,
@@ -117,7 +128,9 @@ export class PreisalarmRepository {
 						punkte: {},
 						offen: {},
 						letzteGrenzeAm: z.letzte_grenze,
+						storeMitProdukt: false,
 					});
+					if (z.store_wechsel !== null) wechsel.set(z.release_id, z.store_wechsel);
 				}
 				for (const z of (offen?.results ?? []) as Array<{
 					id: number;
@@ -145,9 +158,15 @@ export class PreisalarmRepository {
 					reihe: AlarmReihe;
 					price_cents: number;
 					captured_at: string;
+					mit_produkt: number;
 				}>) {
 					const l = lage.get(z.release_id);
 					if (!l) continue;
+					// Strikt kleiner, wie `vorStoreWechsel` im Diagramm: Ein Punkt aus
+					// dem Batch des Wechsels traegt dieselbe Sekunde und bleibt.
+					const seit = wechsel.get(z.release_id);
+					if (z.reihe === "store" && seit !== undefined && z.captured_at < seit) continue;
+					if (z.reihe === "store" && z.mit_produkt === 1) l.storeMitProdukt = true;
 					const liste: Punkt[] = (l.punkte[z.reihe] ??= []);
 					liste.push({ preisCents: z.price_cents, am: z.captured_at });
 				}
@@ -176,17 +195,17 @@ export class PreisalarmRepository {
 		if (a.ersetzt !== null) {
 			return this.db
 				.prepare(
-					"UPDATE preis_alarm SET art = ?, reihe = ?, preis_cents = ?, vorher_cents = ?, ebay_item_id = ?, " +
+					"UPDATE preis_alarm SET art = ?, reihe = ?, preis_cents = ?, vorher_cents = ?, ebay_item_id = ?, fassung_name = ?, " +
 						"aktualisiert_am = datetime('now') WHERE id = ? AND quittiert_am IS NULL AND entfallen_am IS NULL",
 				)
-				.bind(a.art, a.reihe, a.preisCents, a.vorherCents, a.ebayItemId, a.ersetzt);
+				.bind(a.art, a.reihe, a.preisCents, a.vorherCents, a.ebayItemId, a.fassungName, a.ersetzt);
 		}
 		return this.db
 			.prepare(
 				"INSERT OR IGNORE INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, ebay_item_id, " +
-					"erstellt_am, aktualisiert_am) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+					"fassung_name, erstellt_am, aktualisiert_am) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
 			)
-			.bind(a.releaseId, a.kanal, a.art, a.reihe, a.preisCents, a.vorherCents, a.ebayItemId);
+			.bind(a.releaseId, a.kanal, a.art, a.reihe, a.preisCents, a.vorherCents, a.ebayItemId, a.fassungName);
 	}
 
 	/**
@@ -232,7 +251,7 @@ export class PreisalarmRepository {
 		const { results } = await this.db
 			.prepare(
 				"SELECT a.id, a.release_id AS releaseId, r.game_id AS gameId, g.title AS titel, r.platform AS plattform, " +
-					"a.kanal, a.art, a.reihe, a.preis_cents AS preisCents, a.vorher_cents AS vorherCents, " +
+					"a.kanal, a.art, a.reihe, a.preis_cents AS preisCents, a.vorher_cents AS vorherCents, a.fassung_name AS fassungName, " +
 					"a.aktualisiert_am AS aktualisiertAm " +
 					"FROM preis_alarm a JOIN release r ON r.id = a.release_id JOIN game g ON g.id = r.game_id " +
 					`WHERE a.quittiert_am IS NULL AND a.entfallen_am IS NULL AND ${OFFENE_ABSICHT} ` +

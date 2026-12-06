@@ -11,7 +11,7 @@ import { erstellePsnClient } from "../src/psn/client";
 import type { IgdbClient } from "../src/igdb/client";
 import type { StoreClient } from "../src/psn/store";
 import { fakeFetch } from "./psn-fake";
-import { conceptSeite, fakeStore, htmlAntwort, produktSeite } from "./store-fake";
+import { conceptSeite, fakeStore, fassungsSeite, htmlAntwort, produktSeite } from "./store-fake";
 
 /**
  * Store-Preise: Auswahl, Aufloesung und Schreibpfad (7.4, Stufe 21).
@@ -191,8 +191,13 @@ describe("Store-Lauf (Action gegen die Routen)", () => {
 				: []),
 			{ typ: "ADD_TO_CART", produktId: PRODUKT, grundCents: optionen.grundCents ?? preisCents, preisCents },
 		];
+		// Die Concept-Seite fuehrt die Fassung samt Preis (20j-d): Mit Produkt-
+		// und Concept-Id liest die Action nur sie.
+		const seite = fassungsSeite("235227", [
+			{ id: PRODUKT, name: optionen.name ?? "Ghost of Tsushima", grundCents: optionen.grundCents ?? preisCents, preisCents, plus: optionen.plus },
+		]);
 		return fakeStore([
-			[/\/concept\//, () => htmlAntwort(conceptSeite("235227", [{ id: PRODUKT, name: optionen.name ?? "Ghost of Tsushima" }]))],
+			[/\/concept\//, () => htmlAntwort(seite)],
 			[/\/product\//, () => htmlAntwort(produktSeite(PRODUKT, ctas, { name: optionen.name ?? "Ghost of Tsushima" }))],
 		]);
 	}
@@ -537,5 +542,206 @@ describe("Store-Lauf (Action gegen die Routen)", () => {
 		const e = await schritt(client, igdbOhne());
 		expect(e.mitPreis).toBe(1);
 		expect(await stand(1)).toMatchObject({ produkt: lebt, preis: 1999, name: "Mass Effect: Andromeda Standard Recruit" });
+	});
+});
+
+describe("Hoehere Fassung zum gleichen oder tieferen Preis (Nachtrag 20j-d)", () => {
+	const EIGEN = "EP9000-PPSA01234_00-DEATHSTRANDING20";
+	const DELUXE = "EP9000-PPSA01234_00-DEATHSTRANDINGDX";
+
+	beforeEach(async () => {
+		for (const t of ["price_snapshot", "preis_alarm", "digital_entitlement", "plan_entry", "game_event", "release", "game"]) {
+			await env.DB.prepare(`DELETE FROM ${t}`).run();
+		}
+	});
+
+	/** Die Concept-Seite mit Standard und Deluxe; `deluxe` ist [aktuell, regulaer]. */
+	const storeMit = (deluxe: [number, number]) =>
+		fakeStore([
+			[
+				/\/concept\//,
+				() =>
+					htmlAntwort(
+						fassungsSeite("10000999", [
+							{ id: EIGEN, name: "DEATH STRANDING 2: ON THE BEACH", grundCents: 7999, preisCents: 7999 },
+							{ id: DELUXE, name: "DEATH STRANDING 2: ON THE BEACH Digital Deluxe Edition", grundCents: deluxe[1], preisCents: deluxe[0] },
+						]),
+					),
+			],
+			[/\/product\//, () => htmlAntwort(produktSeite(EIGEN, [{ typ: "ADD_TO_CART", produktId: EIGEN, grundCents: 7999, preisCents: 7999 }]))],
+		]);
+
+	const hoeher = async (id: number) =>
+		await env.DB.prepare(
+			"SELECT psn_product_id AS produkt, store_price_cents AS preis, store_base_price_cents AS grund, store_is_sale AS sale, " +
+				"store_hoeher_id AS hoeherId, store_hoeher_name AS hoeherName, store_eigen_cents AS eigen, store_eigen_grundspiel AS grundspiel " +
+				"FROM release WHERE id = ?",
+		)
+			.bind(id)
+			.first();
+
+	const punkte = async (id: number) =>
+		(
+			await env.DB.prepare("SELECT price_cents, product_id, product_name FROM price_snapshot WHERE release_id = ? ORDER BY id")
+				.bind(id)
+				.all()
+		).results;
+
+	it("nimmt den Preis der hoeheren Fassung, laesst psn_product_id stehen und schreibt kein Ereignis", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		await absicht(1);
+		const { client, aufrufe } = storeMit([5939, 8999]);
+		const e = await schritt(client, igdbOhne());
+
+		expect(e).toMatchObject({ geprueft: 1, mitPreis: 1, imAngebot: 1, zugeordnet: 0 });
+		// Eine Seite: die Concept-Seite, keine Produktseite.
+		expect(aufrufe).toHaveLength(1);
+		expect(await hoeher(1)).toEqual({
+			produkt: EIGEN,
+			preis: 5939,
+			grund: 8999,
+			sale: 1,
+			hoeherId: DELUXE,
+			hoeherName: "DEATH STRANDING 2: ON THE BEACH Digital Deluxe Edition",
+			eigen: 7999,
+			grundspiel: 1,
+		});
+		expect(await ereignisse()).toEqual([]);
+		expect(await punkte(1)).toEqual([
+			{ price_cents: 5939, product_id: DELUXE, product_name: "DEATH STRANDING 2: ON THE BEACH Digital Deluxe Edition" },
+		]);
+	});
+
+	it("nach dem Sale gilt von selbst wieder die eigene Fassung", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		await absicht(1);
+		await schritt(storeMit([5939, 8999]).client, igdbOhne());
+		await fristAbgelaufen();
+		await schritt(storeMit([8999, 8999]).client, igdbOhne());
+
+		expect(await hoeher(1)).toMatchObject({ produkt: EIGEN, preis: 7999, sale: 0, hoeherId: null, hoeherName: null, eigen: null });
+		expect(await punkte(1)).toEqual([
+			{ price_cents: 5939, product_id: DELUXE, product_name: "DEATH STRANDING 2: ON THE BEACH Digital Deluxe Edition" },
+			{ price_cents: 7999, product_id: EIGEN, product_name: null },
+		]);
+	});
+
+	it("schreibt beim ersten Lauf mit Produkt-Id einen Punkt, auch wenn der Preis gleich bleibt", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		await absicht(1);
+		// Ein Punkt aus der Zeit vor Migration 0046 - ohne Produkt-Id.
+		await env.DB.prepare(
+			"INSERT INTO price_snapshot (release_id, channel, source, price_cents, is_sale, currency, captured_at) VALUES (1, 'psn_store', 'psn', 7999, 0, 'EUR', datetime('now', '-1 day'))",
+		).run();
+		await schritt(storeMit([8999, 8999]).client, igdbOhne());
+		expect(await punkte(1)).toEqual([
+			{ price_cents: 7999, product_id: null, product_name: null },
+			{ price_cents: 7999, product_id: EIGEN, product_name: null },
+		]);
+	});
+
+	describe("Preisalarm", () => {
+		/** Drei alte Store-Punkte zu 79,99, 60 bis 40 Tage alt; `mitProdukt` setzt die Id am juengsten. */
+		const alteReihe = async (mitProdukt: boolean) => {
+			for (const [tage, produkt] of [[60, null], [50, null], [40, mitProdukt ? EIGEN : null]] as const) {
+				await env.DB.prepare(
+					"INSERT INTO price_snapshot (release_id, channel, source, price_cents, is_sale, currency, captured_at, product_id) " +
+						`VALUES (1, 'psn_store', 'psn', 7999, 0, 'EUR', datetime('now', '-${tage} days'), ?)`,
+				)
+					.bind(produkt)
+					.run();
+			}
+		};
+		const alarme = async () =>
+			(await env.DB.prepare("SELECT art, preis_cents, vorher_cents, fassung_name FROM preis_alarm").all()).results;
+
+		beforeEach(async () => {
+			// Ohne Disc alarmiert der Store-Kanal.
+			await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN, disc: "nein" });
+			await absicht(1);
+		});
+
+		it("meldet beim ersten Lauf nach dem Deploy kein Allzeittief der hoeheren Fassung", async () => {
+			await alteReihe(false);
+			await schritt(storeMit([5939, 8999]).client, igdbOhne());
+			expect(await alarme()).toEqual([]);
+		});
+
+		it("meldet es, sobald ein frueherer Punkt eine Produkt-Id traegt, und nennt die Fassung", async () => {
+			await alteReihe(true);
+			await schritt(storeMit([5939, 8999]).client, igdbOhne());
+			expect(await alarme()).toEqual([
+				{ art: "tief", preis_cents: 5939, vorher_cents: 7999, fassung_name: "DEATH STRANDING 2: ON THE BEACH Digital Deluxe Edition" },
+			]);
+		});
+
+		it("faengt die Grenze nicht ab", async () => {
+			await alteReihe(false);
+			await env.DB.prepare("UPDATE release SET preis_grenze_cents = 6000, preis_grenze_am = datetime('now', '-1 day') WHERE id = 1").run();
+			await schritt(storeMit([5939, 8999]).client, igdbOhne());
+			expect(await alarme()).toMatchObject([{ art: "grenze", preis_cents: 5939, vorher_cents: 6000 }]);
+		});
+	});
+
+	it("der Einzelabruf im Worker liest nur die Produktseite und nimmt die eigene Fassung", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		const { client, aufrufe } = storeMit([5939, 8999]);
+		await einesPruefen(repos(), client, igdbOhne(), 1);
+		expect(aufrufe.map((a) => a.url)).toEqual([expect.stringContaining("/product/")]);
+		expect(await hoeher(1)).toMatchObject({ produkt: EIGEN, preis: 7999, hoeherId: null, eigen: null, grundspiel: null });
+	});
+
+	it("faellt auf die Produktseite zurueck, wenn die Concept-Seite fehlt (302)", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		await absicht(1);
+		const { client, aufrufe } = fakeStore([
+			[/\/concept\//, () => htmlAntwort("", 302)],
+			[/\/product\//, () => htmlAntwort(produktSeite(EIGEN, [{ typ: "ADD_TO_CART", produktId: EIGEN, grundCents: 7999, preisCents: 7999 }]))],
+		]);
+		await schritt(client, igdbOhne());
+		expect(aufrufe).toHaveLength(2);
+		expect(await hoeher(1)).toMatchObject({ produkt: EIGEN, preis: 7999, hoeherId: null });
+	});
+
+	it("die Schreibroute nimmt hoeher fehlend und null gleich - beides heisst: die eigene gilt", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		await spiel(2, "Death Stranding 2: On the Beach", { plattform: "PS4", conceptId: "10000999", produktId: EIGEN });
+		await env.DB.prepare("UPDATE release SET store_hoeher_id = ?, store_eigen_cents = 1 WHERE id IN (1, 2)").bind(DELUXE).run();
+		const app = createApp(
+			() => erstellePsnClient(fakeFetch([]).fetch),
+			() => igdbOhne(),
+			() => erstelleEbayClient(null),
+		);
+		const preis = { produktId: EIGEN, produktName: null, preisCents: 7999, grundpreisCents: 7999, waehrung: "EUR", istSale: false, imPlusKatalog: false };
+		const antwort = await app.request(
+			"/api/sync/store/ergebnisse",
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ ergebnisse: [{ releaseId: 1, preis }, { releaseId: 2, preis: { ...preis, hoeher: null, eigenGrundspiel: null } }] }),
+			},
+			env,
+		);
+		expect(antwort.status).toBe(200);
+		expect(await hoeher(1)).toMatchObject({ hoeherId: null, eigen: null, grundspiel: null });
+		expect(await hoeher(2)).toMatchObject({ hoeherId: null, eigen: null, grundspiel: null });
+	});
+
+	it("die Schreibroute weist eine hoehere Fassung mit der eigenen Id oder ohne Preis ab", async () => {
+		await spiel(1, "Death Stranding 2: On the Beach", { plattform: "PS5", conceptId: "10000999", produktId: EIGEN });
+		const app = createApp(
+			() => erstellePsnClient(fakeFetch([]).fetch),
+			() => igdbOhne(),
+			() => erstelleEbayClient(null),
+		);
+		const preis = { produktId: EIGEN, produktName: null, preisCents: 5939, grundpreisCents: 8999, waehrung: "EUR", istSale: true, imPlusKatalog: false };
+		for (const hoeher of [{ produktId: EIGEN, produktName: null, eigenCents: 7999 }, { produktId: DELUXE, produktName: null }]) {
+			const antwort = await app.request(
+				"/api/sync/store/ergebnisse",
+				{ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ergebnisse: [{ releaseId: 1, preis: { ...preis, hoeher } }] }) },
+				env,
+			);
+			expect(antwort.status).toBe(400);
+		}
 	});
 });

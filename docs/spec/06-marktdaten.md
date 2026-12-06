@@ -68,7 +68,11 @@ CREATE TABLE price_snapshot (
   -- 02.10.2026 bleiben leer: `price_snapshot` führt keine URL, aus der die
   -- Kennung nachzutragen wäre (1 383 am 11.10.2026).
   ebay_item_id  TEXT,
-  captured_at   TEXT NOT NULL
+  captured_at   TEXT NOT NULL,
+  -- Store: die Fassung, deren Preis der Punkt ist (Nachtrag 20j-d, Migration
+  -- 0046), der Name nur bei einer höheren Fassung (7.4). Ältere Punkte leer.
+  product_id    TEXT,
+  product_name  TEXT
 );
 
 CREATE INDEX idx_price_release ON price_snapshot(release_id, channel, captured_at);

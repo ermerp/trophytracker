@@ -40,3 +40,26 @@ describe("euroInCents", () => {
 		expect(centsAlsEingabe(null)).toBe("");
 	});
 });
+
+describe("preisalarmText - hoehere Store-Fassung (Nachtrag 20j-d)", () => {
+	it("nennt die Fassung ohne den Spieltitel", () => {
+		expect(
+			ohneNbsp(
+				preisalarmText({
+					art: "tief",
+					reihe: "store",
+					preisCents: 5939,
+					vorherCents: 7999,
+					fassungName: "DEATH STRANDING 2: ON THE BEACH Digital Deluxe Edition",
+					titel: "Death Stranding 2: On the Beach",
+				}),
+			),
+		).toBe("Store 59,39 € · Digital Deluxe Edition · Allzeittief, 26 % unter 79,99 €");
+	});
+
+	it("ohne Fassung bleibt der Satz wie bisher", () => {
+		expect(ohneNbsp(preisalarmText({ art: "grenze", reihe: "store", preisCents: 900, vorherCents: 1000, fassungName: null, titel: "x" }))).toBe(
+			"Store 9,00 € · unter deiner Grenze von 10,00 €",
+		);
+	});
+});

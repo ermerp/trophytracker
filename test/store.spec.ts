@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	OHNE_WEBSTORE,
+	ergebnisAusFassungen,
+	geltendeFassung,
+	type StoreFassung,
 	ctasAus,
 	imPlusKatalog,
 	istConceptBlock,
@@ -428,5 +431,64 @@ describe("Der Abruf", () => {
 	it("wirft bei einem Serverfehler, statt ihn als 'kein Preis' auszugeben", async () => {
 		const { client } = fakeStore([[/\/product\//, () => htmlAntwort("kaputt", 500)]]);
 		await expect(client.holePreis(p)).rejects.toThrow(/500/);
+	});
+});
+
+describe("geltendeFassung - hoehere Fassung zum gleichen oder tieferen Preis (Nachtrag 20j-d)", () => {
+	const fassung = (id: string, preis: [aktuell: number, regulaer: number] | null): StoreFassung => ({
+		produktId: id,
+		name: id,
+		preis: preis === null ? null : { preisCents: preis[0], grundpreisCents: preis[1], waehrung: "EUR", istSale: preis[0] < preis[1] },
+		inhalt: [],
+		grundspiel: id === "eigen",
+		imPlusKatalog: false,
+	});
+	const geltend = (...f: StoreFassung[]) => geltendeFassung(f, "eigen")?.geltend.produktId;
+
+	it("nimmt eine Fassung mit strikt hoeherem regulaerem Preis, die jetzt weniger kostet", () => {
+		expect(geltend(fassung("eigen", [7999, 7999]), fassung("deluxe", [5939, 8999]))).toBe("deluxe");
+	});
+
+	it("wechselt nicht bei gleichem regulaerem Preis - gleicher Rang (Blair Witch)", () => {
+		expect(geltend(fassung("eigen", [2999, 2999]), fassung("vr", [1999, 2999]))).toBe("eigen");
+	});
+
+	it("bei gleichem aktuellem Preis gewinnt die hoehere Fassung", () => {
+		expect(geltend(fassung("eigen", [4999, 4999]), fassung("deluxe", [4999, 6999]))).toBe("deluxe");
+	});
+
+	it("unter zwei hoeheren zum gleichen Preis gewinnt die mit dem hoeheren Normalpreis", () => {
+		expect(geltend(fassung("eigen", [4999, 4999]), fassung("gold", [3999, 6999]), fassung("ultimate", [3999, 9999]))).toBe("ultimate");
+	});
+
+	it("bleibt bei der eigenen, wenn sie guenstiger ist", () => {
+		expect(geltend(fassung("eigen", [3999, 7999]), fassung("deluxe", [5939, 8999]))).toBe("eigen");
+	});
+
+	it("nimmt keine tiefere Fassung, auch wenn sie billiger ist", () => {
+		expect(geltend(fassung("eigen", [7999, 7999]), fassung("billig", [999, 1999]))).toBe("eigen");
+	});
+
+	it("uebergeht eine Fassung ohne Kaufpreis", () => {
+		expect(geltend(fassung("eigen", [7999, 7999]), fassung("plus", null))).toBe("eigen");
+	});
+
+	it("gibt null, wenn die eigene Fassung keinen Kaufpreis hat oder fehlt", () => {
+		expect(geltendeFassung([fassung("eigen", null), fassung("deluxe", [5939, 8999])], "eigen")).toBeNull();
+		expect(geltendeFassung([fassung("deluxe", [5939, 8999])], "eigen")).toBeNull();
+	});
+
+	it("das Ergebnis behaelt Produkt-Id und Name der eigenen und traegt den geltenden Preis", () => {
+		const e = ergebnisAusFassungen([fassung("eigen", [7999, 7999]), fassung("deluxe", [5939, 8999])], "eigen");
+		expect(e).toMatchObject({
+			produktId: "eigen",
+			produktName: "eigen",
+			preisCents: 5939,
+			grundpreisCents: 8999,
+			istSale: true,
+			hoeher: { produktId: "deluxe", produktName: "deluxe", eigenCents: 7999 },
+			eigenGrundspiel: true,
+		});
+		expect(ergebnisAusFassungen([fassung("eigen", [7999, 7999])], "eigen")).toMatchObject({ hoeher: null });
 	});
 });
