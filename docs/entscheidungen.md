@@ -444,3 +444,7 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 04.12.2026 | 20j-b durfte **am selben Tag** deployt werden, nach Durchsicht der Liste des ersten Laufs durch den Nutzer | [7.4](spec/07-4-store-befunde.md) |
 | 05.12.2026 | **Lesekosten-Nachtrag 24d gebaut, revidiert „keine Optimierung“ vom 28.11.** – die Wunsch-Prüfung in `NUR_WUNSCH` geht über den Release-Index | [16.2](spec/16-2-offene-stufen.md) |
 | 05.12.2026 | f1l: Die Werkzeuge Trophäenlisten zuordnen, Prüfliste und Ohne IGDB-Eintrag tragen **keine Zahl** – jede kostete eine Anfrage beim Öffnen | [16.4](spec/16-4-einstellungen.md) |
+| 06.12.2026 | 20j-c: Store-Fassung wählen als **eine Zeile im Punktmenü mit „ändern“ und eigener Auswahltafel** (Variante B), nicht als Liste direkt im Menü | [16.4](spec/16-4-einstellungen.md) |
+| 06.12.2026 | 20j-c: je Fassung **Sonys Inhaltsliste immer offen**, der **Preis als Link** auf die Produktseite; markiert wird nur das **Grundspiel**, nicht wer gewählt hat | [16.4](spec/16-4-einstellungen.md) |
+| 06.12.2026 | Wird eine gewählte Fassung unkäuflich, **wechselt der Store-Preis aufs Grundspiel** (wie bisher); die eBay-Suche bleibt titelweit und kennt keine Fassung | [7.4](spec/07-4-store-produktwahl.md) |
+| 06.12.2026 | **Kein Verweis auf Bündel** bei beiden Spielen (verworfen) – ein Bündel steht nur im Concept eines der Spiele | [16.4](spec/16-4-einstellungen.md) |
