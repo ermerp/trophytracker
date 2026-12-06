@@ -71,6 +71,8 @@ export type KandidatZeile = {
 	user_score: number | null;
 	release_id: number;
 	platform: string;
+	/** 1: nur ueber PS Plus im Besitz (Nachtrag f1e-b) - per Unterabfrage, nicht aus der View. */
+	nur_plus: number;
 };
 
 /** Eine Zeile der Liste: der Eintrag mit dem, was Spiel und Release dazu wissen. */
@@ -162,8 +164,17 @@ export const KAUF_KANDIDATEN =
 	"k.gebrauchtpreis_url, k.gebrauchtpreis_item_id, k.gebrauchtpreis_verworfen " +
 	"FROM v_kaufkandidaten k LEFT JOIN game g ON g.id = k.game_id ORDER BY k.quelle, k.title, k.platform";
 
+/**
+ * Backlog-Kandidaten mit `nur_plus` (Nachtrag f1e-b): 1, wenn das Release
+ * weder eine Disc noch eine Berechtigung ausser PS Plus hat - dann bietet die
+ * Zeile "Auf die Wunschliste" an. Kandidat heisst schon "im Besitz", also
+ * bleibt bei 1 nur PS Plus. Berechnet, nicht gespeichert; zwei NOT EXISTS
+ * ueber idx_physical_copy_release und idx_digital_release statt eines OR.
+ */
 export const BACKLOG_KANDIDATEN =
-	"SELECT k.game_id, k.title, k.cover_url, k.critic_score, g.user_score, k.release_id, k.platform " +
+	"SELECT k.game_id, k.title, k.cover_url, k.critic_score, g.user_score, k.release_id, k.platform, " +
+	"(NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = k.release_id) " +
+	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = k.release_id AND d.source <> 'plus')) AS nur_plus " +
 	"FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id ORDER BY k.title, k.platform";
 
 /** Die Auswahl einer Listenzeile; exportiert, damit test/lesekosten.spec.ts dieselbe Abfrage misst. */

@@ -125,6 +125,59 @@ describe("v_backlog_kandidaten", () => {
 		await spiel(1, "Elden Ring");
 		expect(await zaehle("v_backlog_kandidaten")).toBe(0);
 	});
+
+	// Nachtrag f1e-b (Entscheidung des Nutzers vom 06.12.2026, Regel "A"):
+	// Ein offener Wunsch am selben Release beantwortet die Backlog-Frage.
+	describe("offener Wunsch (Nachtrag f1e-b)", () => {
+		const plus = (r: number) =>
+			env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'plus')").bind(r).run();
+		const wunsch = (r: number, status = "offen") =>
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status) VALUES ('wunsch', ?, ?)").bind(r, status).run();
+
+		it("schliesst einen Kandidaten mit offenem Wunsch am selben Release aus", async () => {
+			const r = await spiel(1, "Returnal");
+			await plus(r);
+			await wunsch(r);
+			expect(await zaehle("v_backlog_kandidaten")).toBe(0);
+		});
+
+		it("schliesst ihn auch bei echtem Besitz aus - die Regel fragt nicht nach der Quelle", async () => {
+			const r = await spiel(1, "Returnal");
+			await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)").bind(r).run();
+			await wunsch(r);
+			expect(await zaehle("v_backlog_kandidaten")).toBe(0);
+		});
+
+		it("laesst ihn drin, wenn der Wunsch an einem anderen Release desselben Spiels haengt", async () => {
+			const r = await spiel(1, "Returnal");
+			await plus(r);
+			await env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (2, 1, 'PS5')").run();
+			await wunsch(2);
+			expect(await zaehle("v_backlog_kandidaten")).toBe(1);
+		});
+
+		it("laesst ihn drin, wenn der Wunsch am Spiel ohne Release haengt", async () => {
+			const r = await spiel(1, "Returnal");
+			await plus(r);
+			await env.DB.prepare("INSERT INTO plan_entry (kind, game_id, status) VALUES ('wunsch', 1, 'offen')").run();
+			expect(await zaehle("v_backlog_kandidaten")).toBe(1);
+		});
+
+		it("laesst ihn drin, wenn der Wunsch erledigt oder verworfen ist", async () => {
+			const r = await spiel(1, "Returnal");
+			await plus(r);
+			await wunsch(r, "erledigt");
+			await wunsch(r, "verworfen");
+			expect(await zaehle("v_backlog_kandidaten")).toBe(1);
+		});
+
+		it("laesst ihn drin, wenn am Release ein offener Kauf steht, kein Wunsch", async () => {
+			const r = await spiel(1, "Returnal");
+			await plus(r);
+			await env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status) VALUES ('kauf', ?, 'offen')").bind(r).run();
+			expect(await zaehle("v_backlog_kandidaten")).toBe(1);
+		});
+	});
 });
 
 describe("v_luecken", () => {

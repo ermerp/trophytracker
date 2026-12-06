@@ -9,6 +9,7 @@ import { Kopfzeile } from './Kopfzeile'
 import { Zeichen } from './Symbole'
 import { ZustandTafel } from './spieldetail/ZustandTafel'
 import { TODO_REITER } from './Todo'
+import { wunschAnbieten } from './backlogkandidat'
 
 /**
  * Backlog (Use Case 5b, Stufe 12): der große Haufen, sortiert wie die
@@ -29,6 +30,12 @@ import { TODO_REITER } from './Todo'
  * nimmt den Titel aus den Kandidaten. Ein Rückgängig gibt es dafür nicht
  * (offen, 5.4: der Schreibweg stempelt die Durchsicht und legt eine Zeile an, die
  * kein bestehender Weg wieder entfernt).
+ *
+ * „Auf die Wunschliste" (Nachtrag f1e-b, Entscheidung des Nutzers vom
+ * 06.12.2026) nur bei reinem PS-Plus-Besitz (`wunschAnbieten`): legt über
+ * POST /api/plans einen Wunsch an genau diesem Release an; der offene Wunsch
+ * nimmt den Titel aus den Kandidaten. Rückgängig löscht ihn wie bei den
+ * anderen Knöpfen, der Kandidat steht danach wieder an seiner Stelle.
  */
 export function Backlog() {
   const liste = usePlanListe('backlog')
@@ -134,7 +141,7 @@ export function Backlog() {
       <section className="kandidaten">
         <h2>Kandidaten</h2>
         <p className="ruhig klein">
-          Im Besitz, nie angefasst, auf keiner Liste. „nicht vorgesehen" merkt sich die Ablehnung als verworfenen Eintrag; „entfernen" dort macht den Titel wieder zum Kandidaten.
+          Im Besitz, nie angefasst, auf keiner Liste und nicht gewünscht. „nicht vorgesehen" merkt sich die Ablehnung als verworfenen Eintrag; „entfernen" dort macht den Titel wieder zum Kandidaten. Was nur über PS Plus da ist, kann stattdessen auf die Wunschliste.
           {kandidaten && kandidaten.abgelehnt > 0 && (
             <>
               {' '}{kandidaten.abgelehnt} abgelehnt
@@ -169,6 +176,9 @@ export function Backlog() {
                 <div className="knopfzeile">
                   <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'backlog' })}>ins Backlog</button>
                   <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'todo' })}>auf To-Do</button>
+                  {wunschAnbieten(k) && (
+                    <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'wunsch' })}>Auf die Wunschliste</button>
+                  )}
                   <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'backlog', status: 'verworfen' })}>nicht vorgesehen</button>
                   <button
                     type="button"

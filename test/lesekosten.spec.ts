@@ -1147,7 +1147,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Regal-Erfassung in Produktionsgroesse: jedes Release im Besitz, dazu
 		// 50 To-Do- und 100 Backlog-Eintraege. Der Grundbestand hat ueberall
 		// Trophaeenfortschritt und 'am_spielen'; Kandidaten sind die Releases ohne
-		// Liste und 40 zusaetzliche.
+		// Liste und 30 der 40 zusaetzlichen (10 haben einen offenen Wunsch).
 		await env.DB.prepare("DELETE FROM plan_entry").run();
 		const disc = env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)");
 		const digital = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'kauf')");
@@ -1157,7 +1157,14 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		const zusaetzlich = RELEASE_BASIS + RELEASES;
 		const anweisungen: D1PreparedStatement[] = [];
 		RELEASE_IDS.forEach((id) => anweisungen.push(id % 2 === 0 ? disc.bind(id) : digital.bind(id)));
-		for (let i = 1; i <= 40; i++) anweisungen.push(release.bind(zusaetzlich + i, i), disc.bind(zusaetzlich + i));
+		// Nachtrag f1e-b: 20 der zusaetzlichen nur ueber PS Plus, 10 davon mit
+		// offenem Wunsch am selben Release - die fallen aus den Kandidaten.
+		const plus = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'plus')");
+		const wunsch = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin) VALUES ('wunsch', ?, 'import')");
+		for (let i = 1; i <= 40; i++) {
+			anweisungen.push(release.bind(zusaetzlich + i, i), i <= 20 ? disc.bind(zusaetzlich + i) : plus.bind(zusaetzlich + i));
+			if (i > 30) anweisungen.push(wunsch.bind(zusaetzlich + i));
+		}
 		for (let i = 1; i <= 50; i++) anweisungen.push(todo.bind(releaseVon(i), i));
 		for (let i = 51; i <= 150; i++) anweisungen.push(backlog.bind(releaseVon(i)));
 		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
@@ -1199,7 +1206,13 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			expect(antwort.status, pfad).toBe(200);
 		}
 		const antwort = await SELF.fetch(`${B}/api/backlog-candidates`);
-		expect(((await antwort.json()) as { anzahl: number }).anzahl).toBe(40 + OHNE_LISTE);
+		const k = (await antwort.json()) as { anzahl: number; kandidaten: Array<{ nurPlus: boolean }> };
+		expect(k.anzahl).toBe(30 + OHNE_LISTE);
+		expect(k.kandidaten.filter((x) => x.nurPlus)).toHaveLength(10);
+		// Die ganze Route (Kandidaten und Zahl der Abgelehnten), Nachtrag f1e-b.
+		const route = await routeGelesen("/api/backlog-candidates");
+		console.info({ backlogKandidatenRoute: route });
+		expect(route).toBeLessThan(3_200);
 
 		await env.DB.batch(
 			["plan_entry", "physical_copy", "digital_entitlement"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
