@@ -438,6 +438,114 @@
   background: none;
 }
 
+/* --- Store-Fassung waehlen (Nachtrag 20j-c) ------------------------------
+   Die Zeile im Punktmenue und die Auswahltafel unter dem Store-Preis. Alle
+   Namen vorher ueber css/*.css gegrept; `.punkt`, `.preis` und `.inhalt`
+   gibt es in anderen Zusammenhaengen, deshalb die Vorsilbe `fassungs-`.
+   Der Preis ist ein Link, aber nicht gold - Gold ist Auszeichnung (13). */
+
+.fassungszeile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fassungsliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fassung {
+  display: grid;
+  grid-template-columns: var(--a4) minmax(0, 1fr) auto;
+  column-gap: var(--a2);
+  row-gap: var(--a1);
+  align-items: baseline;
+  padding: var(--a2) var(--a1);
+  border-radius: var(--r1);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.fassung + .fassung {
+  border-top: 1px solid var(--linie);
+}
+
+.fassung:hover,
+.fassung:focus-visible {
+  background: var(--flaeche);
+}
+
+.fassung[aria-disabled='true'] {
+  cursor: default;
+}
+
+.fassungspunkt {
+  box-sizing: border-box;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: var(--r-rund);
+  border: 1px solid var(--text-still);
+  align-self: center;
+}
+
+.fassung.gewaehlt .fassungspunkt {
+  border: 0.25rem solid var(--text);
+}
+
+.fassungsname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fassungspreis {
+  font-family: var(--schrift-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--text);
+}
+
+.fassungspreis.ohne {
+  font-family: inherit;
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--text-still);
+}
+
+.fassungszusatz {
+  grid-column: 2 / 4;
+  color: var(--text-still);
+  font-size: 0.8rem;
+}
+
+.fassungsinhalt {
+  grid-column: 2 / 4;
+  margin: 0;
+  padding-left: var(--a4);
+  color: var(--text-leise);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.fassungsinhalt li {
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+/* Leise wie ein Link, aber eine Aktion: klappt das Adressfeld auf. */
+.handadresse {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-leise);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* --- Desktop: Releases nebeneinander, Verlauf daneben --- */
 
 /* --- Preisverlauf (Stufe 20f) --------------------------------------------

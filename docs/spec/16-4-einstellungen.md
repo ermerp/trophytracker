@@ -1,6 +1,6 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l) und Store-Version wählen (20j-c)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c geplant, nicht begonnen.**
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 05.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c gebaut am 06.12.2026, noch nicht deployt.**
 
 #### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
@@ -36,12 +36,61 @@ und schneidet den Platzhalter ab (Produktion, 05.12.2026).
 gekürzt, [7.4](07-4-store-befunde.md)); nach dem ersten Lauf mit 20j-b (05.12.2026) stehen 19 ohne Concept-Id. Die
 Nachtrage-Ansicht ist für diese und für künftige da.
 
-#### 20j-c – Store-Version im Punktmenü wählen
+#### 20j-c – Store-Fassung im Punktmenü wählen (gebaut am 06.12.2026)
 
 Entscheidung des Nutzers vom 04.12.2026 ([7.4](07-4-store-produktwahl.md)): Die Produktwahl nimmt das
-Grundspiel; eine andere Edition wählt der Nutzer im Punktmenü des Releases (heute nur Freitextfeld
-„Store-Adresse", `PsnProduktId.tsx`). Gedacht: die Kandidaten der Produktreihe zur Auswahl. Nicht geplant im
-Einzelnen – nach f1l.
+Grundspiel; eine andere Fassung wählt der Nutzer im Punktmenü des Releases. Am Prototyp entschieden am
+06.12.2026 (`docs/entscheidungen.md`): Variante B, Inhalt immer offen, Preis als Link.
+
+**Gemessen am 06.12.2026** (öffentliche Concept-Seiten, 25 zufällige Concepts des Bestands, lesend): Die
+Concept-Seite führt **jede Fassung mit Kaufpreis** – 54 Fassungen, 52 mit Preis (ohne: eine Demo, ein reines
+PS-Plus-Produkt), Sale-Preise inklusive (Outcast: 2,99 statt 14,99 €). Die Preise stehen in einem späteren
+Block als der Concept-Block, spätestens ab Zeichen **201 525** (Far Cry 6; in Bytes 201 744, und der Block endet erst bei Byte
+**268 448**, über der Lesegrenze der Produktseiten von 262 144). Je Fassung trägt `Product.edition.features` **Sonys
+Inhaltsliste** (Far Cry 6 GOTY: acht Zeilen) und `edition.type` (`STANDARD`/`PREMIUM`/`OTHER`); bei Concepts
+mit mehreren Fassungen haben **22 von 44** eine nicht leere Liste. 13 der 25 Concepts führen mehr als eine
+Fassung. Ein Abruf dauert rund 1 s. Ein Bündel steht nur im Concept **eines** Spiels (*Raccoon City Edition*
+bei Resident Evil 3, nicht bei 2).
+
+**Stand** – keine Migration, kein Cron, keine Action, keine neue Schreibroute:
+
+1. **`FassungsSammler`** (`src/domain/store.ts`, rein): nimmt die Blöcke einer Concept-Seite auf und führt je
+   Produkt Name, Inhaltsliste und Kaufknöpfe aus mehreren Blöcken zusammen (ein Knopf mit Preis schlägt
+   denselben ohne). Fassungen sind die Produkte mit dem Präfix der Plattform (`aufPlattform`), ohne
+   Probespiele (`probeFilter`, dieselbe Regel wie `produktReihe`; ihre Zahl wird genannt); Kaufpreis über
+   `kaufpreisAus`. **Reihenfolge:** das Grundspiel (erstes der `produktReihe`) vorn, dann nach **Grundpreis**
+   aufsteigend, ohne Kaufpreis zuletzt – Grundpreis, damit ein Sale nicht umsortiert; `edition.ordering`
+   fehlt bei der Hälfte und nennt bei Far Cry 6 die teuerste zuerst. Eine Fassung ohne Kaufknopf bleibt mit
+   „kein Kaufpreis" in der Liste.
+2. **Store-Client `holeFassungen`:** liest die Concept-Seite als Strom (gemeinsamer Leser `liesSeite`, auch
+   unter `ersterBlock`), bis jede Fassung der Plattform einen Kaufpreis hat, sonst bis Seitenende oder
+   **`FASSUNGEN_HOECHSTENS_BYTES` = 384 KB** – abweichend vom Plan (256 KB), weil der Preisblock von Far Cry 6
+   erst bei 268 448 endet. Zeitgrenze wie bisher.
+3. **`GET /api/sync/store/:releaseId/fassungen`** – schreibt nichts, ein Fremdabruf, eine Leseabfrage (`eines`,
+   2 gelesene Zeilen in `test/lesekosten.spec.ts`). `{ liste, gewaehlt }`, oder `{ liste: null, grund }` mit
+   `plattform` (PS3/Vita), `ohne_concept` oder `fehlt` (302) – dann bleibt das Adressfeld; Store nicht
+   erreichbar oder unlesbar ist `502` mit Meldung. Keine Rohablage (keines der drei Merkmale).
+4. **Wählen** über `POST /api/sync/store/:releaseId` mit der Produkt-Id (Quelle `nutzer`, Protokoll, Preis
+   sofort); **„automatisch (Grundspiel)"** über den Rücksetzweg (leeren, neu auflösen, `storeAdresseSpeichern`).
+5. **Oberfläche:** Im Punktmenü die Zeile „Store-Fassung" mit Name, Preis (im Angebot „statt …") und „ändern";
+   ohne Zuordnung „keine Fassung zugeordnet" bzw. „noch nicht im Store gefragt". „ändern" schließt das Menü und
+   öffnet die Auswahltafel **in der Karte unter dem Store-Preis** (Muster `ZustandTafel`), nicht neben dem Menü
+   wie im Prototyp. Je Fassung Punkt, Name, Preis als Link auf die Produktseite (neuer Tab), „Grundspiel" und
+   „statt …" darunter, Inhaltsliste immer offen; darunter „n Probeversionen ausgeblendet", „automatisch
+   (Grundspiel)" und leise „Adresse von Hand". Ohne Concept-Id steht im Menü gleich das Feld mit Satz, bei PS3
+   und Vita unverändert „Store-Adresse" mit Feld. Dateien: `FassungTafel.tsx`, `fassungen.ts` (Texte, mit
+   Test), `ReleaseMenue.tsx`, `PsnProduktId.tsx`; CSS in `spieldetail.css`.
+6. **CPU:** Zerlegen bis zum letzten Preisblock in Node, Median über 50 Läufe, Stücke zu 4 KB: nachgebaute
+   Seite (14 Blöcke, Preisblock bis 270 KB) **0,9–1,4 ms**, die echte Far-Cry-6-Seite **2,5 ms** (P90 3,1). Nach
+   dem Deploy an `workersInvocationsAdaptive` prüfen.
+
+**Abweichung, offen zur Entscheidung:** „Grundspiel" steht in der Menüzeile erst, nachdem die Liste in dieser
+Ansicht einmal geholt wurde – welche Fassung das Grundspiel ist, weiß nur die Concept-Seite, und das Menü lädt
+nichts (Variante B). Eine gespeicherte Markierung bräuchte eine Spalte.
+
+**Verworfen** (06.12.2026): ein Verweis auf Bündel bei beiden Spielen – er bräuchte die Fassungen aller Concepts
+gespeichert. **Unverändert:** Wird eine gewählte Fassung unkäuflich, löst der Store-Lauf wie bisher übers Concept
+neu auf und nimmt das Grundspiel; die eBay-Suche (7.3) kennt keine Fassung.
 
 #### Befunde aus dem Aufräumen der Käufe ohne Spiel (04.12.2026)
 

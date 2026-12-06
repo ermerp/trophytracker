@@ -29,6 +29,7 @@ import { MARKT_JE_POST } from "../src/sync/markt";
 import { ZEILEN_JE_AUFRUF } from "../src/sync/wunschliste";
 import { spieleNachIgdbSql, spieleNachSchluesselnSql, spieleNachTitelSql } from "../src/db/games";
 import { STORE_JE_POST } from "../src/sync/store";
+import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
 
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
 const HEUTE_UTC = new Date().toISOString().slice(0, 10);
@@ -1677,6 +1678,43 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			env.DB.prepare("DELETE FROM game_event"),
 			env.DB.prepare("DELETE FROM app_setting WHERE key = 'cron_stand' OR key = 'cron_verlauf'"),
 			env.DB.prepare("UPDATE release SET store_geprueft_am = NULL, psn_product_id = NULL, store_price_cents = NULL, store_base_price_cents = NULL, store_befund = NULL, store_produkt_name = NULL"),
+		]);
+	});
+
+	it("misst die Fassungsliste als Route - ein Release, keine Schreibung (Nachtrag 20j-c)", async () => {
+		// Gemessen wird die Route mit einer nachgebauten Concept-Seite, im
+		// Zustand der Produktion: Spiel mit Concept-Id, Release mit Produkt-Id.
+		const release = releaseVon(1);
+		await env.DB.batch([
+			env.DB.prepare("UPDATE game SET store_concept_id = '77' WHERE id = (SELECT game_id FROM release WHERE id = ?)").bind(release),
+			env.DB.prepare("UPDATE release SET psn_product_id = 'EP9999-PPSA99001_00-ERFUNDENGRUND000' WHERE id = ?").bind(release),
+		]);
+		const seite = fassungsSeite("77", [
+			{ id: "EP9999-PPSA99001_00-ERFUNDENGRUND000", name: "Spiel" },
+			{ id: "EP9999-CUSA99001_00-ERFUNDENGRUND000", name: "Spiel" },
+		]);
+		const app = createApp(
+			() => erstellePsnClient(fakeFetch([]).fetch),
+			() => fakeIgdb([[]], { zugang: null }).client,
+			undefined,
+			undefined,
+			() => fakeStore([[/\/concept\//, () => htmlAntwort(seite)]]).client,
+		);
+		const zaehler = zaehlendeDb(env.DB);
+		const antwort = await app.request(`/api/sync/store/${release}/fassungen`, undefined, { ...env, DB: zaehler.db });
+		const messung = { aufrufe: zaehler.aufrufe(), anweisungen: zaehler.anweisungen(), gelesen: zaehler.gelesen(), geschrieben: zaehler.geschrieben() };
+		console.info({ storeFassungen: messung });
+
+		expect(antwort.status).toBe(200);
+		expect(((await antwort.json()) as { liste: { fassungen: unknown[] } }).liste.fassungen.length).toBeGreaterThan(0);
+		expect(messung.aufrufe).toBe(1);
+		expect(messung.anweisungen).toBe(1);
+		expect(messung.gelesen).toBeLessThan(10);
+		expect(messung.geschrieben).toBe(0);
+
+		await env.DB.batch([
+			env.DB.prepare("UPDATE game SET store_concept_id = NULL"),
+			env.DB.prepare("UPDATE release SET psn_product_id = NULL"),
 		]);
 	});
 

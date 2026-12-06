@@ -22,6 +22,7 @@ import { PreisGrenze } from './PreisGrenze'
 import { Preisverlauf } from './Preisverlauf'
 import { spielzeitText } from '../spielzeit'
 import { BesitzKnopf } from './BesitzKnopf'
+import { FassungTafel } from './FassungTafel'
 import { QuellenTafel } from './QuellenTafel'
 import { ReleaseMenue } from './ReleaseMenue'
 import { ZustandTafel } from './ZustandTafel'
@@ -56,6 +57,11 @@ export function ReleaseKarte({
   const [menue, setMenue] = useState(false)
   const [zustand, setZustand] = useState(false)
   const [quellenwahl, setQuellenwahl] = useState(false)
+  const [fassungswahl, setFassungswahl] = useState(false)
+  // Das Grundspiel aus der zuletzt geholten Fassungsliste (20j-c): Erst
+  // danach kann die Zeile im Punktmenü „Grundspiel" sagen – das Menü selbst
+  // lädt nichts.
+  const [grundspielId, setGrundspielId] = useState<string | null | undefined>(undefined)
 
   const disc = r.exemplare.length > 0
   const huelle = r.exemplare.flatMap((e) => e.gleicheHuelle ?? []).filter((h, i, alle) => alle.findIndex((x) => x.spielId === h.spielId) === i)
@@ -131,6 +137,8 @@ export function ReleaseKarte({
               schliessen={() => setMenue(false)}
               tue={tue}
               onLoeschen={onLoeschen}
+              grundspielId={grundspielId}
+              onFassungAendern={() => setFassungswahl(true)}
             />
           )}
         </span>
@@ -271,6 +279,18 @@ export function ReleaseKarte({
             </>
           )}
         </p>
+      )}
+
+      {/* Die Fassungswahl (20j-c) direkt unter dem Store-Preis, zu dem sie
+          gehört – geöffnet aus dem Punktmenü. */}
+      {fassungswahl && (
+        <FassungTafel
+          release={r}
+          laeuft={laeuft}
+          schliessen={() => setFassungswahl(false)}
+          tue={tue}
+          onGrundspiel={setGrundspielId}
+        />
       )}
 
       {/* Die Grenze des Preisalarms (Stufe 20g) unter den Preisen, an denen

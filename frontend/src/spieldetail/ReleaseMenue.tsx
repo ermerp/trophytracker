@@ -1,23 +1,42 @@
 import { DISCQUELLE, DISC_FASSUNGEN, QUELLENTEXT, anfrage } from '../api'
-import { PsnProduktId } from './PsnProduktId'
+import { PsnProduktId, storeAdresseSpeichern } from './PsnProduktId'
+import { menueZeile, ohneListeText } from './fassungen'
 import type { Release } from './typen'
 import { useEscape } from './useEscape'
 
-/** Das Punktmenü des Release: Disc-Fassung, PSN-Id, Entfernen, Löschen. */
+/** Das Punktmenü des Release: Disc-Fassung, Store-Fassung, Entfernen, Löschen. */
 export function ReleaseMenue({
   release: r,
   laeuft,
   schliessen,
   tue,
   onLoeschen,
+  grundspielId,
+  onFassungAendern,
 }: {
   release: Release
   laeuft: boolean
   schliessen: () => void
   tue: (aktion: () => Promise<unknown>, erfolg?: string) => Promise<void>
   onLoeschen: () => void
+  /** Das Grundspiel aus der zuletzt geholten Fassungsliste; undefined: noch nicht geholt. */
+  grundspielId: string | null | undefined
+  /** Öffnet die Auswahltafel der Store-Fassungen (20j-c). */
+  onFassungAendern: () => void
 }) {
   useEscape(schliessen)
+  const zeile = menueZeile(r.psnProductId, r.store, grundspielId)
+  const adressfeld = (
+    <PsnProduktId
+      key={r.psnProductId ?? ''}
+      release={r}
+      laeuft={laeuft}
+      onSpeichern={(wert) => {
+        schliessen()
+        void storeAdresseSpeichern(r.id, wert, tue)
+      }}
+    />
+  )
   return (
     <div className="tafel menuetafel" role="menu">
       {r.trophaeen && (
@@ -59,30 +78,49 @@ export function ReleaseMenue({
         {r.discQuelle && <span className="still"> {DISCQUELLE[r.discQuelle] ?? r.discQuelle}</span>}
       </p>
 
-      <div className="tafelname">Store-Adresse</div>
-      <PsnProduktId
-        key={r.psnProductId ?? ''}
-        release={r}
-        laeuft={laeuft}
-        onSpeichern={(wert) => {
-          schliessen()
-          // Leeren setzt die Zuordnung zurück – und löst danach sofort neu
-          // auf (Stufe 21e). Ohne den zweiten Schritt bliebe die Zeile wegen
-          // der Tagesfrist bis zum nächsten Morgen stumm, und genau das ist
-          // der Weg, mit dem man eine falsche Zuordnung loswird.
-          if (wert === null) {
-            void tue(async () => {
-              await anfrage(`/api/releases/${r.id}`, { methode: 'PATCH', koerper: { psnProductId: null } })
-              return anfrage(`/api/sync/store/${r.id}`, { methode: 'POST', koerper: {} })
-            }, 'Zurückgesetzt und neu aufgelöst.')
-            return
-          }
-          void tue(
-            () => anfrage(`/api/sync/store/${r.id}`, { methode: 'POST', koerper: { adresse: wert } }),
-            'Eingetragen, Preis geholt.',
-          )
-        }}
-      />
+      {/* PS3 und Vita führt der Web-Store nicht (21d): Für sie bleibt das
+          Adressfeld, wie es vor 20j-c für alle stand. */}
+      {r.plattform === 'PS3' || r.plattform === 'PSVITA' ? (
+        <>
+          <div className="tafelname">Store-Adresse</div>
+          {adressfeld}
+        </>
+      ) : r.store !== null && r.store.conceptId === null ? (
+        // Ohne Concept-Id gibt es keine Liste – dann bleibt das Feld (20j-c).
+        <>
+          <div className="tafelname">Store-Fassung</div>
+          <p className="menuezeile">
+            <span className="still">{ohneListeText('ohne_concept')}</span>
+          </p>
+          {adressfeld}
+        </>
+      ) : (
+        <>
+          <div className="tafelname">Store-Fassung</div>
+          <p className="menuezeile">
+            <span className="fassungszeile">
+              {zeile.name !== null && (
+                <>
+                  {zeile.name}
+                  <br />
+                </>
+              )}
+              <span className="still">{zeile.zusatz}</span>
+            </span>
+            <button
+              type="button"
+              className="knopf"
+              disabled={laeuft}
+              onClick={() => {
+                schliessen()
+                onFassungAendern()
+              }}
+            >
+              ändern
+            </button>
+          </p>
+        </>
+      )}
 
       {(r.exemplare.length > 0 || r.digital.some((d) => d.herkunft === 'nutzer')) && (
         <>

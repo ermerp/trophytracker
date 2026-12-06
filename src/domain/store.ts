@@ -327,18 +327,31 @@ export function namensKern(name: string): string {
 		.trim();
 }
 
+/** Traegt die Produkt-Id das Praefix dieser Plattform (`PLATTFORM_PRAEFIX`)? */
+export function aufPlattform(produktId: string, plattform: Plattform): boolean {
+	return (PLATTFORM_PRAEFIX[plattform] ?? []).some((pre) => produktId.includes(`-${pre}`));
+}
+
+/**
+ * Ist das ein Probespiel? Ein Wort aus `PROBE_WOERTER` im Namen, das der
+ * Spieltitel nicht selbst traegt (20j-b). Fuer die Produktwahl und die
+ * Fassungsliste (20j-c) dieselbe Regel.
+ */
+export function probeFilter(spielTitel: string): (p: ProduktRoh) => boolean {
+	const titelMerkmale = probeMerkmale(spielTitel);
+	return (p) => p.name !== null && [...probeMerkmale(p.name)].some((w) => !titelMerkmale.has(w));
+}
+
 export function produktReihe(
 	produkte: readonly ProduktRoh[],
 	spielTitel: string,
 	plattform: Plattform,
 	standardId: string | null,
 ): ProduktRoh[] {
-	const praefixe = PLATTFORM_PRAEFIX[plattform] ?? [];
 	// Probespiele raus, bevor gruppiert wird - es sei denn, der Titel traegt
 	// dasselbe Merkmal (20j-b).
-	const titelMerkmale = probeMerkmale(spielTitel);
-	const keineProbe = (p: ProduktRoh) => p.name === null || [...probeMerkmale(p.name)].every((w) => titelMerkmale.has(w));
-	const kandidaten = produkte.filter((p) => praefixe.some((pre) => p.id.includes(`-${pre}`)) && keineProbe(p));
+	const istProbe = probeFilter(spielTitel);
+	const kandidaten = produkte.filter((p) => aufPlattform(p.id, plattform) && !istProbe(p));
 	const schluessel = vergleichsSchluessel(spielTitel);
 	const gleich = kandidaten.filter((p) => p.name !== null && vergleichsSchluessel(p.name) === schluessel);
 	const verwandt = (p: ProduktRoh) => {
@@ -492,4 +505,138 @@ export function storeAdresse(eingabe: string): StoreAdresse | null {
  */
 export function imPlusKatalog(ctas: readonly CtaRoh[]): boolean {
 	return ctas.some((c) => c.type === PLUS_KATALOG);
+}
+
+/**
+ * Eine Fassung eines Releases im Store, wie das Punktmenue sie zur Wahl
+ * stellt (Nachtrag 20j-c).
+ *
+ * `preis` ist `null`, wenn die Concept-Seite fuer diese Fassung keinen
+ * Kaufknopf nennt (ein reines PS-Plus-Produkt) - die Fassung bleibt trotzdem
+ * in der Liste, denn sie existiert. `inhalt` ist Sonys Inhaltsliste
+ * (`edition.features`); leer heisst "keine Angabe", nicht "nichts enthalten".
+ */
+export type StoreFassung = {
+	produktId: string;
+	name: string | null;
+	preis: StorePreis | null;
+	inhalt: string[];
+	/** Das erste der heutigen `produktReihe` - das, was die Automatik naehme. */
+	grundspiel: boolean;
+};
+
+export type StoreFassungen = {
+	fassungen: StoreFassung[];
+	/** Wie viele Probespiele der Plattform ausgeblendet sind (`PROBE_WOERTER`). */
+	probeversionen: number;
+};
+
+/**
+ * Sammelt aus den Bloecken einer Concept-Seite, was die Fassungsliste
+ * braucht (Nachtrag 20j-c). Rein, ohne Netz - der Leser im Store-Client
+ * reicht jeden Block herein und fragt danach `vollstaendig`.
+ *
+ * **Ein Produkt steht in mehreren Bloecken mit verschiedenen Feldern**
+ * (gemessen am 06.12.2026): Der Concept-Block traegt Liste und Namen, die
+ * Inhaltsliste (`edition.features`) und die Preise aller Fassungen stehen in
+ * einem spaeteren Baustein - bei *Far Cry 6* im Block ab Byte 201 744. Die
+ * Felder werden deshalb zusammengefuehrt, nicht der erste Fund genommen.
+ * Ein Kaufknopf kommt ebenso mehrfach vor, einmal ohne und einmal mit Preis
+ * (Falle 2 in 7.4) - behalten wird der mit Preis.
+ */
+export class FassungsSammler {
+	private concept: { ids: string[]; standardId: string | null } | null = null;
+	private readonly namen = new Map<string, string>();
+	private readonly inhalte = new Map<string, string[]>();
+	/** Nur die Kaufknoepfe aller Bloecke, als ein zusammengefuehrter Cache - fuer `ctasAus`. */
+	private readonly knoepfe: CacheRoh = {};
+	private readonly istProbe: (p: ProduktRoh) => boolean;
+
+	constructor(
+		private readonly spielTitel: string,
+		private readonly plattform: Plattform,
+	) {
+		this.istProbe = probeFilter(spielTitel);
+	}
+
+	aufnehmen(daten: unknown): void {
+		const cache = cacheVon(daten);
+		if (!cache) return;
+		if (this.concept === null) {
+			const block = istConceptBlock(daten);
+			if (block) {
+				this.concept = {
+					ids: produkteAus(block.cache, block.concept).map((p) => p.id),
+					standardId: standardProdukt(block.concept),
+				};
+			}
+		}
+		for (const [schluessel, wert] of Object.entries(cache)) {
+			if (schluessel.startsWith("Product:")) {
+				const id = schluessel.slice("Product:".length);
+				const p = wert as { name?: unknown; edition?: { features?: unknown } | null } | null;
+				if (typeof p?.name === "string" && !this.namen.has(id)) this.namen.set(id, p.name);
+				const features = p?.edition?.features;
+				if (Array.isArray(features) && features.length > 0 && !this.inhalte.has(id)) {
+					this.inhalte.set(id, features.filter((f): f is string => typeof f === "string"));
+				}
+			} else if (schluessel.startsWith("GameCTA:")) {
+				const mitPreis = typeof (wert as CtaRoh | null)?.price?.basePriceValue === "number";
+				if (mitPreis || !(schluessel in this.knoepfe)) this.knoepfe[schluessel] = wert;
+			}
+		}
+	}
+
+	private produkte(): ProduktRoh[] {
+		return (this.concept?.ids ?? []).map((id) => ({ id, name: this.namen.get(id) ?? null }));
+	}
+
+	private kaufpreis(produktId: string): StorePreis | null {
+		return kaufpreisAus(ctasAus(this.knoepfe, produktId));
+	}
+
+	/**
+	 * Ist alles da? Der Concept-Block ist gesehen, und jede Fassung der
+	 * Plattform - ohne Probespiele - hat einen Kaufpreis. Eine Fassung ohne
+	 * Kaufknopf (ein reines PS-Plus-Produkt) haelt den Leser bis zum
+	 * Seitenende oder zur Lesegrenze auf; das ist der seltene Fall.
+	 */
+	vollstaendig(): boolean {
+		if (this.concept === null) return false;
+		return this.produkte()
+			.filter((p) => aufPlattform(p.id, this.plattform) && !this.istProbe(p))
+			.every((p) => this.kaufpreis(p.id) !== null);
+	}
+
+	/**
+	 * Die Fassungen des Releases - `null`, solange kein Concept-Block gesehen
+	 * ist (dann war die Seite nicht lesbar).
+	 *
+	 * **Reihenfolge:** das Grundspiel vorn (Entscheidung vom 06.12.2026), danach
+	 * nach Grundpreis aufsteigend, ohne Kaufpreis zuletzt. Der Grundpreis und
+	 * nicht der Kaufpreis, damit ein Sale die Liste nicht umsortiert; nicht
+	 * `edition.ordering`, weil das bei der Haelfte fehlt und bei *Far Cry 6*
+	 * die teuerste Fassung zuerst nennt.
+	 */
+	fassungen(): StoreFassungen | null {
+		if (this.concept === null) return null;
+		const eigene = this.produkte().filter((p) => aufPlattform(p.id, this.plattform));
+		const ohneProbe = eigene.filter((p) => !this.istProbe(p));
+		const grundId = produktReihe(this.produkte(), this.spielTitel, this.plattform, this.concept.standardId)[0]?.id ?? null;
+		const fassungen = ohneProbe.map(
+			(p): StoreFassung => ({
+				produktId: p.id,
+				name: p.name,
+				preis: this.kaufpreis(p.id),
+				inhalt: this.inhalte.get(p.id) ?? [],
+				grundspiel: p.id === grundId,
+			}),
+		);
+		const rang = (f: StoreFassung) => (f.grundspiel ? 0 : 1);
+		const grund = (f: StoreFassung) => f.preis?.grundpreisCents ?? Number.POSITIVE_INFINITY;
+		fassungen.sort(
+			(a, b) => rang(a) - rang(b) || grund(a) - grund(b) || (a.name ?? "").localeCompare(b.name ?? "", "de"),
+		);
+		return { fassungen, probeversionen: eigene.length - ohneProbe.length };
+	}
 }

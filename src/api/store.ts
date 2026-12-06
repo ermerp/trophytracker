@@ -277,6 +277,35 @@ export const storeRoutes = new Hono<AppEnv>()
 	})
 
 	/**
+	 * Die Fassungen eines Releases im Store, zur Wahl im Punktmenue
+	 * (Nachtrag 20j-c). **Schreibt nichts** - gewaehlt wird ueber
+	 * `POST /store/:releaseId` mit der Produkt-Id, zurueckgesetzt ueber
+	 * den bestehenden Weg (leeren, neu aufloesen). Keine Rohablage: Die Seite
+	 * ist jederzeit wiederholbar (CLAUDE.md, drei Merkmale).
+	 *
+	 * Ein Fremdabruf (die Concept-Seite) und eine Leseabfrage (`eines`).
+	 * `liste: null` heisst "keine Liste, das Adressfeld zeigen", `grund` sagt
+	 * warum: PS3 und Vita fuehrt der Web-Store nicht (`OHNE_WEBSTORE`), ohne
+	 * Concept-Id gibt es nichts zu fragen, und `fehlt` ist eine Concept-Seite,
+	 * die der deutsche Store nicht kennt (302). Ein Store, der nicht oder
+	 * unlesbar antwortet, ist ein 502 - die gespeicherte Wahl bleibt.
+	 */
+	.get("/store/:releaseId{[0-9]+}/fassungen", async (c) => {
+		const ziel = await c.var.repos.store.eines(Number(c.req.param("releaseId")));
+		if (ziel === null) return c.json({ fehler: "Release nicht gefunden." }, 404);
+		if (OHNE_WEBSTORE.includes(ziel.plattform)) return c.json({ liste: null, grund: "plattform" });
+		if (ziel.conceptId === null) return c.json({ liste: null, grund: "ohne_concept" });
+		try {
+			const aus = await c.var.store.holeFassungen(ziel.conceptId, ziel.titel, ziel.plattform);
+			if (aus === "fehlt") return c.json({ liste: null, grund: "fehlt" });
+			if (aus === null) return c.json({ fehler: "Die Store-Seite war nicht lesbar." }, 502);
+			return c.json({ liste: aus, gewaehlt: ziel.produktId });
+		} catch (fehler) {
+			return c.json({ fehler: meldungFuer(fehler) }, 502);
+		}
+	})
+
+	/**
 	 * Die Eintraege, bei denen Nachpflege etwas bringt - fuer die Liste in
 	 * den Einstellungen und die Zeile an der Glocke.
 	 */

@@ -140,3 +140,65 @@ export function fakeStore(seiten: Array<[RegExp, () => Response]>): { client: St
 export function storeOhne(): StoreClient {
 	return fakeStore([[/store\.playstation\.com/, () => htmlAntwort("", 302)]]).client;
 }
+
+/** Eine Fassung auf einer nachgebauten Concept-Seite (Nachtrag 20j-c). */
+export type FakeFassung = {
+	id: string;
+	name: string | null;
+	grundCents?: number;
+	preisCents?: number;
+	/** Nur ein PS-Plus-Knopf, kein Kauf. */
+	ohneKauf?: boolean;
+	/** `edition.features`; `undefined` laesst das Feld ganz weg. */
+	inhalt?: string[];
+};
+
+/**
+ * Eine Concept-Seite in der Form vom 06.12.2026: vorn ein Block nur mit dem
+ * Namen, dann der Concept-Block mit Produktliste und Namen (Knoepfe dort
+ * OHNE Preis), dann Fuellung, dann der Editions-Baustein mit Inhaltslisten
+ * und Preisen aller Fassungen - die Produkte dort ohne Namen, damit der
+ * Sammler zusammenfuehren muss -, danach der Rest der Seite.
+ */
+export function fassungsSeite(
+	conceptId: string,
+	fassungen: FakeFassung[],
+	optionen: { standard?: string; zwischen?: number; nachher?: number } = {},
+): string {
+	const fuellung = (n: number) => "<div>x</div>".repeat(Math.floor(n / 12));
+	const conceptCache: Record<string, unknown> = {
+		[`Concept:${conceptId}`]: {
+			id: conceptId,
+			__typename: "Concept",
+			defaultProduct: { __ref: `Product:${optionen.standard ?? fassungen[0]?.id}` },
+			products: fassungen.map((f) => ({ __ref: `Product:${f.id}` })),
+		},
+	};
+	for (const f of fassungen) {
+		conceptCache[`Product:${f.id}`] = { id: f.id, __typename: "Product", name: f.name, edition: { name: "" } };
+		const [k, v] = ctaEintrag({ typ: "ADD_TO_CART", produktId: f.id, ohnePreis: true });
+		conceptCache[k] = v;
+	}
+	const editionen: Record<string, unknown> = {};
+	for (const f of fassungen) {
+		editionen[`Product:${f.id}`] = {
+			id: f.id,
+			__typename: "Product",
+			edition: { __typename: "ProductEdition", name: "", ...(f.inhalt === undefined ? {} : { features: f.inhalt }), type: "STANDARD" },
+		};
+		const cta = f.ohneKauf
+			? ctaEintrag({ typ: "UPSELL_PS_PLUS_GAME_CATALOG", produktId: f.id, preisCents: 0, grundCents: f.grundCents ?? 1999, marke: ["PS_PLUS"] })
+			: ctaEintrag({ typ: "ADD_TO_CART", produktId: f.id, grundCents: f.grundCents, preisCents: f.preisCents });
+		editionen[cta[0]] = cta[1];
+	}
+	return (
+		`<!doctype html><html><body>${fuellung(10_000)}` +
+		block({ conceptId }, { [`Concept:${conceptId}`]: { id: conceptId, __typename: "Concept" } }) +
+		block({ conceptId }, conceptCache) +
+		fuellung(optionen.zwischen ?? 0) +
+		block({ conceptId }, editionen) +
+		fuellung(optionen.nachher ?? 0) +
+		block({ conceptId }, { [`Concept:${conceptId}`]: { id: conceptId, __typename: "Concept", name: "Ende" } }) +
+		"</body></html>"
+	);
+}
