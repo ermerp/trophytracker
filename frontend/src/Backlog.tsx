@@ -177,7 +177,7 @@ export function Backlog() {
                   <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'backlog' })}>ins Backlog</button>
                   <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'todo' })}>auf To-Do</button>
                   {wunschAnbieten(k) && (
-                    <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'wunsch' })}>Auf die Wunschliste</button>
+                    <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'wunsch' })}>auf die Wunschliste</button>
                   )}
                   <button type="button" className="klein" disabled={laeuft} onClick={() => uebernehmen(k, { art: 'backlog', status: 'verworfen' })}>nicht vorgesehen</button>
                   <button
