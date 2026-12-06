@@ -1,7 +1,7 @@
 import type { Repositories } from "../db";
 import type { ZuPruefen } from "../db/store";
 import { storeConceptIds } from "../domain/igdb";
-import { OHNE_WEBSTORE, produktReihe, type StoreBefund, type StoreErgebnis } from "../domain/store";
+import { ergebnisAusFassungen, OHNE_WEBSTORE, produktReihe, type StoreBefund, type StoreErgebnis, type StoreFassungen } from "../domain/store";
 import type { IgdbClient } from "../igdb/client";
 import { StoreAbrufError, type StoreClient } from "../psn/store";
 
@@ -212,6 +212,14 @@ async function portion(
 	};
 }
 
+/**
+ * Die Fassungslisten eines Laufs, je Concept, Plattform und Titel (Nachtrag
+ * 20j-d). Je Plattform, weil der Leser abbricht, sobald jede Fassung DIESER
+ * Plattform einen Preis hat - bei einem Cross-Gen-Titel kostet das eine
+ * Concept-Seite je Release, so viele Anfragen wie vorher die Produktseiten.
+ */
+export type FassungsPuffer = Map<string, StoreFassungen | "fehlt" | null>;
+
 /** Was die Pruefung EINES Releases ergab - geschrieben wird erst danach. */
 export type ZielAusgang = { anfragen: number } & (
 	| { art: "preis"; ergebnis: StoreErgebnis }
@@ -230,12 +238,24 @@ export type ZielAusgang = { anfragen: number } & (
  *
  * `hoechstens` begrenzt die Anfragen dieses Releases; die Action hat keine
  * Grenze je Aufruf und gibt `Infinity`.
+ *
+ * **Hoehere Fassung (Nachtrag 20j-d) nur mit `fassungsPuffer`**, also nur in
+ * der Action: Mit Produkt- UND Concept-Id liest sie statt der Produktseite die
+ * Concept-Seite (`holeFassungen`) und nimmt den Preis nach `geltendeFassung`.
+ * Der Einzelabruf im Worker gibt keinen Puffer und liest wie bisher nur die
+ * Produktseite - die Concept-Seite bis 384 KB kostete die Fassungsroute in der
+ * Produktion schon 6-12 ms CPU (06.12.2026), zwei Seiten in einem Aufruf waeren
+ * mehr. Dort gilt bis zum naechsten Lauf der Preis der eigenen Fassung.
+ * Rueckfall auf die Produktseite, wenn die Concept-Seite fehlt (302), nicht
+ * lesbar ist oder die eigene Fassung dort keinen Kaufpreis hat (dann kann es
+ * ein `nur_katalog` sein, und das liest nur die Produktseite).
  */
 export async function pruefeZiel(
 	store: StoreClient,
 	ziel: ZuPruefen,
 	conceptPuffer: Map<string, Awaited<ReturnType<StoreClient["holeConcept"]>>>,
 	hoechstens = Number.POSITIVE_INFINITY,
+	fassungsPuffer?: FassungsPuffer,
 ): Promise<ZielAusgang> {
 	// PS3 und Vita: Befund ohne einen einzigen Abruf (21d). Der Web-Store
 	// fuehrt fuer sie keine Produktseiten mehr - dreifach gemessen am
@@ -249,6 +269,21 @@ export async function pruefeZiel(
 	// PS-Plus-Katalog liegen, und das soll nicht verlorengehen (21e).
 	let nurKatalog = false;
 	try {
+		// 0. In der Action: die Concept-Seite mit allen Fassungen (20j-d).
+		if (ziel.produktId !== null && ziel.conceptId !== null && fassungsPuffer !== undefined) {
+			const schluessel = `${ziel.conceptId}|${ziel.plattform}|${ziel.titel}`;
+			let liste = fassungsPuffer.get(schluessel);
+			if (liste === undefined) {
+				liste = await store.holeFassungen(ziel.conceptId, ziel.titel, ziel.plattform);
+				anfragen++;
+				fassungsPuffer.set(schluessel, liste);
+			}
+			if (liste !== null && liste !== "fehlt") {
+				const ergebnis = ergebnisAusFassungen(liste.fassungen, ziel.produktId);
+				if (ergebnis) return { art: "preis", ergebnis, anfragen };
+			}
+		}
+
 		// 1. Eine bekannte Produkt-Id ist der billige Weg: eine Anfrage.
 		if (ziel.produktId !== null) {
 			const ergebnis = await store.holePreis(ziel.produktId);

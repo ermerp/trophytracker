@@ -745,3 +745,17 @@
   margin: 0;
 }
 
+
+/* --- Store-Preis im Spieldetail (Nachtrag 20j-d) ------------------------
+   „Digital:" vorn, alles Weitere mit hängendem Einzug darunter – bei einer
+   höheren Fassung zwei Zeilen (Variante D, am Prototyp entschieden).
+   Beträge brechen nie mitten um. */
+.storezeile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--a1);
+}
+
+.storezeile .betrag {
+  white-space: nowrap;
+}

@@ -192,7 +192,7 @@ describe("Preisalarm in der Markt-Route", () => {
 	it("eine neuere Meldung nimmt dem Haken das Angebot im Spieldetail", async () => {
 		await release(1);
 		const r = repos();
-		const neu = { releaseId: 1, kanal: "gebraucht" as const, art: "tief" as const, reihe: "markt" as const, preisCents: 800, vorherCents: 1000, ebayItemId: null, ersetzt: null };
+		const neu = { releaseId: 1, kanal: "gebraucht" as const, art: "tief" as const, reihe: "markt" as const, preisCents: 800, vorherCents: 1000, ebayItemId: null, fassungName: null, ersetzt: null };
 		await r.preisalarm.schreibAnweisung(neu).run();
 		const { results } = await env.DB.prepare("SELECT id FROM preis_alarm").all<{ id: number }>();
 		await r.preisalarm.quittieren(results[0]!.id);
@@ -204,7 +204,7 @@ describe("Preisalarm in der Markt-Route", () => {
 	it("eine neuere offene Meldung sperrt das Zuruecknehmen, statt am Index zu scheitern", async () => {
 		await release(1);
 		const r = repos();
-		const neu = { releaseId: 1, kanal: "gebraucht" as const, art: "tief" as const, reihe: "markt" as const, preisCents: 800, vorherCents: 1000, ebayItemId: null, ersetzt: null };
+		const neu = { releaseId: 1, kanal: "gebraucht" as const, art: "tief" as const, reihe: "markt" as const, preisCents: 800, vorherCents: 1000, ebayItemId: null, fassungName: null, ersetzt: null };
 		await r.preisalarm.schreibAnweisung(neu).run();
 		const { results } = await env.DB.prepare("SELECT id FROM preis_alarm").all<{ id: number }>();
 		const erste = results[0]!.id;
@@ -247,7 +247,7 @@ describe("Hoechstens eine offene Meldung je Release und Kanal", () => {
 	it("eine zweite neue Meldung laeuft ins Leere, statt den Batch scheitern zu lassen", async () => {
 		await release(1);
 		const r = repos();
-		const neu = { releaseId: 1, kanal: "gebraucht" as const, art: "tief" as const, reihe: "markt" as const, preisCents: 800, vorherCents: 1000, ebayItemId: null, ersetzt: null };
+		const neu = { releaseId: 1, kanal: "gebraucht" as const, art: "tief" as const, reihe: "markt" as const, preisCents: 800, vorherCents: 1000, ebayItemId: null, fassungName: null, ersetzt: null };
 		await env.DB.batch([r.preisalarm.schreibAnweisung(neu), r.preisalarm.schreibAnweisung({ ...neu, preisCents: 700 })]);
 		expect(await alarme()).toMatchObject([{ preis_cents: 800 }]);
 		// Nach dem Quittieren darf eine neue entstehen.

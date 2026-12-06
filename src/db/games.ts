@@ -187,6 +187,11 @@ export type SpielDetail = {
 		store_is_sale: number | null;
 		store_plus: number | null;
 		store_produkt_name: string | null;
+		/** Hoehere Fassung, deren Preis gilt (20j-d); alle drei null, wenn die eigene gilt. */
+		store_hoeher_id: string | null;
+		store_hoeher_name: string | null;
+		store_eigen_cents: number | null;
+		store_eigen_grundspiel: number | null;
 		store_befund: string | null;
 		store_geprueft_am: string | null;
 		preis_cents: number | null;
@@ -832,6 +837,7 @@ aeenliste haengt
 					"r.psn_product_id, r.markt_geprueft_am, r.markt_rohangebote, " +
 					"r.store_price_cents, r.store_base_price_cents, r.store_is_sale, r.store_plus, " +
 					"r.store_produkt_name, r.store_befund, r.store_geprueft_am, " +
+					"r.store_hoeher_id, r.store_hoeher_name, r.store_eigen_cents, r.store_eigen_grundspiel, " +
 					"t.np_communication_id, t.title_name, t.icon_url, t.progress_pct, " +
 					"t.defined_bronze, t.defined_silver, t.defined_gold, t.defined_platinum, " +
 					"t.earned_bronze, t.earned_silver, t.earned_gold, t.earned_platinum, t.last_played_at, " +

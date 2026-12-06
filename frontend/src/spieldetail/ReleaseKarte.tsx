@@ -15,7 +15,7 @@ import {
 } from '../api'
 import { PlattformChip, TrophaeenStufen, zustandsFarbe } from '../SpielTeile'
 import { Preis } from '../Preis'
-import { StorePreis } from '../StorePreis'
+import { StoreZeile } from './StoreZeile'
 import { Trophaeenliste } from '../Trophaeenliste'
 import { Zeichen } from '../Symbole'
 import { PreisGrenze } from './PreisGrenze'
@@ -245,37 +245,37 @@ export function ReleaseKarte({
           Fassung trotzdem noch kaufen wollen – und bei einem Titel ohne Disc
           ist das hier der einzige Preis. Nie mit dem Gebrauchtpreis zu einem
           Wert verrechnet (Abschnitt 6). */}
-      {r.store && (
+      {r.store && r.store.preisCents !== null && (
+        <StoreZeile
+          store={{
+            preisCents: r.store.preisCents,
+            grundpreisCents: r.store.grundpreisCents,
+            imAngebot: r.store.imAngebot,
+            imPlusKatalog: r.store.imPlusKatalog,
+            produktName: produktNameAbweichend(r.store.produktName, spiel.titel),
+            produktId: r.store.produktId,
+          }}
+          hoeher={r.store.hoeher}
+          eigenerName={r.store.produktName}
+          titel={spiel.titel}
+        />
+      )}
+      {r.store && r.store.preisCents === null && (
         <p className="still">
-          {r.store.preisCents !== null ? (
-            <StorePreis
-              store={{
-                preisCents: r.store.preisCents,
-                grundpreisCents: r.store.grundpreisCents,
-                imAngebot: r.store.imAngebot,
-                imPlusKatalog: r.store.imPlusKatalog,
-                produktName: produktNameAbweichend(r.store.produktName, spiel.titel),
-                produktId: r.store.produktId,
-              }}
-            />
-          ) : (
+          {storeBefundText(r.store.befund, r.store.geprueftAm, r.store.imPlusKatalog)}
+          {/* Nur beim regionalen Fall: Der Titel existiert, bloß nicht
+              hier. Der Preis dort steht in Pfund und bleibt deshalb weg
+              – gezeigt wird der Weg, nicht eine zweite Währung. */}
+          {r.store.befund === 'regional' && storeUrlAndereRegion(r.store.conceptId) !== null && (
             <>
-              {storeBefundText(r.store.befund, r.store.geprueftAm, r.store.imPlusKatalog)}
-              {/* Nur beim regionalen Fall: Der Titel existiert, bloß nicht
-                  hier. Der Preis dort steht in Pfund und bleibt deshalb weg
-                  – gezeigt wird der Weg, nicht eine zweite Währung. */}
-              {r.store.befund === 'regional' && storeUrlAndereRegion(r.store.conceptId) !== null && (
-                <>
-                  <br />
-                  <a
-                    href={storeUrlAndereRegion(r.store.conceptId) ?? undefined}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    im britischen Store ansehen
-                  </a>
-                </>
-              )}
+              <br />
+              <a
+                href={storeUrlAndereRegion(r.store.conceptId) ?? undefined}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                im britischen Store ansehen
+              </a>
             </>
           )}
         </p>
@@ -300,7 +300,7 @@ export function ReleaseKarte({
       {/* Der Verlauf beider Kanäle, zugeklappt (Stufe 20f). Er steht direkt
           unter den Preisen, zu denen er gehört, und lädt erst beim Öffnen:
           225 von 490 Releases haben gar keine Punkte (11.10.2026). */}
-      <Preisverlauf releaseId={r.id} />
+      <Preisverlauf releaseId={r.id} titel={spiel.titel} />
 
       {zustand && (
         <ZustandTafel

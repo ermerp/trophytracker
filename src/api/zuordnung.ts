@@ -520,6 +520,21 @@ export const gameRoutes = new Hono<AppEnv>()
 								produktName: r.store_produkt_name,
 								produktId: r.psn_product_id,
 								conceptId: detail.spiel.store_concept_id,
+								/**
+								 * Die hoehere Fassung, deren Preis oben steht (20j-d) -
+								 * null, wenn die eigene gilt. `eigenCents` ist der
+								 * aktuelle Preis der eigenen, `eigenGrundspiel` ob sie
+								 * das automatische Grundspiel ist (null: unbekannt).
+								 */
+								hoeher:
+									r.store_hoeher_id === null || r.store_eigen_cents === null
+										? null
+										: {
+												produktId: r.store_hoeher_id,
+												name: r.store_hoeher_name,
+												eigenCents: r.store_eigen_cents,
+												eigenGrundspiel: r.store_eigen_grundspiel === null ? null : r.store_eigen_grundspiel === 1,
+											},
 							},
 				/**
 				 * Preisalarm (Stufe 20g): nur bei offener Absicht - die Grenze

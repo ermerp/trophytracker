@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { alsDatum, anfrage, datumMitJahr, euro, kurzesDatum } from '../api'
 import { Zeichen } from '../Symbole'
+import { fassungKurzname } from './hoeherefassung'
 
 /**
  * Der Preisverlauf eines Release als Diagramm (Stufe 20f, Abschnitt 6).
@@ -29,7 +30,8 @@ import { Zeichen } from '../Symbole'
  */
 
 type Reihe = 'haendler' | 'markt' | 'store'
-type Punkt = { reihe: Reihe; stand: string; preisCents: number; quelle: string }
+/** `fassung`: Name der höheren Store-Fassung, deren Preis der Punkt ist (20j-d) – sonst null. */
+type Punkt = { reihe: Reihe; stand: string; preisCents: number; quelle: string; fassung: string | null }
 type Antwort = { bis: string; punkte: Punkt[] }
 
 const NAME: Record<Reihe, string> = { haendler: 'Händler', markt: 'Markt', store: 'Store' }
@@ -233,7 +235,7 @@ function Diagramm({
   )
 }
 
-export function Preisverlauf({ releaseId }: { releaseId: number }) {
+export function Preisverlauf({ releaseId, titel }: { releaseId: number; titel: string }) {
   const [offen, setOffen] = useState(false)
   const [daten, setDaten] = useState<Antwort | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
@@ -292,7 +294,12 @@ export function Preisverlauf({ releaseId }: { releaseId: number }) {
             <p className="wertzeile">
               <span className={`preis r-${zeigen.reihe}`}>{euro(zeigen.preisCents)}</span>
               <span className={`reihename r-${zeigen.reihe}`}>{NAME[zeigen.reihe]}</span>
-              <span className="wann">{datumMitJahr(zeigen.stand)}</span>
+              <span className="wann">
+                {datumMitJahr(zeigen.stand)}
+                {/* Ein Punkt einer höheren Fassung nennt sie beim Antippen
+                    (20j-d) – die Linie selbst bekommt keine Markierung. */}
+                {zeigen.fassung !== null && fassungKurzname(zeigen.fassung, titel) !== '' && ` · ${fassungKurzname(zeigen.fassung, titel)}`}
+              </span>
             </p>
           )}
           <div className="preisflaeche" ref={flaeche}>

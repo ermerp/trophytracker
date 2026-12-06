@@ -81,10 +81,24 @@ export type AlarmLage = {
 	entfallen?: Partial<Record<AlarmKanal, Omit<OffeneMeldung, "ebayItemId">>>;
 	/** Wann zuletzt eine Grenz-Meldung entstand (gleich welcher Zustand), oder null. */
 	letzteGrenzeAm: string | null;
+	/**
+	 * Traegt schon ein frueherer Store-Punkt eine Produkt-Id (Nachtrag 20j-d)?
+	 * Nein heisst: Alle Punkte stammen aus der Zeit vor Migration 0046 - der
+	 * Lauf ist der erste nach dem Deploy. Fehlt das Feld, gilt "ja".
+	 */
+	storeMitProdukt?: boolean;
 };
 
-/** Ein neuer Preis aus dem Lauf, je Reihe. */
-export type NeuerPreis = { reihe: AlarmReihe; preisCents: number; ebayItemId: string | null };
+/**
+ * Ein neuer Preis aus dem Lauf, je Reihe. `fassung` ist gesetzt, wenn der
+ * Store-Preis von einer hoeheren Fassung stammt (Nachtrag 20j-d).
+ */
+export type NeuerPreis = {
+	reihe: AlarmReihe;
+	preisCents: number;
+	ebayItemId: string | null;
+	fassung?: { name: string | null } | null;
+};
 
 /** Was zu schreiben ist: eine neue Meldung oder eine tiefere fuer die offene. */
 export type AlarmSchreiben = {
@@ -95,6 +109,8 @@ export type AlarmSchreiben = {
 	preisCents: number;
 	vorherCents: number;
 	ebayItemId: string | null;
+	/** Der Name der hoeheren Fassung, deren Preis gemeldet wird (20j-d) - sonst null. */
+	fassungName: string | null;
 	/** Id der offenen Meldung, die tiefer wird - sonst null: neue Meldung. */
 	ersetzt: number | null;
 };
@@ -144,6 +160,12 @@ export function alarmPruefen(
 
 	// --- Allzeittief, je Reihe -------------------------------------------
 	for (const n of eigene) {
+		// Einmaliges Abfangen (20j-d): Stammt der Preis von einer hoeheren
+		// Fassung und traegt noch kein frueherer Punkt eine Produkt-Id, ist das
+		// der erste Lauf nach dem Deploy - die alten Punkte sind die der eigenen
+		// Fassung, und ein Sale der teureren waere kein Allzeittief, sondern
+		// ein Wechsel der Reihe. Ab dem zweiten Lauf normal. Die Grenze gilt.
+		if (n.fassung && lage.storeMitProdukt === false) continue;
 		const bisher = lage.punkte[n.reihe] ?? [];
 		if (bisher.length + 1 < MINDEST_PUNKTE) continue;
 		const erster = Math.min(...bisher.map((p) => ms(p.am)));
@@ -151,7 +173,14 @@ export function alarmPruefen(
 		const tief = Math.min(...bisher.map((p) => p.preisCents));
 		// Ganzzahlig verglichen: 10 % genau ist ein Treffer.
 		if (n.preisCents * 10 > tief * 9) continue;
-		kandidaten.push({ art: "tief", reihe: n.reihe, preisCents: n.preisCents, vorherCents: tief, ebayItemId: n.ebayItemId });
+		kandidaten.push({
+			art: "tief",
+			reihe: n.reihe,
+			preisCents: n.preisCents,
+			vorherCents: tief,
+			ebayItemId: n.ebayItemId,
+			fassungName: n.fassung?.name ?? null,
+		});
 	}
 
 	// --- Grenze, ueber den tiefsten Preis des Kanals -----------------------
@@ -170,7 +199,14 @@ export function alarmPruefen(
 			// gesetzt und damit scharf, auch wenn der Preis schon darunter lag.
 			const neuGesetzt = lage.letzteGrenzeAm === null || (lage.grenzeAm !== null && lage.letzteGrenzeAm < lage.grenzeAm);
 			if (vorherDarueber || neuGesetzt) {
-				kandidaten.push({ art: "grenze", reihe: tiefster.reihe, preisCents: tiefster.preisCents, vorherCents: grenze, ebayItemId: tiefster.ebayItemId });
+				kandidaten.push({
+					art: "grenze",
+					reihe: tiefster.reihe,
+					preisCents: tiefster.preisCents,
+					vorherCents: grenze,
+					ebayItemId: tiefster.ebayItemId,
+					fassungName: tiefster.fassung?.name ?? null,
+				});
 			}
 		}
 	}
@@ -190,6 +226,7 @@ export function alarmPruefen(
 		preisCents: aktuell.preisCents,
 		vorherCents,
 		ebayItemId: aktuell.ebayItemId,
+		fassungName: aktuell.fassung?.name ?? null,
 		releaseId: lage.releaseId,
 		kanal,
 		ersetzt,

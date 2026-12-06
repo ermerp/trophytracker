@@ -152,6 +152,7 @@ describe("alarmPruefen - eine offene Meldung folgt dem Preis (06.11.2026)", () =
 			preisCents: 760,
 			vorherCents: 1000,
 			ebayItemId: "neu",
+			fassungName: null,
 			releaseId: lage().releaseId,
 			kanal: "gebraucht",
 			ersetzt: 3,
@@ -235,5 +236,36 @@ describe("alarmPruefen - Grenze", () => {
 	it("Grenze und Allzeittief zugleich: eine Meldung, bei Gleichstand das Tief", () => {
 		const l = lage({ grenzeCents: 1000, grenzeAm: "2026-11-05 10:00:00", punkte: { markt: reihe([40, 1000], [20, 950]) } });
 		expect(alarmPruefen(l, "gebraucht", unter, JETZT)).toMatchObject({ art: "tief", preisCents: 795 });
+	});
+});
+
+describe("alarmPruefen - hoehere Store-Fassung (Nachtrag 20j-d)", () => {
+	// Ein Release ohne Disc alarmiert ueber den Store; die alten Punkte sind
+	// die der eigenen Fassung (79,99), der Sale der Deluxe kostet 59,39.
+	const store = (teil: Partial<AlarmLage> = {}) =>
+		lage({ disc: "nein", hatGebrauchtreihe: false, punkte: { store: reihe([60, 7999], [30, 7999]) }, ...teil });
+	const deluxe = [{ reihe: "store" as const, preisCents: 5939, ebayItemId: null, fassung: { name: "Spiel Digital Deluxe Edition" } }];
+
+	it("meldet beim ersten Lauf nach dem Deploy kein Allzeittief - kein alter Punkt traegt eine Produkt-Id", () => {
+		expect(alarmPruefen(store({ storeMitProdukt: false }), "store", deluxe, JETZT)).toBeNull();
+	});
+
+	it("meldet ab dem zweiten Lauf normal und nennt die Fassung", () => {
+		expect(alarmPruefen(store({ storeMitProdukt: true }), "store", deluxe, JETZT)).toMatchObject({
+			art: "tief",
+			preisCents: 5939,
+			vorherCents: 7999,
+			fassungName: "Spiel Digital Deluxe Edition",
+		});
+	});
+
+	it("faengt nur die hoehere Fassung ab - die eigene meldet auch beim ersten Lauf", () => {
+		const eigene = [{ reihe: "store" as const, preisCents: 5939, ebayItemId: null }];
+		expect(alarmPruefen(store({ storeMitProdukt: false }), "store", eigene, JETZT)).toMatchObject({ art: "tief", fassungName: null });
+	});
+
+	it("faengt die Grenze nicht ab", () => {
+		const a = alarmPruefen(store({ storeMitProdukt: false, grenzeCents: 6000, grenzeAm: "2026-10-01 00:00:00" }), "store", deluxe, JETZT);
+		expect(a).toMatchObject({ art: "grenze", preisCents: 5939, vorherCents: 6000, fassungName: "Spiel Digital Deluxe Edition" });
 	});
 });

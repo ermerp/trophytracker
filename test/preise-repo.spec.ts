@@ -183,3 +183,59 @@ describe("GET /api/releases/:id/preise", () => {
 		expect(antwort.status).toBe(400);
 	});
 });
+
+describe("Store-Punkte vor dem letzten Zuordnungswechsel (Entscheidung vom 06.12.2026)", () => {
+	beforeEach(async () => {
+		for (const t of ["price_snapshot", "preis_alarm", "plan_entry", "game_event", "release", "game"]) {
+			await env.DB.prepare(`DELETE FROM ${t}`).run();
+		}
+		await release(1, "Resident Evil 2");
+	});
+
+	const wechsel = async (am: string, feld = "psn_product_id") =>
+		await env.DB.prepare(
+			"INSERT INTO game_event (release_id, source, label, kind, field, occurred_at) VALUES (1, 'nutzer', 'x', 'release_geaendert', ?, ?)",
+		)
+			.bind(feld, am)
+			.run();
+	const store = (preis: number, am: string) => punkt(1, { channel: "psn_store", preis, am, quelle: "psn" });
+	const preise = async () => (await repos().preise.verlauf(1)).map((p) => p.preisCents);
+
+	it("blendet einen Store-Punkt vor dem Wechsel aus, ohne ihn zu loeschen", async () => {
+		await store(25, vor(9, "22:22:10"));
+		await wechsel(vor(0, "10:49:03"));
+		await store(1999, vor(0, "10:49:04"));
+		expect(await preise()).toEqual([1999]);
+		const { n } = (await env.DB.prepare("SELECT COUNT(*) AS n FROM price_snapshot").first<{ n: number }>())!;
+		expect(n).toBe(2);
+	});
+
+	it("laesst einen Punkt aus derselben Sekunde wie der Wechsel stehen - er entstand im selben Batch", async () => {
+		await wechsel(vor(9, "22:22:10"));
+		await store(25, vor(9, "22:22:10"));
+		expect(await preise()).toEqual([25]);
+	});
+
+	it("zeigt ohne Wechsel-Ereignis alles - auch wenn andere Felder geaendert wurden", async () => {
+		await store(25, vor(9));
+		await wechsel(vor(0), "physical_release_status");
+		await store(1999, vor(0));
+		expect(await preise()).toEqual([25, 1999]);
+	});
+
+	it("blendet Gebrauchtpunkte nie aus - der Wechsel betrifft nur den Store", async () => {
+		await punkt(1, { kanal: "markt", preis: 900, am: vor(9) });
+		await wechsel(vor(0, "10:00:00"));
+		expect((await repos().preise.verlauf(1)).map((p) => p.reihe)).toEqual(["markt"]);
+	});
+
+	it("die Preisalarm-Lage liest die Punkte vor dem Wechsel nicht", async () => {
+		await env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', 1, 'manuell', 'offen')").run();
+		await store(25, vor(40, "22:22:10"));
+		await wechsel(vor(5, "10:49:03"));
+		await store(1999, vor(5, "10:49:03"));
+		const l = repos().preisalarm.lageAnweisungen([1], "store");
+		const lage = l.lesen(await env.DB.batch(l.anweisungen)).get(1);
+		expect(lage?.punkte.store?.map((p) => p.preisCents)).toEqual([1999]);
+	});
+});

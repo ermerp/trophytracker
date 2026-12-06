@@ -4,6 +4,7 @@
  * `api.ts`, damit ein Test sie erreicht, ohne die ganze API mitzuprüfen.
  */
 import { euro } from './geld'
+import { fassungKurzname } from './spieldetail/hoeherefassung'
 
 /** Eine Meldung hinter der Glocke (`GET /api/preisalarme`). */
 export type Preisalarm = {
@@ -19,18 +20,28 @@ export type Preisalarm = {
   preisCents: number
   /** Das bisherige Tief (`tief`) oder die Grenze (`grenze`). */
   vorherCents: number
+  /** Name der höheren Store-Fassung, deren Preis gemeldet ist (20j-d) – sonst null. */
+  fassungName: string | null
   aktualisiertAm: string
 }
 
 
 const REIHE: Record<Preisalarm['reihe'], string> = { haendler: 'Händler', markt: 'Markt', store: 'Store' }
 
-export function preisalarmText(a: Pick<Preisalarm, 'art' | 'reihe' | 'preisCents' | 'vorherCents'>): string {
+/**
+ * Der Satz unter einer Meldung. Stammt der Store-Preis von einer höheren
+ * Fassung (20j-d), steht ihr Name ohne den Spieltitel hinter dem Preis.
+ */
+export function preisalarmText(
+  a: Pick<Preisalarm, 'art' | 'reihe' | 'preisCents' | 'vorherCents'> & Partial<Pick<Preisalarm, 'fassungName' | 'titel'>>,
+): string {
+  const kurz = a.fassungName ? fassungKurzname(a.fassungName, a.titel ?? '') : ''
+  const fassung = a.fassungName ? ` · ${kurz === '' ? a.fassungName : kurz}` : ''
   const grund =
     a.art === 'tief'
       ? `Allzeittief, ${Math.round((1 - a.preisCents / a.vorherCents) * 100)} % unter ${euro(a.vorherCents)}`
       : `unter deiner Grenze von ${euro(a.vorherCents)}`
-  return `${REIHE[a.reihe]} ${euro(a.preisCents)} · ${grund}`
+  return `${REIHE[a.reihe]} ${euro(a.preisCents)}${fassung} · ${grund}`
 }
 
 /**

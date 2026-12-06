@@ -122,6 +122,8 @@ export type PlanZeile = {
 	store_plus: number | null;
 	store_produkt_name: string | null;
 	psn_product_id: string | null;
+	/** Die hoehere Fassung, deren Preis gilt (20j-d) - der Link fuehrt dorthin. */
+	store_hoeher_id: string | null;
 };
 
 /** Die Zeile, wie das Protokoll sie braucht (PlanRepository.kurz). */
@@ -194,7 +196,7 @@ export const PLAN_AUSWAHL =
 	// also keine zusaetzliche gelesene Zeile (gemessen in
 	// test/lesekosten.spec.ts).
 	"r.store_price_cents, r.store_base_price_cents, r.store_is_sale, r.store_plus, " +
-	"r.store_produkt_name, r.psn_product_id " +
+	"r.store_produkt_name, r.psn_product_id, r.store_hoeher_id " +
 	"FROM plan_entry pe " +
 	"LEFT JOIN release r ON r.id = pe.release_id " +
 	"LEFT JOIN game g ON g.id = COALESCE(pe.game_id, r.game_id) " +

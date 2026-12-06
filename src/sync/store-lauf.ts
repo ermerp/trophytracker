@@ -2,7 +2,7 @@ import type { ZuPruefen } from "../db/store";
 import { STORE_CONCEPTS_JE_POST, type StoreRueckmeldung } from "../db/store";
 import type { StoreClient } from "../psn/store";
 import { AppAbgelehnt, json, type AppAufruf } from "./markt-lauf";
-import { pruefeZiel, STORE_JE_POST, type StoreActionErgebnis } from "./store";
+import { pruefeZiel, STORE_JE_POST, type FassungsPuffer, type StoreActionErgebnis } from "./store";
 
 /**
  * Ein Lauf der Store-Action (Stufe 20j, Abschnitt 7.4) - nach dem Muster der
@@ -99,9 +99,12 @@ export async function storeLauf(
 		// Dieselbe Concept-Seite nicht zweimal - ein Concept deckt alle
 		// Fassungen eines Spiels ab (Cross-Gen). Gilt nur fuer diesen Lauf.
 		const conceptPuffer = new Map<string, Awaited<ReturnType<StoreClient["holeConcept"]>>>();
+		// Mit Puffer prueft `pruefeZiel` die hoehere Fassung (20j-d) - nur hier,
+		// in Node; der Einzelabruf im Worker liest weiter nur die Produktseite.
+		const fassungsPuffer: FassungsPuffer = new Map();
 		let portion: StoreRueckmeldung[] = [];
 		for (const ziel of ziele) {
-			const aus = await pruefeZiel(store, ziel, conceptPuffer);
+			const aus = await pruefeZiel(store, ziel, conceptPuffer, Number.POSITIVE_INFINITY, fassungsPuffer);
 			anfragen += aus.anfragen;
 			if (aus.art === "abruffehler" || (aus.art === "befund" && aus.befund === "unlesbar")) {
 				uebersprungen++;

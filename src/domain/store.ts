@@ -29,11 +29,31 @@ export type StorePreis = {
 	istSale: boolean;
 };
 
-/** Was zu einem Release am Ende in der Datenbank steht. */
+/**
+ * Was zu einem Release am Ende in der Datenbank steht.
+ *
+ * `produktId` und `produktName` sind immer die EIGENE Fassung (die in
+ * `release.psn_product_id`), der Preis (`StorePreis`) ist der GELTENDE
+ * (Nachtrag 20j-d): Gilt eine hoehere Fassung, nennt `hoeher` sie und den
+ * aktuellen Preis der eigenen. Fehlt `hoeher` oder ist es `null`, gilt die
+ * eigene - beides heisst dasselbe, ein Aufrufer ohne Concept-Seite kennt
+ * keine hoehere Fassung.
+ */
 export type StoreErgebnis = StorePreis & {
 	produktId: string;
 	produktName: string | null;
 	imPlusKatalog: boolean;
+	hoeher?: StoreHoeher | null;
+	/** Ist die eigene Fassung das automatische Grundspiel? `null`/fehlend: unbekannt. */
+	eigenGrundspiel?: boolean | null;
+};
+
+/** Die hoehere Fassung, deren Preis gilt (Nachtrag 20j-d). */
+export type StoreHoeher = {
+	produktId: string;
+	produktName: string | null;
+	/** Der aktuelle Preis der eigenen Fassung - fuer "guenstiger als …". */
+	eigenCents: number;
 };
 
 /**
@@ -523,6 +543,12 @@ export type StoreFassung = {
 	inhalt: string[];
 	/** Das erste der heutigen `produktReihe` - das, was die Automatik naehme. */
 	grundspiel: boolean;
+	/**
+	 * Fuehrt die Seite einen Katalog-Knopf zu dieser Fassung? Er steht im
+	 * selben Block wie der Kaufpreis (gemessen am 06.12.2026 an zwei
+	 * Concept-Seiten), der Leser hat ihn also, sobald der Preis da ist.
+	 */
+	imPlusKatalog: boolean;
 };
 
 export type StoreFassungen = {
@@ -630,6 +656,7 @@ export class FassungsSammler {
 				preis: this.kaufpreis(p.id),
 				inhalt: this.inhalte.get(p.id) ?? [],
 				grundspiel: p.id === grundId,
+				imPlusKatalog: imPlusKatalog(ctasAus(this.knoepfe, p.id)),
 			}),
 		);
 		const rang = (f: StoreFassung) => (f.grundspiel ? 0 : 1);
@@ -639,4 +666,60 @@ export class FassungsSammler {
 		);
 		return { fassungen, probeversionen: eigene.length - ohneProbe.length };
 	}
+}
+
+/**
+ * Welche Fassung den Preis stellt (Nachtrag 20j-d, Entscheidung des Nutzers
+ * vom 06.12.2026). Rein, ohne Netz.
+ *
+ * Im Rennen sind die eigene Fassung und jede Fassung derselben Plattform mit
+ * **strikt hoeherem regulaerem Preis** (`grundpreisCents`) - der regulaere
+ * Preis ist der Rang. Gleicher regulaerer Preis heisst gleicher Rang und kein
+ * Wechsel (*Blair Witch*: normale und VR Edition beide 29,99). Unter ihnen
+ * gewinnt der tiefste aktuelle Preis; **bei Gleichstand die hoehere Fassung**
+ * (hoeherer regulaerer Preis), die eigene verliert ihn. Eine Fassung ohne
+ * Kaufpreis ist nicht im Rennen.
+ *
+ * `null`: Die eigene Fassung steht nicht auf der Seite oder hat keinen
+ * Kaufpreis - dann entscheidet die Produktseite wie bisher.
+ */
+export function geltendeFassung(
+	fassungen: readonly StoreFassung[],
+	eigeneId: string,
+): { eigene: StoreFassung & { preis: StorePreis }; geltend: StoreFassung & { preis: StorePreis } } | null {
+	const eigene = fassungen.find((f) => f.produktId === eigeneId);
+	if (!eigene?.preis) return null;
+	const mitPreis = (f: StoreFassung): f is StoreFassung & { preis: StorePreis } => f.preis !== null;
+	const eigen = eigene as StoreFassung & { preis: StorePreis };
+	let geltend = eigen;
+	for (const f of fassungen.filter(mitPreis)) {
+		if (f.produktId === eigeneId || f.preis.grundpreisCents <= eigen.preis.grundpreisCents) continue;
+		const tiefer = f.preis.preisCents < geltend.preis.preisCents;
+		const gleichUndHoeher =
+			f.preis.preisCents === geltend.preis.preisCents && f.preis.grundpreisCents > geltend.preis.grundpreisCents;
+		if (tiefer || gleichUndHoeher) geltend = f;
+	}
+	return { eigene: eigen, geltend };
+}
+
+/**
+ * Das Ergebnis eines Releases aus seiner Fassungsliste (20j-d) - oder `null`,
+ * wenn die eigene Fassung dort keinen Kaufpreis hat. Produkt-Id, Name und
+ * PS-Plus-Katalog bleiben die der EIGENEN Fassung; der Preis ist der geltende.
+ */
+export function ergebnisAusFassungen(fassungen: readonly StoreFassung[], eigeneId: string): StoreErgebnis | null {
+	const wahl = geltendeFassung(fassungen, eigeneId);
+	if (wahl === null) return null;
+	const { eigene, geltend } = wahl;
+	return {
+		...geltend.preis,
+		produktId: eigene.produktId,
+		produktName: eigene.name,
+		imPlusKatalog: eigene.imPlusKatalog,
+		hoeher:
+			geltend === eigene
+				? null
+				: { produktId: geltend.produktId, produktName: geltend.name, eigenCents: eigene.preis.preisCents },
+		eigenGrundspiel: eigene.grundspiel,
+	};
 }
