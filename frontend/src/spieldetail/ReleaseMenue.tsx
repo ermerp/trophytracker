@@ -1,12 +1,14 @@
 import { DISCQUELLE, DISC_FASSUNGEN, QUELLENTEXT, anfrage } from '../api'
 import { PsnProduktId, storeAdresseSpeichern } from './PsnProduktId'
-import { menueZeile, ohneListeText } from './fassungen'
+import { menueZeile } from './fassungen'
+import { OhneStoreSeite } from './OhneStoreSeite'
 import type { Release } from './typen'
 import { useEscape } from './useEscape'
 
 /** Das Punktmenü des Release: Disc-Fassung, Store-Fassung, Entfernen, Löschen. */
 export function ReleaseMenue({
   release: r,
+  titel,
   laeuft,
   schliessen,
   tue,
@@ -15,6 +17,8 @@ export function ReleaseMenue({
   onFassungAendern,
 }: {
   release: Release
+  /** Der Titel des Spiels, für „Im Store suchen" (20j-c-b). */
+  titel: string
   laeuft: boolean
   schliessen: () => void
   tue: (aktion: () => Promise<unknown>, erfolg?: string) => Promise<void>
@@ -96,10 +100,15 @@ export function ReleaseMenue({
         // Ohne Concept-Id gibt es keine Liste – dann bleibt das Feld (20j-c).
         <>
           <div className="tafelname">Store-Fassung</div>
-          <p className="menuezeile">
-            <span className="still">{ohneListeText('ohne_concept')}</span>
-          </p>
-          {adressfeld}
+          <OhneStoreSeite
+            release={r}
+            titel={titel}
+            grund="ohne_concept"
+            adressfeld={adressfeld}
+            laeuft={laeuft}
+            tue={tue}
+            schliessen={schliessen}
+          />
         </>
       ) : (
         <>

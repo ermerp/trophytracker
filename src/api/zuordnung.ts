@@ -482,6 +482,12 @@ export const gameRoutes = new Hono<AppEnv>()
 				discQuelle: r.physical_source,
 				psnProductId: r.psn_product_id,
 				/**
+				 * Vermerk des Nutzers "nicht im Store" (Nachtrag 20j-c-b) - neben
+				 * `store`, weil er auch an einem nie gefragten Release stehen kann
+				 * und kein Befund des Laufs ist. null: nicht vermerkt.
+				 */
+				nichtImStoreAm: r.store_nicht_im_store_am,
+				/**
 				 * Gebrauchtpreis aus eBay (Stufe 20). `null` heisst unbekannt,
 				 * nie 0; `rohangebote: 0` heisst, dass eBay in der
 				 * Plattform-Kategorie gar nichts kennt - der Hinweis auf eine

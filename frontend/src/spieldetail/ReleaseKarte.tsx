@@ -133,6 +133,7 @@ export function ReleaseKarte({
           {menue && (
             <ReleaseMenue
               release={r}
+              titel={spiel.titel}
               laeuft={laeuft}
               schliessen={() => setMenue(false)}
               tue={tue}
@@ -286,6 +287,7 @@ export function ReleaseKarte({
       {fassungswahl && (
         <FassungTafel
           release={r}
+          titel={spiel.titel}
           laeuft={laeuft}
           schliessen={() => setFassungswahl(false)}
           tue={tue}

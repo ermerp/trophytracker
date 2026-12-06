@@ -46,6 +46,17 @@ export function ohneListeText(grund: OhneListe): string {
     : 'Der Store kennt für dieses Spiel keine Seite. Adresse einfügen:'
 }
 
+/**
+ * Ob unter dem Adressfeld „Im Store suchen" und „Nicht im Store" stehen
+ * (Nachtrag 20j-c-b): nur, wenn der Store die Plattform führt. Bei PS3 und
+ * Vita gibt es keine Seite zu suchen, und „nicht im Store" wäre dort keine
+ * Aussage über das Spiel.
+ */
+export const storeSucheMoeglich = (grund: OhneListe): boolean => grund !== 'plattform'
+
+/** Der Satz an einem vermerkten Release, statt Adressfeld und Knopf. */
+export const NICHT_IM_STORE_TEXT = 'Nicht im Store – von dir vermerkt'
+
 /** Der Preis einer Fassung in der Liste: Kaufpreis oder „kein Kaufpreis", nie „0". */
 export function fassungPreisText(preis: FassungPreis | null): string {
   return preis === null ? 'kein Kaufpreis' : euro(preis.preisCents)

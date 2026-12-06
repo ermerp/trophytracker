@@ -117,6 +117,83 @@ export type ZuPruefen = {
 	produktId: string | null;
 };
 
+/** Eine Zeile der Nachpflegeliste (`GET /api/sync/store/offen`). */
+export type StoreNachpflege = { releaseId: number; gameId: number; titel: string; plattform: Plattform };
+/** Eine Zeile im Reiter "Nicht im Store" (Nachtrag 20j-c-b): dazu, seit wann vermerkt. */
+export type StoreVermerkt = StoreNachpflege & { vermerktAm: string };
+
+export type NichtImStoreAusgang =
+	| { art: "unbekannt" }
+	| { art: "plattform" }
+	| { art: "ok"; geaendert: boolean; am: string | null };
+
+/** Das Feld im Ereignis - `src/domain/ereignis.ts` bildet daraus den Satz. */
+export const NICHT_IM_STORE_FELD = "store_nicht_im_store_am";
+
+const OHNE_WEBSTORE_SQL = OHNE_WEBSTORE.map((p) => `'${p}'`).join(", ");
+
+/**
+ * Die offenen Eintraege der Nachpflege - exportiert, damit
+ * test/lesekosten.spec.ts dieselbe Abfrage misst.
+ *
+ * Nur `ohne_id`: Dort fehlt die Zuordnung, und genau die laesst sich mit
+ * einer eingefuegten Adresse nachtragen. `delistet` und `plattform` sind
+ * Auskuenfte ueber das Spiel - da gibt es nichts einzufuegen -, und bei
+ * `fremd` fuehrt der Store fuer diese Plattform wirklich nichts. Eine
+ * Arbeitsliste mit unerledigbaren Posten wird nach zwei Wochen ignoriert;
+ * das war die Lehre aus den offenen Scans (Stufe 17d).
+ *
+ * `regional` gehoert aus demselben Grund nicht hinein: Der deutsche Store
+ * fuehrt den Titel nicht, ein anderer schon - da ist keine Adresse
+ * einzufuegen (21f).
+ *
+ * **PS3 und Vita bleiben auch dann draussen, wenn an ihnen noch ein altes
+ * `ohne_id` steht.** Der Befund stammt dann aus einem Lauf vor 21d und
+ * wird beim naechsten korrigiert - bis dahin stuenden vier unloesbare
+ * Posten in der Liste. Die Plattform entscheidet, nicht der Stempel.
+ *
+ * **Ohne die vermerkten** (Nachtrag 20j-c-b): Was der Nutzer als "nicht im
+ * Store" festgehalten hat, ist erledigt - sonst bliebe ein Disc-Buendel
+ * ewig in Liste und Glocke.
+ */
+export const NACHPFLEGE_OFFEN_SQL =
+	"SELECT r.id AS releaseId, r.game_id AS gameId, g.title AS titel, r.platform AS plattform " +
+	"FROM release r JOIN game g ON g.id = r.game_id " +
+	`WHERE r.store_befund = 'ohne_id' AND r.platform NOT IN (${OHNE_WEBSTORE_SQL}) AND r.store_nicht_im_store_am IS NULL ` +
+	"ORDER BY g.title, r.platform";
+
+/**
+ * Die vermerkten Releases (Nachtrag 20j-c-b), gleich welcher Befund - auch
+ * einer, dessen Befund sich seitdem geaendert hat, muss sich zuruecknehmen
+ * lassen. Ueber den Teilindex `idx_release_nicht_im_store` (0047): so viele
+ * Zeilen wie Vermerke, nicht der Bestand.
+ */
+export const NACHPFLEGE_VERMERKT_SQL =
+	"SELECT r.id AS releaseId, r.game_id AS gameId, g.title AS titel, r.platform AS plattform, " +
+	"r.store_nicht_im_store_am AS vermerktAm " +
+	"FROM release r JOIN game g ON g.id = r.game_id " +
+	`WHERE r.store_nicht_im_store_am IS NOT NULL AND r.platform NOT IN (${OHNE_WEBSTORE_SQL}) ` +
+	"ORDER BY g.title, r.platform";
+
+/** Jetzt in UTC, in der Form von `datetime('now')`. */
+const jetztUtc = (): string => new Date().toISOString().slice(0, 19).replace("T", " ");
+
+/**
+ * Siehe `StoreRepository.vermerkLoeschenAnweisungen` - als freie Funktion,
+ * damit `GamesRepository.releaseAendern` sie ohne StoreRepository nutzt.
+ */
+export function nichtImStoreLoeschen(db: D1Database, events: EventRepository, releaseId: number): D1PreparedStatement[] {
+	return [
+		events.insertSelect(
+			"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'release_geaendert', " +
+				`'${NICHT_IM_STORE_FELD}', r.store_nicht_im_store_am, NULL, 'adresse' ` +
+				"FROM release r JOIN game g ON g.id = r.game_id WHERE r.id = ? AND r.store_nicht_im_store_am IS NOT NULL",
+			releaseId,
+		),
+		db.prepare("UPDATE release SET store_nicht_im_store_am = NULL WHERE id = ? AND store_nicht_im_store_am IS NOT NULL").bind(releaseId),
+	];
+}
+
 export class StoreRepository {
 	constructor(
 		private readonly db: D1Database,
@@ -366,45 +443,98 @@ export class StoreRepository {
 	 * mit, sonst ueberschriebe die naechste IGDB-Runde den Handeintrag mit
 	 * ihrem `null`.
 	 *
-	 * Kein Ereignis: Die Concept-Id ist ein Nachschlagewert wie `cover_url`,
-	 * und was daraus entsteht - die Produkt-Id am Release - wird protokolliert.
+	 * Kein Ereignis zur Concept-Id: Sie ist ein Nachschlagewert wie
+	 * `cover_url`, und was daraus entsteht - die Produkt-Id am Release - wird
+	 * protokolliert. Ein Ereignis entsteht nur, wenn dabei der Vermerk "nicht
+	 * im Store" faellt.
 	 */
-	async conceptVonHand(gameId: number, conceptId: string): Promise<void> {
-		await this.db
-			.prepare("UPDATE game SET store_concept_id = ?, store_concept_am = datetime('now') WHERE id = ?")
-			.bind(conceptId, gameId)
-			.run();
+	async conceptVonHand(gameId: number, conceptId: string, releaseId: number): Promise<void> {
+		// Eingetragen ist eingetragen: Ein Vermerk "nicht im Store" an DIESEM
+		// Release faellt mit (Nachtrag 20j-c-b) - im selben Batch, damit die
+		// Nebenwirkung am Schritt haengt und nicht an der Route. Nur an diesem
+		// Release: Die andere Plattform kann trotzdem fehlen.
+		await this.db.batch([
+			...this.vermerkLoeschenAnweisungen(releaseId),
+			this.db
+				.prepare("UPDATE game SET store_concept_id = ?, store_concept_am = datetime('now') WHERE id = ?")
+				.bind(conceptId, gameId),
+		]);
 	}
 
 	/**
-	 * Die Eintraege, bei denen Nachpflege ueberhaupt etwas bringt.
-	 *
-	 * Nur `ohne_id`: Dort fehlt die Zuordnung, und genau die laesst sich mit
-	 * einer eingefuegten Adresse nachtragen. `delistet` und `plattform` sind
-	 * Auskuenfte ueber das Spiel - da gibt es nichts einzufuegen -, und bei
-	 * `fremd` fuehrt der Store fuer diese Plattform wirklich nichts. Eine
-	 * Arbeitsliste mit unerledigbaren Posten wird nach zwei Wochen ignoriert;
-	 * das war die Lehre aus den offenen Scans (Stufe 17d).
-	 *
-	 * `regional` gehoert aus demselben Grund nicht hinein: Der deutsche Store
-	 * fuehrt den Titel nicht, ein anderer schon - da ist keine Adresse
-	 * einzufuegen (21f).
-	 *
-	 * **PS3 und Vita bleiben auch dann draussen, wenn an ihnen noch ein altes
-	 * `ohne_id` steht.** Der Befund stammt dann aus einem Lauf vor 21d und
-	 * wird beim naechsten korrigiert - bis dahin stuenden vier unloesbare
-	 * Posten in der Liste. Die Plattform entscheidet, nicht der Stempel.
+	 * Die Eintraege, bei denen Nachpflege ueberhaupt etwas bringt - ohne die,
+	 * die der Nutzer als "nicht im Store" vermerkt hat (Nachtrag 20j-c-b).
+	 * Dieselbe Liste zaehlen Glocke und Einstellungen.
 	 */
-	async ohneZuordnung(): Promise<Array<{ releaseId: number; gameId: number; titel: string; plattform: Plattform }>> {
-		const { results } = await this.db
-			.prepare(
-				"SELECT r.id AS releaseId, r.game_id AS gameId, g.title AS titel, r.platform AS plattform " +
-					"FROM release r JOIN game g ON g.id = r.game_id " +
-					`WHERE r.store_befund = 'ohne_id' AND r.platform NOT IN (${OHNE_WEBSTORE.map((p) => `'${p}'`).join(", ")}) ` +
-					"ORDER BY g.title, r.platform",
-			)
-			.all<{ releaseId: number; gameId: number; titel: string; plattform: Plattform }>();
+	async ohneZuordnung(): Promise<StoreNachpflege[]> {
+		const { results } = await this.db.prepare(NACHPFLEGE_OFFEN_SQL).all<StoreNachpflege>();
 		return results ?? [];
+	}
+
+	/**
+	 * Beide Reiter von `/store-nachtragen` in EINEM D1-Aufruf (Nachtrag
+	 * 20j-c-b): die offenen Eintraege (`ohneZuordnung`) und die vermerkten.
+	 * Unabhaengig voneinander, also ein Batch.
+	 */
+	async nachpflege(): Promise<{ eintraege: StoreNachpflege[]; vermerkt: StoreVermerkt[] }> {
+		const [offen, vermerkt] = await this.db.batch([this.db.prepare(NACHPFLEGE_OFFEN_SQL), this.db.prepare(NACHPFLEGE_VERMERKT_SQL)]);
+		return {
+			eintraege: (offen?.results ?? []) as StoreNachpflege[],
+			vermerkt: (vermerkt?.results ?? []) as StoreVermerkt[],
+		};
+	}
+
+	/**
+	 * "Nicht im Store" vermerken oder zuruecknehmen (Nachtrag 20j-c-b) - ein
+	 * Vermerk des NUTZERS, in eigener Spalte neben dem Fremdbefund
+	 * `store_befund`, den der Store-Lauf alle zwoelf Stunden ueberschreibt.
+	 * Der Lauf fasst die Spalte nicht an.
+	 *
+	 * Der alte Wert wird per Primaerschluessel gelesen; steht schon, was
+	 * kommen soll, wird nichts geschrieben und nichts protokolliert. Sonst
+	 * EIN Batch: Ereignis, dann das UPDATE mit derselben Bedingung. Scheitert
+	 * eine Anweisung, bleibt beides aus und der Vermerk wie vorher.
+	 *
+	 * PS3 und Vita lehnt der Schreibpfad ab (`plattform`): Der Web-Store
+	 * fuehrt sie gar nicht, "nicht im Store" waere dort keine Aussage.
+	 */
+	async nichtImStoreSetzen(releaseId: number, vermerken: boolean): Promise<NichtImStoreAusgang> {
+		const vorher = await this.db
+			.prepare("SELECT platform, store_nicht_im_store_am AS am FROM release WHERE id = ?")
+			.bind(releaseId)
+			.first<{ platform: Plattform; am: string | null }>();
+		if (!vorher) return { art: "unbekannt" };
+		if (OHNE_WEBSTORE.includes(vorher.platform)) return { art: "plattform" };
+		if ((vorher.am !== null) === vermerken) return { art: "ok", geaendert: false, am: vorher.am };
+		const am = vermerken ? jetztUtc() : null;
+		const [, update] = await this.db.batch([
+			this.events.statement({
+				source: "nutzer",
+				kind: "release_geaendert",
+				releaseId,
+				field: NICHT_IM_STORE_FELD,
+				alt: vorher.am,
+				neu: am,
+			}),
+			this.db
+				.prepare(
+					`UPDATE release SET store_nicht_im_store_am = ? WHERE id = ? AND store_nicht_im_store_am IS ${vermerken ? "NULL" : "NOT NULL"}`,
+				)
+				.bind(am, releaseId),
+		]);
+		return { art: "ok", geaendert: (update?.meta.changes ?? 0) > 0, am };
+	}
+
+	/**
+	 * Die beiden Anweisungen, mit denen das Eintragen einer Adresse den
+	 * Vermerk "nicht im Store" loescht (Nachtrag 20j-c-b) - fuer die
+	 * Schreibpfade des Nutzers (`conceptVonHand`, `GamesRepository.releaseAendern`),
+	 * nie fuer den Store-Lauf. Das Ereignis steht VOR dem UPDATE und traegt
+	 * dieselbe Bedingung (8.5): Ohne Vermerk entsteht keines, und das UPDATE
+	 * laeuft ins Leere.
+	 */
+	vermerkLoeschenAnweisungen(releaseId: number): D1PreparedStatement[] {
+		return nichtImStoreLoeschen(this.db, this.events, releaseId);
 	}
 
 	/**

@@ -29,6 +29,7 @@ import { MARKT_JE_POST } from "../src/sync/markt";
 import { ZEILEN_JE_AUFRUF } from "../src/sync/wunschliste";
 import { spieleNachIgdbSql, spieleNachSchluesselnSql, spieleNachTitelSql } from "../src/db/games";
 import { STORE_JE_POST } from "../src/sync/store";
+import { NACHPFLEGE_OFFEN_SQL, NACHPFLEGE_VERMERKT_SQL } from "../src/db/store";
 import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
 
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
@@ -1561,10 +1562,8 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// gemessen, nicht nur der Nachtschritt. Ein Tabellenscan ueber
 		// `release`; ein eigener Index dafuer lohnt bei 430 Zeilen nicht,
 		// aber die Zahl soll sichtbar bleiben.
-		const nachpflege = await zeilenGelesen(
-			"SELECT r.id, g.title, r.platform FROM release r JOIN game g ON g.id = r.game_id " +
-				"WHERE r.store_befund = 'ohne_id' ORDER BY g.title, r.platform",
-		);
+		// Die Abfrage aus dem Code (seit 20j-c-b), keine Abschrift mehr.
+		const nachpflege = await zeilenGelesen(NACHPFLEGE_OFFEN_SQL);
 		const standVoll = await zeilenGelesen(
 			"SELECT SUM(store_price_cents IS NOT NULL) AS mitPreis, SUM(store_is_sale = 1) AS imAngebot, " +
 				"SUM(store_plus = 1) AS imPlusKatalog, SUM(store_geprueft_am IS NOT NULL) AS geprueft, " +
@@ -2891,5 +2890,59 @@ describe("Collections vollstaendig (Nachtrag f1j)", () => {
 			env.DB.prepare("DELETE FROM game WHERE id = ?").bind(neuesSpiel),
 			...grundzustand(),
 		]);
+	});
+});
+
+/**
+ * Nachtrag 20j-c-b: die Nachpflegeliste mit dem Reiter "Nicht im Store" und
+ * das Vermerken selbst. Die Route haengt an der Glocke und laeuft bei jedem
+ * Oeffnen der Startseite. Gemessen mit 161 Releases `ohne_id` auf PS4/PS5
+ * (die Zahl der Produktion vor dem Nachpflegen, Migration 0045) und 20
+ * vermerkten - mehr, als es je werden duerften.
+ */
+describe("Nachpflege und 'Nicht im Store' (Nachtrag 20j-c-b)", () => {
+	it("liest die vermerkten ueber den Teilindex, nicht ueber den Bestand", async () => {
+		await env.DB.prepare(
+			"UPDATE release SET store_befund = 'ohne_id' WHERE id IN (SELECT id FROM release WHERE platform IN ('PS4','PS5') ORDER BY id LIMIT 161)",
+		).run();
+		// Ohne Vermerk: vor 20j-c-b las die Route hier 812 Zeilen in einer
+		// Anweisung (gemessen am 06.12.2026 im unberuehrten Stand).
+		const ohneVermerk = await routeGemessen("/api/sync/store/offen");
+		await env.DB.batch([
+			env.DB.prepare(
+				"UPDATE release SET store_nicht_im_store_am = datetime('now') WHERE id IN " +
+					"(SELECT id FROM release WHERE store_befund = 'ohne_id' ORDER BY id LIMIT 20)",
+			),
+		]);
+		const ziel = await env.DB.prepare(
+			"SELECT id FROM release WHERE store_befund = 'ohne_id' AND store_nicht_im_store_am IS NULL ORDER BY id LIMIT 1",
+		).first<{ id: number }>();
+		try {
+			const offen = await zeilenGelesen(NACHPFLEGE_OFFEN_SQL);
+			const vermerkt = await zeilenGelesen(NACHPFLEGE_VERMERKT_SQL);
+			const route = await routeGemessen("/api/sync/store/offen");
+			const vermerken = await routeGemessen(`/api/sync/store/${ziel!.id}/nicht-im-store`, { method: "POST" });
+			const zuruecknehmen = await routeGemessen(`/api/sync/store/${ziel!.id}/nicht-im-store`, { method: "DELETE" });
+			console.info({ nichtImStore: { ohneVermerk, offen, vermerkt, route, vermerken, zuruecknehmen } });
+
+			// Der offene Teil bleibt der Scan ueber release, wie vor 20j-c-b.
+			expect(offen).toBeLessThan(1_000);
+			// Teilindex: rund zwei Zeilen je Vermerk (Index und Spiel), nicht 490.
+			expect(vermerkt).toBeLessThan(100);
+			// Ein D1-Aufruf fuer beide Reiter; ohne Vermerk kostet der zweite fast nichts.
+			expect(route.aufrufe).toBe(1);
+			expect(ohneVermerk.gelesen).toBeLessThan(820);
+			expect(route.gelesen).toBeLessThan(offen + 100);
+			// Lesen per Primaerschluessel, dann EIN Batch mit Ereignis und UPDATE.
+			for (const w of [vermerken, zuruecknehmen]) {
+				expect(w.aufrufe).toBe(2);
+				expect(w.gelesen).toBeLessThan(20);
+			}
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare("UPDATE release SET store_befund = NULL, store_nicht_im_store_am = NULL WHERE store_befund = 'ohne_id' OR store_nicht_im_store_am IS NOT NULL"),
+				env.DB.prepare("DELETE FROM game_event WHERE field = 'store_nicht_im_store_am'"),
+			]);
+		}
 	});
 });
