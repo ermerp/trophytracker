@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fassungPreisText, fassungStattText, menueZeile, probeText } from "../frontend/src/spieldetail/fassungen";
+import { NICHT_IM_STORE_KARTE, digitalOhnePreis, fassungPreisText, fassungStattText, menueZeile, probeText } from "../frontend/src/spieldetail/fassungen";
 
 /** Die Texte der Store-Fassung im Punktmenue (Nachtrag 20j-c). */
 
@@ -47,5 +47,28 @@ describe("Die Texte der Auswahltafel", () => {
 	it("nennt 'statt' nur im Angebot", () => {
 		expect(fassungStattText({ preisCents: 299, grundpreisCents: 1499, waehrung: "EUR", istSale: true })).toBe("statt 14,99 €");
 		expect(fassungStattText({ preisCents: 1499, grundpreisCents: 1499, waehrung: "EUR", istSale: false })).toBeNull();
+	});
+});
+
+describe("Die Digital-Zeile der Karte mit Vermerk 'nicht im Store' (Nachtrag 20j-c-b)", () => {
+	const AM = "2026-12-06 10:00:00";
+	const ohne = (befund: string | null, imPlusKatalog = false) => ({ befund, imPlusKatalog, preisCents: null });
+
+	it("ersetzt einen Befund ohne Aussage durch den Vermerk - auch, wenn nie gefragt wurde", () => {
+		expect(digitalOhnePreis(ohne("ohne_id"), AM)).toBe("vermerk");
+		expect(digitalOhnePreis(ohne("unlesbar"), AM)).toBe("vermerk");
+		expect(digitalOhnePreis(null, AM)).toBe("vermerk");
+		expect(NICHT_IM_STORE_KARTE).toBe("Digital: nicht im Store (von dir vermerkt)");
+	});
+
+	it("laesst ohne Vermerk den Befund stehen und zeigt 'nie gefragt' gar nicht", () => {
+		expect(digitalOhnePreis(ohne("ohne_id"), null)).toBe("befund");
+		expect(digitalOhnePreis(null, null)).toBeNull();
+	});
+
+	it("vermischt nicht: Ein Preis oder ein Befund mit Aussage gilt vor dem Vermerk", () => {
+		expect(digitalOhnePreis({ ...ohne("preis"), preisCents: 1999 }, AM)).toBeNull();
+		for (const befund of ["delistet", "ohne_kauf", "fremd", "regional"]) expect(digitalOhnePreis(ohne(befund), AM)).toBe("befund");
+		expect(digitalOhnePreis(ohne("ohne_id", true), AM)).toBe("befund");
 	});
 });

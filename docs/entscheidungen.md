@@ -460,3 +460,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 06.12.2026 | 20j-c: „Grundspiel“ in der Menüzeile **bleibt wie gebaut** (erst nach dem Laden der Liste); die Zeile zeigt den Store-Namen der gewählten Fassung | [16.4](spec/16-4-einstellungen.md) |
 | 06.12.2026 | Plattform aus `platforms` statt Präfix als **eigener Nachtrag 20j-e**, gebaut erst nach dem ersten Lauf von 20j-d | [16.4](spec/16-4-einstellungen.md) |
 | 06.12.2026 | 20j-c-b: **„Nicht im Store" als Vermerk des Nutzers** in `/store-nachtragen` und im Spieldetail, als eigene Spalte statt Befund, **vor 20j-e gezogen**, zusammen mit „Im Store suchen" im Spieldetail | [16.4](spec/16-4-einstellungen.md) |
+| 06.12.2026 | 20j-c-b: Die **Korrektur der Punktmenü-Breite bleibt**; die Karte zeigt **„Digital: nicht im Store (von dir vermerkt)"** statt „unbekannt – … kein brauchbarer Store-Eintrag bekannt" | [7.4](spec/07-4-store-befunde.md) |

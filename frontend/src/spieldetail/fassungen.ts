@@ -57,6 +57,38 @@ export const storeSucheMoeglich = (grund: OhneListe): boolean => grund !== 'plat
 /** Der Satz an einem vermerkten Release, statt Adressfeld und Knopf. */
 export const NICHT_IM_STORE_TEXT = 'Nicht im Store – von dir vermerkt'
 
+/** Die Digital-Zeile der Karte an einem vermerkten Release (20j-c-b). */
+export const NICHT_IM_STORE_KARTE = 'Digital: nicht im Store (von dir vermerkt)'
+
+/**
+ * Befunde, die nur sagen, dass die Quelle nichts weiß – dort füllt der
+ * Vermerk des Nutzers die Lücke. `null` heißt „noch nie gefragt".
+ */
+const OHNE_AUSSAGE: ReadonlyArray<string | null> = [null, 'ohne_id', 'unlesbar']
+
+/**
+ * Was die Digital-Zeile der Release-Karte zeigt, wenn kein Store-Preis
+ * dasteht (Nachtrag 20j-c-b): den Vermerk des Nutzers, den Befund des Stores
+ * (`storeBefundText`) oder nichts. Ohne `api.ts`, damit der Test sie erreicht.
+ *
+ * Fremdbefund und Vermerk werden nicht vermischt: Der Vermerk ersetzt nur
+ * einen Befund ohne Aussage (`ohne_id`, `unlesbar`, nie gefragt). Sagt der
+ * Store selbst etwas – ein Preis, „nicht mehr im Store", „nicht einzeln
+ * käuflich", eine fremde Plattform, eine andere Region oder der
+ * PS-Plus-Katalog –, gilt seine Auskunft; ein Preis steht ohnehin in eigener
+ * Zeile. Das kann vorkommen: Der Store-Lauf fasst den Vermerk nicht an, und
+ * liefert IGDB später eine Concept-Id nach, findet er einen Preis.
+ */
+export function digitalOhnePreis(
+  store: { befund: string | null; imPlusKatalog: boolean; preisCents: number | null } | null,
+  nichtImStoreAm: string | null,
+): 'vermerk' | 'befund' | null {
+  if (store !== null && store.preisCents !== null) return null
+  const ohneAussage = store === null || (OHNE_AUSSAGE.includes(store.befund) && !store.imPlusKatalog)
+  if (nichtImStoreAm !== null && ohneAussage) return 'vermerk'
+  return store === null ? null : 'befund'
+}
+
 /** Der Preis einer Fassung in der Liste: Kaufpreis oder „kein Kaufpreis", nie „0". */
 export function fassungPreisText(preis: FassungPreis | null): string {
   return preis === null ? 'kein Kaufpreis' : euro(preis.preisCents)

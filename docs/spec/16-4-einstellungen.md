@@ -146,17 +146,17 @@ Nutzers vom 06.12.2026).
   Platzhalter mit Rückgängig an seiner Stelle (Muster „Käufe ohne Spiel", Logik in `storenachtragen.ts`). Im
   zweiten Reiter „zurücknehmen". `GET /api/sync/store/offen` liefert `{ eintraege, vermerkt }` in einem
   D1-Aufruf; Glocke und Einstellungen zählen nur `eintraege`.
-- **Spieldetail** (Punktmenü ohne Concept-Id und Auswahltafel ohne Liste, `OhneStoreSeite.tsx`): unter dem
-  Adressfeld „Im Store suchen" und „Nicht im Store", vermerkt statt Feld und Knopf „Nicht im Store – von dir
-  vermerkt" mit „zurücknehmen"; bei PS3 und Vita beides nicht.
+- **Spieldetail** (Punktmenü ohne Concept-Id, Auswahltafel ohne Liste, `OhneStoreSeite.tsx`): unter dem
+  Adressfeld „Im Store suchen" und „Nicht im Store", vermerkt „Nicht im Store – von dir vermerkt" mit
+  „zurücknehmen"; nicht bei PS3/Vita. Die Karte sagt „Digital: nicht im Store (von dir vermerkt)" nur statt
+  eines Befunds ohne Aussage (7.4, Entscheidung des Nutzers vom 06.12.2026).
 - **Lesekosten** (161 `ohne_id`, Produktionszahl vor 20j-b): Route vorher **812** Zeilen, nachher **814** ohne
   Vermerk (zweite Anweisung über den Teilindex), mit 20 Vermerken 832; Vermerken und Zurücknehmen je 8 Zeilen in
   zwei D1-Aufrufen.
-- **Nebenbei behoben:** Die Titelzeile einer Nachpflegezeile zog als überspannendes Grid-Element die
-  Knopfspalte auf ihre Breite – das schmale Feld bei zweizeiligem Titel (360 px, „Offen, klein" oben) und ein
-  breiter „eintragen"-Knopf am Desktop. Und `.menuetafel` rechnete ihre Höchstbreite ohne Polsterung und ohne
-  den Abstand des Knopfs zum Kartenrand: Jede so breite Tafel ragte bei 360 px **33 px** links aus dem Fenster
-  (gemessen 06.12.2026). Jetzt `border-box`, `min-width: 17rem` (so breit wie vorher 15 rem plus Polsterung).
+- **Nebenbei behoben:** Die Titelzeile zog als überspannendes Grid-Element die Knopfspalte auf ihre Breite
+  (schmales Feld bei 360 px, „Offen, klein" oben). `.menuetafel` rechnete die Höchstbreite ohne Polsterung und
+  Kartenabstand: Eine so breite Tafel ragte bei 360 px **33 px** links hinaus (06.12.2026). Jetzt `border-box`,
+  `min-width: 17rem`; vom Nutzer am 06.12.2026 bestätigt, Sortierung 268 → 272 px.
 
 #### Befunde aus dem Aufräumen der Käufe ohne Spiel (04.12.2026)
 

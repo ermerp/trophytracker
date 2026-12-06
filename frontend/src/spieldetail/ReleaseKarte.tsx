@@ -23,6 +23,7 @@ import { Preisverlauf } from './Preisverlauf'
 import { spielzeitText } from '../spielzeit'
 import { BesitzKnopf } from './BesitzKnopf'
 import { FassungTafel } from './FassungTafel'
+import { NICHT_IM_STORE_KARTE, digitalOhnePreis } from './fassungen'
 import { QuellenTafel } from './QuellenTafel'
 import { ReleaseMenue } from './ReleaseMenue'
 import { ZustandTafel } from './ZustandTafel'
@@ -63,6 +64,14 @@ export function ReleaseKarte({
   // lädt nichts.
   const [grundspielId, setGrundspielId] = useState<string | null | undefined>(undefined)
 
+  // Kein Store-Preis: Befund oder Vermerk des Nutzers (20j-c-b), nie beides.
+  const digitalArt = digitalOhnePreis(r.store, r.nichtImStoreAm)
+  const digitalText =
+    digitalArt === 'vermerk'
+      ? NICHT_IM_STORE_KARTE
+      : digitalArt === 'befund' && r.store
+        ? storeBefundText(r.store.befund, r.store.geprueftAm, r.store.imPlusKatalog)
+        : null
   const disc = r.exemplare.length > 0
   const huelle = r.exemplare.flatMap((e) => e.gleicheHuelle ?? []).filter((h, i, alle) => alle.findIndex((x) => x.spielId === h.spielId) === i)
   const gekauft = r.digital.find((d) => d.quelle !== 'plus')
@@ -261,13 +270,13 @@ export function ReleaseKarte({
           titel={spiel.titel}
         />
       )}
-      {r.store && r.store.preisCents === null && (
+      {digitalText !== null && (
         <p className="still">
-          {storeBefundText(r.store.befund, r.store.geprueftAm, r.store.imPlusKatalog)}
+          {digitalText}
           {/* Nur beim regionalen Fall: Der Titel existiert, bloß nicht
               hier. Der Preis dort steht in Pfund und bleibt deshalb weg
               – gezeigt wird der Weg, nicht eine zweite Währung. */}
-          {r.store.befund === 'regional' && storeUrlAndereRegion(r.store.conceptId) !== null && (
+          {r.store?.befund === 'regional' && storeUrlAndereRegion(r.store.conceptId) !== null && (
             <>
               <br />
               <a
