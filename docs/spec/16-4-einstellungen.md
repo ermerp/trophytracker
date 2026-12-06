@@ -1,6 +1,6 @@
-## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l) und Store-Version wählen (20j-c)
+## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l), Store-Version wählen (20j-c) und höhere Fassung (20j-d)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route in der Produktion noch nicht gelesen).
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d gebaut am 06.12.2026** auf `stufe-20j-d-hoehere-fassung`, nicht deployt.
 
 #### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
@@ -91,6 +91,26 @@ nichts (Variante B). Eine gespeicherte Markierung bräuchte eine Spalte.
 **Verworfen** (06.12.2026): ein Verweis auf Bündel bei beiden Spielen – er bräuchte die Fassungen aller Concepts
 gespeichert. **Unverändert:** Wird eine gewählte Fassung unkäuflich, löst der Store-Lauf wie bisher übers Concept
 neu auf und nimmt das Grundspiel; die eBay-Suche (7.3) kennt keine Fassung.
+
+#### 20j-d – höhere Fassung, wenn sie gleich viel oder weniger kostet (gebaut am 06.12.2026)
+
+Entscheidungen des Nutzers vom 06.12.2026, Regel, Messung und Anzeige in [7.4](07-4-store-produktwahl.md).
+**Stand:** Migration 0046 (nur `ADD COLUMN`: `release.store_hoeher_id`, `store_hoeher_name`, `store_eigen_cents`,
+`store_eigen_grundspiel`, `price_snapshot.product_id`, `product_name`, `preis_alarm.fassung_name`); Regel
+`geltendeFassung` und `ergebnisAusFassungen` (`src/domain/store.ts`); `pruefeZiel` mit Fassungspuffer nur in der
+Action; Schreibroute nimmt `hoeher` und `eigenGrundspiel`; Preisalarm fängt das erste Tief ab
+([16-2-preisalarm.md](16-2-preisalarm.md)); Store-Punkte vor dem letzten Zuordnungswechsel ausgeblendet
+([7.4](07-4-store-befunde.md)); Spieldetail `StoreZeile.tsx` und `hoeherefassung.ts` (Kurzname, mit Test),
+Preisverlauf und Glocke nennen die Fassung; CSS `.storezeile` in `spieldetail.css`. Die Menüzeile „Store-Fassung"
+zeigt bei einer geltenden höheren Fassung den Preis der **gewählten** (ohne Normalpreis).
+
+**Nach dem Deploy prüfen:** Der erste Store-Lauf schreibt je Release mit Preis einen Punkt mit Produkt-Id (auch bei
+gleichem Preis) – erwartet rund so viele neue Punkte wie Releases mit Preis; kein Allzeittief zu einer höheren
+Fassung; Dauer gegen 105–153 s vorher (gemessen hochgerechnet 205 s für die Concept-Seiten). Der Prüfwert für das
+Ausblenden: genau ein Punkt (Resident Evil 2, PS4, 0,25 €).
+
+**Offen:** `store_eigen_grundspiel` ist jetzt gespeichert; die Menüzeile benutzt es nicht (die offene Frage aus 20j-c,
+„Grundspiel" erst nach dem Holen der Liste, bleibt zur Entscheidung).
 
 #### Befunde aus dem Aufräumen der Käufe ohne Spiel (04.12.2026)
 

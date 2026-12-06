@@ -41,6 +41,16 @@ finalen Stufe 1 tragen 113 der 157 offenen Releases den Befund „eBay kennt kei
    Reihe mit wenigen Punkten ist ein stabiler Preis. Verworfene Angebote (20h) zählen beim Tief
    nicht mit, wie im Diagramm.
 
+**Höhere Store-Fassung (Nachtrag 20j-d):** Der Alarm rechnet mit dem **geltenden** Preis – auch dem
+einer höheren Fassung ([7.4](07-4-store-produktwahl.md)). **Beim ersten Lauf nach dem Deploy wird das
+Allzeittief einmal abgefangen** (Entscheidung des Nutzers vom 06.12.2026): Stammt der neue Preis von
+einer höheren Fassung und trägt noch kein früherer Store-Punkt des Release eine Produkt-Id – alle
+Punkte stammen also aus der Zeit vor Migration 0046 –, meldet er kein Tief; ein Sale der teureren
+Fassung wäre sonst ein Wechsel der Reihe, kein Tief. Kein Datum, keine Marke, aus den Daten
+abgeleitet; ab dem zweiten Lauf normal. **Die Grenze wird nicht abgefangen.** Eine Meldung zu einer
+höheren Fassung nennt deren Namen (`preis_alarm.fassung_name`, in der Glocke ohne den Spieltitel).
+Am 06.12.2026 hätten 46 Releases gewechselt, fast alle mit offener Absicht, genau eines mit Grenze.
+
 **Je Release und Kanal eine Meldung mit dem tiefsten Preis** (Entscheidung vom 30.10.2026), nicht
 eine je Reihe: Am 18.10. fiel derselbe Preis in Händler- und Marktreihe desselben Titels – das wären
 zwei Zeilen für ein Angebot gewesen. Bei Gleichstand zwischen Grenze und Tief trägt das Tief.
