@@ -448,3 +448,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 06.12.2026 | 20j-c: je Fassung **Sonys Inhaltsliste immer offen**, der **Preis als Link** auf die Produktseite; markiert wird nur das **Grundspiel**, nicht wer gewählt hat | [16.4](spec/16-4-einstellungen.md) |
 | 06.12.2026 | Wird eine gewählte Fassung unkäuflich, **wechselt der Store-Preis aufs Grundspiel** (wie bisher); die eBay-Suche bleibt titelweit und kennt keine Fassung | [7.4](spec/07-4-store-produktwahl.md) |
 | 06.12.2026 | **Kein Verweis auf Bündel** bei beiden Spielen (verworfen) – ein Bündel steht nur im Concept eines der Spiele | [16.4](spec/16-4-einstellungen.md) |
+| 06.12.2026 | Nachtläufe vorerst **nicht optimieren** (Kaufliste über dem Budget, kein Abbruch) – neu bewerten nach der Disc-Messung um den 16.12. | [16.2](spec/16-2-naechte-4.md) |
+| 06.12.2026 | Neuer Laptop: Regel „ein `wrangler dev` und ein Chrome, nie neben Vitest oder Build“ **gelockert** nach Messung – Vitest, Build und Bilder dürfen nebeneinander laufen | CLAUDE.md, [lehren.md](lehren.md) |
