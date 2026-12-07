@@ -84,7 +84,9 @@ zusammen 2, zwei Ereignisse `berechtigung_geaendert` und kein neuer Eintrag mit 
 **Offen, klein:** Nach dem Neuladen zeigt das Spieldetail eine Ablehnung nicht mehr an – „Rückgängig" gibt es nur an
 der Meldung direkt danach. Wer sie später aufheben will, hat heute keinen Weg in der Oberfläche.
 
-#### f1p – Wunsch erfüllt nur durch Disc oder sicher digital; leere Releases (gebaut am 07.12.2026, nicht gemergt)
+#### f1p – Wunsch erfüllt nur durch Disc oder sicher digital; leere Releases (deployt am 07.12.2026)
+
+**Deployt** mit Merge `129eef2` (keine Migration, Sicherung geprüft): Produktion danach 462 statt 464 Releases in der Sammlung (PS3 106, PS5 66), 6 offene Käufe, 304 offene Wünsche, nichts von der neuen Regel erledigt. Die beiden leeren Releases hat der Nutzer am 07.12. gelöscht.
 
 Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheidungen.md)):
 
@@ -104,6 +106,13 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 **Offen, nicht geplant:**
 
 - **Erinnerung an unbelegte Disc-Fassung** (Idee des Nutzers vom 07.12.2026): Die Glocke erinnert an Releases, deren Disc-Fassung seit über 30 Tagen nicht belegt ist. Eine ähnliche Frist kennt nur der IGDB-Schritt (7.6: `unbekannt` wird nach 30 Tagen erneut geprüft, `physical_checked_at`); die Betriebswarnungen (16.2) rechnen in Stunden (30 h für Markt und Store), nicht in Tagen. Nicht entschieden, nicht geplant.
+
+#### Durchsicht der Wünsche gegen neuere Fassungen (07.12.2026, nur gelesen)
+
+Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattformen des Spiels, `remakes`, `remasters`, `ports`) und für die Treffer gegen eBay mit dem Abgleich des Marktlaufs (`angeboteFuer`, Plattform PS5 und PS4). Gegen den eigenen Bestand: 0 Wünsche, deren Spiel auf einem anderen Release besessen wird, 0 Spiele mit zwei Wünschen. IGDB: 21 Wünsche, deren Spiel IGDB auch auf einer höheren Plattform führt (meist Upgrade, keine eigene Disc), 7 mit Remaster oder Remake auf höherer Plattform. Der Nutzer hat in der Anwendung umgestellt oder verworfen. Eine Abfrage der IGDB-Beziehungen im Prüfbericht ist damit nicht nötig, solange keine neuen Wünsche dazukommen.
+
+- **Befund, offen:** Ein Angebotstitel „PS4/PS5" oder „Playstation 4 / PS5" besteht `plattformWiderspruch` für PS5 – zwei von sieben PS5-Belegen waren PS4-Discs. Der Marktlauf könnte so einen PS5-Release auf `ja` setzen; vor einer Änderung lesend messen, ob es geschehen ist (7.3).
+- **„Kein Angebot" ist kein „nur digital":** Drei Wünsche ohne jedes Angebot in beiden Plattformen – einer davon hat eine seltene PS4-Disc (vom Nutzer auf `ja` gesetzt), zwei führt der Store nur für PS4. Die zwei sind Kandidaten für `nein` in der Prüfphase; die Sammelaktion für Block B muss das Herausnehmen leicht machen.
 
 #### Offen, klein (aus 16.4 übernommen)
 
