@@ -76,6 +76,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-2-naechte-2.md](16-2-naechte-2.md) | Nachtmessungen ab dem 04.11.2026 |
 | 16 | [16-2-naechte-3.md](16-2-naechte-3.md) | Nachtmessungen ab dem 09.11.2026 |
 | 16 | [16-2-naechte-4.md](16-2-naechte-4.md) | Nachtmessungen ab dem 26.11.2026 |
+| 16 | [16-2-naechte-5.md](16-2-naechte-5.md) | Nachtmessungen ab dem 07.12.2026, erster Store-Lauf nach 20j-d |
 | 16 | [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md) | Stufe 18t (Käufe ohne Spiel) und der Plan für Stufe b |
 | 16 | [16-2-bewertung-02-11.md](16-2-bewertung-02-11.md) | Vorlagen für die Budget-Bewertung am 02.11.: Sicherung (`backup.json`), Kaufliste-Portion |
 | 16 | [16-2-betriebswarnungen.md](16-2-betriebswarnungen.md) | Betriebswarnungen (18m, 18m-b, 18m-c), Nachtläufe bis 05:00 UTC |

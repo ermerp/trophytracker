@@ -1168,3 +1168,12 @@ erst um 21:30–22:45 UTC begonnen, rund acht Stunden nach dem Zeitplan – nach
 die Frage des Nutzers ansah. Einen zweiten Warteauftrag lehnte er ab („mach das nicht“). → Wann ein geplanter Lauf
 kommt, sagen die Startzeiten der letzten Läufe, nicht der `cron` der Workflow-Datei; gewartet wird darauf nicht im
 Hintergrund, der Lauf wird in der nächsten Session gelesen (CLAUDE.md, „Session-Start“: gegen `date -u` lesen).
+
+## Direkt nach dem Deploy antwortet noch die alte Fassung
+
+**07.12.2026.** Nach dem Deploy von 20j-e rief ich die Fassungsroute dreimal ab: einmal das neue Ergebnis (zwei
+Fassungen), zweimal das alte (leere Liste). Es sah wie ein Fehler der neuen Regel aus – eine wechselnde Store-Seite
+oder eine Lesegrenze –, und ich untersuchte die Seite des Store, bevor die Telemetry es auflöste: Um 15:50 UTC liefen
+zwei Fassungen des Workers nebeneinander (`scriptVersion`), die leeren Antworten kamen von der alten. Ab 15:51 waren
+zehn Aufrufe in Folge richtig. → Eine Prüfung direkt nach dem Deploy liest die Fassung jedes Aufrufs mit, bevor ein
+abweichendes Ergebnis als Befund gilt (CLAUDE.md, „Nach jedem Deploy die Produktion selbst prüfen“).
