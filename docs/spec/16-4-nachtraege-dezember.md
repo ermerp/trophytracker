@@ -95,10 +95,14 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 1. `AUSSER_SAMMLUNG` ließ einen Release ohne Berechtigung in der Sammlung, solange kein Wunsch daran hing. Jetzt fällt auch der **leere** Release heraus (Abschnitt 3). Lesend gemessen: Sammlung 464 → 462 Releases (PS3 107 → 106, PS5 67 → 66), heraus fallen genau 702 und 751, `PLATTFORM_SQL` liest unverändert 4 372 Zeilen. Lesekosten im Testbestand (59 leere Releases statt 2): Sammlung nach Wertung 4 928 → 5 037 (Grenze 5 000 → 5 300), Dashboard-Zählungen ±20.
 2. `waiseAufraeumen` hielt einen Release mit jedem gesetzten Physisch-Status, auch einem `ja` von IGDB (Befund: Release 702, IGDB-`ja` am 28.11., Wunsch gelöscht am 07.12.). Jetzt hält nur `physical_source = 'manuell'` (Abschnitt 5). Die beiden Releases bleiben im Bestand; löschen kann der Nutzer sie im Spieldetail (Punktmenü des Release → „Release löschen", oder Kopf → „Spiel löschen"), erreichbar über „Änderungen" in den Werkzeugen.
 
-**Offen, nicht gebaut:**
+**Entschieden, nicht gebaut** (Entscheidungen des Nutzers vom 07.12.2026):
 
-- **Später gespielt:** Bekommt ein Release mit PS Plus und `nein` erst danach eine Trophäenliste (Normalisierung, Zuordnung) oder Spielzeit, erledigt das nichts. Im Cron kostete es zwei Anweisungen mehr in jedem Schreib-Batch der Normalisierung und der Spielzeit (36 Aufrufe je Nacht) für einen Fall, den es heute nicht gibt (kein Release auf `nein`) – deshalb nicht gebaut. Ein Bau ginge über `PlanRepository.erfuelltAnweisungen` mit `DIGITAL_ERFUELLT`.
-- **Cross-Gen-Vermerk:** Ob ein Kauf mit `auch_plattform` (f1o) auch den Release der anderen Plattform erfüllt, ist nicht entschieden; heute zählt nur die `kauf`-Zeile am Release selbst.
+- **Später gespielt** – bleibt so: Bekommt ein Release mit PS Plus und `nein` erst danach eine Trophäenliste (Normalisierung, Zuordnung) oder Spielzeit, erledigt das nichts. Im Cron kostete es zwei Anweisungen mehr in jedem Schreib-Batch der Normalisierung und der Spielzeit (36 Aufrufe je Nacht) für einen Fall, den es heute nicht gibt (kein Release auf `nein`); der Wunsch wird erledigt, sobald der Nutzer `nein` setzt oder ihn von Hand erledigt. Ein Bau ginge über `PlanRepository.erfuelltAnweisungen` mit `DIGITAL_ERFUELLT`.
+- **Cross-Gen-Vermerk** – zählt nicht: Ein Kauf mit `auch_plattform` (f1o) erfüllt keinen Wunsch am Release der anderen Plattform; es zählt nur die `kauf`-Zeile am Release selbst.
+- **„übernehmen" in „Käufe ohne Spiel"** – bestätigt: Der neue Release steht auf `unbekannt`, deshalb erledigt das Übernehmen keinen Wunsch, bis der Nutzer `nein` setzt.
+
+**Offen, nicht geplant:**
+
 - **Erinnerung an unbelegte Disc-Fassung** (Idee des Nutzers vom 07.12.2026): Die Glocke erinnert an Releases, deren Disc-Fassung seit über 30 Tagen nicht belegt ist. Eine ähnliche Frist kennt nur der IGDB-Schritt (7.6: `unbekannt` wird nach 30 Tagen erneut geprüft, `physical_checked_at`); die Betriebswarnungen (16.2) rechnen in Stunden (30 h für Markt und Store), nicht in Tagen. Nicht entschieden, nicht geplant.
 
 #### Offen, klein (aus 16.4 übernommen)
