@@ -1,6 +1,8 @@
 import type { SpielzeitPlattform } from "../domain/psn-besitz";
 import { zeilen } from "./baustein";
+import { ERFUELLT_DURCH } from "./erfuellt";
 import type { EventRepository } from "./events";
+import type { PlanRepository } from "./plan";
 
 /** Berechtigungen je INSERT: zwei Binds je Zeile, D1 erlaubt 100 je Statement. */
 const BERECHTIGUNGEN_JE_STUECK = 45;
@@ -53,6 +55,7 @@ export class BesitzRepository {
 	constructor(
 		private readonly db: D1Database,
 		private readonly events: EventRepository,
+		private readonly plan: PlanRepository,
 	) {}
 
 	/**
@@ -215,13 +218,17 @@ export class BesitzRepository {
 	 * Herkunft. Rueckgabe: die Releases, an denen eine Zeile ENTSTANDEN ist,
 	 * aus `RETURNING` des INSERT allein - nie aus dem Protokoll.
 	 *
-	 * Je Quelle und Stueck zwei Anweisungen, in dieser Reihenfolge: das
+	 * Je Quelle und Stueck vier Anweisungen, in dieser Reihenfolge: das
 	 * Protokoll mit derselben Bedingung wie der INSERT (NOT EXISTS), davor,
-	 * damit es nur Neues sieht (8.5) - dann der INSERT. Scheitert eine
-	 * Anweisung, scheitert der Batch ganz: Keine Berechtigung und kein
-	 * Ereignis der Seite stehen da, der Schritt meldet "fehler", und der
-	 * naechste Lauf holt dieselbe Seite neu (`besitzLauf` rueckt den Start
-	 * dann nicht vor). Stillstehen kann dabei nur die Kaufliste.
+	 * damit es nur Neues sieht (8.5); seit f1p Protokoll und UPDATE der
+	 * Kauf- und Wunscheintraege, die die NEUE Berechtigung erfuellt
+	 * (`ERFUELLT_DURCH` und dasselbe NOT EXISTS, `erledigt` in der Rueckgabe)
+	 * - dann der INSERT. Bei 50 Kaeufen je Seite sind das hoechstens acht
+	 * Anweisungen je Quelle. Scheitert eine Anweisung, scheitert der Batch
+	 * ganz: Keine Berechtigung, kein erledigter Eintrag und kein Ereignis der
+	 * Seite stehen da, der Schritt meldet "fehler", und der naechste Lauf
+	 * holt dieselbe Seite neu (`besitzLauf` rueckt den Start dann nicht vor).
+	 * Stillstehen kann dabei nur die Kaufliste.
 	 */
 	async berechtigungenErkennen(
 		neu: {
@@ -233,9 +240,10 @@ export class BesitzRepository {
 		// Seite unter, wenn eine Anweisung scheitert, und werden mit ihr neu
 		// geholt.
 		zusatz: readonly D1PreparedStatement[] = [],
-	): Promise<{ kauf: number[]; plus: number[] }> {
+	): Promise<{ kauf: number[]; plus: number[]; erledigt: number }> {
 		const anweisungen: D1PreparedStatement[] = [];
 		const inserts: Array<{ quelle: "kauf" | "plus"; index: number }> = [];
+		const erledigt: number[] = [];
 		for (const quelle of ["kauf", "plus"] as const) {
 			const ids = [...new Set(neu[quelle])];
 			// Zwei Binds je Zeile im INSERT, also hoechstens 45 Zeilen - D1
@@ -254,6 +262,18 @@ export class BesitzRepository {
 						quelle,
 					),
 				);
+				// Nachtrag f1p: Kauf und Wunsch an Releases, die diese neue
+				// Berechtigung erfuellt (`ERFUELLT_DURCH`, Abschnitt 5) - VOR dem
+				// INSERT, damit "neu" dieselbe Bedingung ist wie im Protokoll
+				// davor (NOT EXISTS). Quelle 'sync', Anlass 'psn'.
+				const erledigen = this.plan.erfuelltAnweisungen(
+					stueck,
+					`${ERFUELLT_DURCH(quelle, "r")} AND NOT EXISTS (SELECT 1 FROM digital_entitlement dn WHERE dn.release_id = r.id AND dn.source = '${quelle}')`,
+					"sync",
+					"psn",
+				);
+				anweisungen.push(...erledigen);
+				erledigt.push(anweisungen.length - 1);
 				inserts.push({ quelle, index: anweisungen.length });
 				anweisungen.push(
 					this.db
@@ -266,13 +286,15 @@ export class BesitzRepository {
 				);
 			}
 		}
-		const raus = { kauf: [] as number[], plus: [] as number[] };
+		const raus = { kauf: [] as number[], plus: [] as number[], erledigt: 0 };
 		if (anweisungen.length === 0 && zusatz.length === 0) return raus;
 		// Die Indizes in `inserts` zaehlen von vorn - der Zusatz verschiebt sie nicht.
 		const ergebnisse = await this.db.batch([...anweisungen, ...zusatz]);
 		for (const { quelle, index } of inserts) {
 			for (const z of zeilen<{ release_id: number }>(ergebnisse[index])) raus[quelle].push(z.release_id);
 		}
+		// Nur die UPDATEs der erledigten Eintraege, nie ihr Protokoll (8.5).
+		for (const i of erledigt) raus.erledigt += ergebnisse[i].meta.changes ?? 0;
 		return raus;
 	}
 
@@ -446,27 +468,6 @@ export class BesitzRepository {
 			raus.push(this.db.prepare(UNGESEHENE_KAEUFE_LOESCHEN_SQL).bind(o.ungesehenVor));
 		}
 		return raus;
-	}
-
-	/**
-	 * Welche dieser Releases gibt es ausschliesslich digital?
-	 *
-	 * Nur dann erledigt ein von PSN erkannter Kauf einen offenen Wunsch
-	 * (Entscheidung des Nutzers vom 22.09.2026): Steht dort `ja` oder
-	 * `unbekannt`, koennte der Wunsch der Disc gelten, und der Eintrag bleibt
-	 * offen. Anders als beim Erfassen von Hand weiss hier niemand, was
-	 * gemeint war - deshalb die Zurueckhaltung. Eine Anweisung fuer alle neu
-	 * erkannten Kaeufe einer Seite (Stufe 18k-b); hoechstens 50 Binds.
-	 */
-	async nurDigitalUnter(releaseIds: readonly number[]): Promise<Set<number>> {
-		if (releaseIds.length === 0) return new Set();
-		const { results } = await this.db
-			.prepare(
-				`SELECT id FROM release WHERE id IN (${releaseIds.map(() => "?").join(", ")}) AND physical_release_status = 'nein'`,
-			)
-			.bind(...releaseIds)
-			.all<{ id: number }>();
-		return new Set(results.map((z) => z.id));
 	}
 
 	/**

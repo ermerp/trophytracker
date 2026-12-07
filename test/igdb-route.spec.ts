@@ -647,6 +647,8 @@ describe("Routen", () => {
 		});
 		expect(detail.body.bild).toContain("t_cover_big");
 
+		// Eine Disc, sonst ist der Release leer und nicht in der Sammlung (f1p).
+		await env.DB.prepare("INSERT INTO physical_copy (release_id) SELECT id FROM release WHERE game_id = 1").run();
 		const liste = await json(await a.request("/api/games", {}, env));
 		const eintrag = liste.body.spiele.find((s: any) => s.id === 1);
 		expect(eintrag).toMatchObject({ cover: true, kritik: 70 });

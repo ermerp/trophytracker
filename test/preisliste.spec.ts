@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	angebotEintrag,
 	digitalVorgesehen,
+	discFassungMeldung,
 	eintraegeText,
 	erfassenZurueck,
 	erfasstText,
@@ -341,5 +342,13 @@ describe("Preisfilter (f2e-c)", () => {
 	it("unbekannte Werte im Parameter fallen weg", () => {
 		expect([...preisFilterAusParam("digital,egal,,")]).toEqual(["digital"]);
 		expect(preisFilterAusParam(null).size).toBe(0);
+	});
+});
+
+describe("discFassungMeldung (Nachtrag f1p)", () => {
+	it("nennt die erledigte Liste, wenn die Disc-Fassung `nein` etwas erledigt hat", () => {
+		expect(discFassungMeldung([])).toBe("Disc-Fassung gespeichert.");
+		expect(discFassungMeldung([{ art: "wunsch" }])).toBe("Disc-Fassung gespeichert. Von der Wunschliste erledigt.");
+		expect(discFassungMeldung([{ art: "wunsch" }, { art: "kauf" }])).toBe("Disc-Fassung gespeichert. Von der Wunsch- und Kaufliste erledigt.");
 	});
 });

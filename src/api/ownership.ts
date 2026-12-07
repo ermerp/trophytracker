@@ -22,7 +22,8 @@ import { ISO_DATUM, liesJson } from "./validierung";
  *
  * Seit Stufe 15 (Entscheidung des Nutzers vom 16.09.2026) erledigt das
  * Erfassen offene Kauf- und Wunscheintraege am Release und am Spiel von
- * selbst - gekauft heisst erfuellt; Abschnitt 5 nennt das als zweite
+ * selbst - die Disc immer, digital seit f1p nur, was `src/db/erfuellt.ts`
+ * erfuellt nennt (Entscheidung vom 07.12.2026); Abschnitt 5 nennt das als zweite
  * Ausnahme neben der Kopplung 5.5. Die Antwort zaehlt sie auf, damit die
  * Oberflaeche es sagen und mit "Rueckgaengig" wieder oeffnen kann, und nennt
  * mit `aufListe`, ob das Release schon auf To-Do oder im Backlog steht -
@@ -33,8 +34,16 @@ import { ISO_DATUM, liesJson } from "./validierung";
 const ERLEDIGT_DURCH_BESITZ = ["kauf", "wunsch"] as const;
 const LISTEN = ["todo", "backlog"] as const;
 
-export async function absichtenErledigen(repos: Repositories, releaseId: number) {
-	const offen = await repos.plan.offeneAmZiel(ERLEDIGT_DURCH_BESITZ, { releaseId });
+/**
+ * Nach dem Erfassen: die offenen Kauf- und Wunscheintraege am Release und am
+ * Spiel erledigen - bei der Disc immer, bei einer digitalen Berechtigung nur,
+ * wenn der Release danach `DIGITAL_ERFUELLT` ist (Nachtrag f1p, Abschnitt 5:
+ * Disc-Fassung `nein` und Kauf, oder PS Plus und gespielt). `trial` und
+ * `sonstiges` erfuellen nie; die Regel fragt nach dem Anlegen den Stand.
+ */
+export async function absichtenErledigen(repos: Repositories, releaseId: number, weg: "disc" | "digital") {
+	const erfuellt = weg === "disc" || (await repos.plan.digitalErfuellt(releaseId));
+	const offen = erfuellt ? await repos.plan.offeneAmZiel(ERLEDIGT_DURCH_BESITZ, { releaseId }) : [];
 	await repos.plan.erledigen(offen.map((e) => e.id), "besitz");
 	const listen = await repos.plan.offeneAmZiel(LISTEN, { releaseId });
 	return {
@@ -183,7 +192,7 @@ export const physicalCopyRoutes = new Hono<AppEnv>()
 		}
 
 		const ergebnis = await c.var.repos.ownership.addPhysicalCopy(releaseId, geprueft.felder);
-		const absichten = await absichtenErledigen(c.var.repos, releaseId);
+		const absichten = await absichtenErledigen(c.var.repos, releaseId, "disc");
 		return c.json({ id: ergebnis.id, releaseId, physischStatusGesetzt: ergebnis.physischStatusGesetzt, ...absichten }, 201);
 	})
 
@@ -243,7 +252,7 @@ export const digitalEntitlementRoutes = new Hono<AppEnv>()
 		if (!ergebnis) {
 			return c.json({ fehler: "Diese Quelle ist an dem Release bereits eingetragen." }, 409);
 		}
-		const absichten = await absichtenErledigen(c.var.repos, releaseId);
+		const absichten = await absichtenErledigen(c.var.repos, releaseId, "digital");
 		return c.json({ id: ergebnis.id, releaseId, quelle: k.quelle, erworbenAm, ...absichten }, 201);
 	})
 

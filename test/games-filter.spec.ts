@@ -256,7 +256,8 @@ describe("GET /api/games – eindeutige Reihenfolge (Stufe 22)", () => {
 	it("ordnet gleiche Werte nach der Id - in jeder Sortierung und Richtung", async () => {
 		await leeren();
 		const ids: number[] = [];
-		for (let i = 0; i < 3; i++) ids.push(await spiel("Gleich", [{ platform: "PS4" }]));
+		// Je eine Disc: Ein leerer Release gehoert seit f1p nicht zur Sammlung.
+		for (let i = 0; i < 3; i++) ids.push(await spiel("Gleich", [{ platform: "PS4", exemplare: 1 }]));
 		await env.DB.prepare("UPDATE game SET user_score = 80").run();
 
 		for (const abfrage of ["", "richtung=ab", "sort=wertung", "sort=wertung&richtung=auf"]) {

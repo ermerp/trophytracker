@@ -98,15 +98,24 @@ export function Spieldetail() {
     void laden()
   }, [laden])
 
-  /** Führt einen Schreibzugriff aus und lädt danach neu. */
+  /**
+   * Führt einen Schreibzugriff aus und lädt danach neu. Gibt die Aktion
+   * `{ meldung }` zurück, steht diese statt `erfolg` da – für eine Meldung,
+   * die erst die Antwort kennt (Disc-Fassung, Nachtrag f1p).
+   */
   async function tue(aktion: () => Promise<unknown>, erfolg?: string) {
     setLaeuft(true)
     setMeldung(null)
     setZurueck(null)
     setVermerkZurueck(null)
     try {
-      await aktion()
-      if (erfolg) setMeldung(erfolg)
+      const ergebnis = await aktion()
+      const eigene =
+        typeof ergebnis === 'object' && ergebnis !== null && 'meldung' in ergebnis && typeof ergebnis.meldung === 'string'
+          ? ergebnis.meldung
+          : null
+      const text = eigene ?? erfolg
+      if (text) setMeldung(text)
       await laden()
     } catch (f) {
       setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')

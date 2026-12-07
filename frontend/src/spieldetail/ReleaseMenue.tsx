@@ -1,6 +1,7 @@
 import { DISCQUELLE, DISC_FASSUNGEN, QUELLENTEXT, anfrage } from '../api'
 import { PsnProduktId, storeAdresseSpeichern } from './PsnProduktId'
 import { menueZeile } from './fassungen'
+import { discFassungMeldung } from '../preisliste'
 import { OhneStoreSeite } from './OhneStoreSeite'
 import type { Release } from './typen'
 import { useEscape } from './useEscape'
@@ -75,10 +76,15 @@ export function ReleaseMenue({
             disabled={laeuft}
             onChange={(ev) => {
               schliessen()
-              void tue(
-                () => anfrage(`/api/releases/${r.id}`, { methode: 'PATCH', koerper: { discFassung: ev.target.value } }),
-                'Disc-Fassung gespeichert.',
-              )
+              const fassung = ev.target.value
+              void tue(async () => {
+                const a = await anfrage<{ absichtenErledigt?: Array<{ id: number; art: string }> }>(`/api/releases/${r.id}`, {
+                  methode: 'PATCH',
+                  koerper: { discFassung: fassung },
+                })
+                // „nein" kann Kauf und Wunsch erledigen (Nachtrag f1p) – die Meldung sagt es.
+                return { meldung: discFassungMeldung(a.absichtenErledigt ?? []) }
+              })
             }}
           >
             {DISC_FASSUNGEN.map((d) => (

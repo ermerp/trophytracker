@@ -186,9 +186,13 @@ ist kein Besitz, aber der Nutzer soll sagen dürfen, für welche Plattform er ih
 15.09.2026). Gibt es bereits ein Spiel mit derselben `igdb_id`, wird es wiederverwendet.
 
 **Was nicht zur Sammlung zählt** (`AUSSER_SAMMLUNG`, `src/db/stats.ts`): ein Release ohne Trophäenliste
-und ohne Disc, das eines von zwei ist –
+und ohne Disc, das eines von drei ist –
 
 - **nur ein Wunsch** (seit Stufe 10): keine digitale Berechtigung, aber ein offener `wunsch`-Eintrag;
+- **leer** (seit Nachtrag f1p, Entscheidung des Nutzers vom 07.12.2026): keine Berechtigung, nicht
+  gespielt, keine eigene Bewertung (keine Zeile in `play_status` – dieselbe Bedingung wie bei der
+  Waise, Abschnitt 5) und kein offener Eintrag; ein offener To-Do-, Backlog- oder Kauf-Eintrag hält
+  den Release. Die Disc-Fassung zählt nicht, auch nicht ein `ja` von IGDB;
 - **nur PS Plus und nicht gespielt** (seit Nachtrag f1n, Entscheidung des Nutzers vom 07.12.2026):
   keine Berechtigung außer `plus` und **nicht gespielt** (`NICHT_GESPIELT`, dieselbe Bedingung wie
   für die Backlog-Kandidaten, 5.4). Ohne Wunsch-Bedingung. **Gespielt** heißt Spielzeit über 0
@@ -202,10 +206,13 @@ Fortschritt oder Spielzeit dazukommt; Spieldetail und „Sammlung prüfen" zeige
 CSV-Export `sammlung` filtert nicht (14.4). Bestand am 07.12.2026 (lesend gemessen): 162 Releases nur
 über PS Plus, davon **15 ausgeblendet** (4 PS4, 11 PS5 – alle mit offenem Wunsch, jeweils der einzige
 Release des Spiels); 20 gespielte haben eine Trophäenliste, aber keine Spielzeit. Mit den 271
-Wunsch-Releases stehen 286 Releases außerhalb der Sammlung. Die Prüfung ist ein `CASE` statt eines
-`OR` über die beiden Fälle, jede Unterabfrage ein Index-Lookup – Spielzeit über
-`idx_played_release`, der Wunsch über `idx_plan_release` (unäres `+`, Nachtrag 24d; `EXPLAIN QUERY
-PLAN` gegen die Produktion am 07.12.2026).
+Wunsch-Releases stehen 286 Releases außerhalb der Sammlung. Leer waren am 07.12.2026 genau **zwei**
+(Befund f1p: Releases 702 und 751, beide mit `ja` von IGDB, der Wunsch gelöscht); mit f1p sinkt die
+Sammlung von 464 auf 462 Releases. Die Prüfung ist ein verschachteltes `CASE` statt eines
+`OR` über die Fälle, jede Unterabfrage ein Index-Lookup – Spielzeit über
+`idx_played_release`, Wunsch und offener Eintrag über `idx_plan_release` (unäres `+`, Nachtrag 24d),
+die Bewertung über den Primärschlüssel (`EXPLAIN QUERY PLAN` gegen die Produktion am 07.12.2026;
+`PLATTFORM_SQL` las dort vor und nach f1p 4 372 Zeilen).
 
 ---
 

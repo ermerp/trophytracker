@@ -142,6 +142,7 @@ const ANLASS: Record<string, string> = {
 	triage: "aus Prüfliste",
 	kopplung: "über die Bewertung",
 	besitz: "durch Erfassen",
+	nur_digital: "Disc-Fassung „nein“ – nur digital",
 	scan: "per Barcode",
 	psn: "von PSN erkannt",
 	kauf: "durch erledigten Kauf",

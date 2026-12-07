@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import type { KaufSchluessel, KaufListenZeile, UebernahmePlan } from "../db/kaeufe";
+import type { PlanZeile } from "../db/plan";
 import { KAEUFE_JE_AUFRUF } from "../db/kaeufe";
 import { eindeutigerTreffer, heuteIso, metadatenAus, normalisiereTrefferliste, ordneKandidaten, type IgdbKandidat } from "../domain/igdb";
 import { ordneKaeufe, spielDaFuer, wartendeListe, zweifelAus, type SpielDa } from "../domain/kaeufe";
@@ -8,7 +9,7 @@ import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
 import { kandidatenSuchen, meldungFuer } from "../sync/igdb";
 import type { AppEnv } from "../types";
 import { kandidatAntwort, ohneZugang } from "./igdb";
-import { ABSICHTEN_ARTEN, absichtenAus, absichtenFuerHuelle } from "./ownership";
+import { ABSICHTEN_ARTEN, absichtenAus } from "./ownership";
 import { liesJson } from "./validierung";
 
 /**
@@ -257,11 +258,11 @@ export const kaeufeRoutes = new Hono<AppEnv>()
 			spiel = { neu: true, id: lage.naechsteSpielId, titel };
 		}
 
-		// Kauf und Wunsch am Spiel erledigt der Besitz (Abschnitt 5) - dieselbe
-		// Regel wie beim Scanner, gelesen vor dem Batch. Ein neues Spiel hat keine.
-		const absichten = spiel.neu
-			? { erledigen: [], aufListe: false }
-			: (await absichtenFuerHuelle(c.var.repos, [{ releaseId: lage.naechsteReleaseId, gameId: spiel.id }]))[0];
+		// Kauf und Wunsch erledigt ein digitaler Kauf nur an einem Release mit
+		// Disc-Fassung `nein` (Nachtrag f1p, Abschnitt 5) - das neue Release
+		// steht auf `unbekannt`, also erledigt das Uebernehmen nichts. Bis f1p
+		// erledigte es Kauf und Wunsch am Spiel wie eine Disc.
+		const absichten: { erledigen: PlanZeile[]; aufListe: boolean } = { erledigen: [], aufListe: false };
 
 		let ergebnis;
 		try {
@@ -347,9 +348,9 @@ export const kaeufeRoutes = new Hono<AppEnv>()
  * Kauf da, offen, nicht ausgeblendet; Release da (404) und auf der
  * Plattform des Kaufs (409). Traegt das Release schon `kauf`, wird nur die
  * Marke gesetzt - keine zweite Berechtigung, kein Ereignis, nichts erledigt
- * (es entsteht kein Besitz). Sonst `kauf` mit Herkunft `psn` und die
- * erledigten Kauf- und Wunscheintraege (Abschnitt 5, dieselbe Regel wie
- * `absichtenErledigen`). Ein Lese-, ein Schreib-Batch.
+ * (es entsteht kein Besitz). Sonst `kauf` mit Herkunft `psn` und, wenn die
+ * Disc-Fassung `nein` ist, die erledigten Kauf- und Wunscheintraege
+ * (Abschnitt 5, Nachtrag f1p, `ERFUELLT_DURCH`). Ein Lese-, ein Schreib-Batch.
  */
 async function vermerken(c: C, schluessel: KaufSchluessel, ziel: Record<string, unknown>) {
 	const releaseId = Number(ziel.releaseId);
@@ -363,7 +364,14 @@ async function vermerken(c: C, schluessel: KaufSchluessel, ziel: Record<string, 
 		return c.json({ fehler: `Das Release ist für ${lage.release.platform}, der Kauf für ${schluessel.platform}.` }, 409);
 	}
 	const schonKauf = lage.release.kauf_id !== null;
-	const absichten = schonKauf ? { erledigen: [], aufListe: false } : absichtenAus(lage.absichten, releaseId);
+	// Erledigt wird nur, was der Kauf erfuellt (Nachtrag f1p, Abschnitt 5):
+	// Disc-Fassung `nein`, gelesen im Lese-Batch (`erfuellt_mit_kauf`).
+	const regel = absichtenAus(lage.absichten, releaseId);
+	const absichten = schonKauf
+		? { erledigen: [], aufListe: false }
+		: lage.release.erfuellt_mit_kauf === 1
+			? regel
+			: { erledigen: [], aufListe: regel.aufListe };
 	const e = await c.var.repos.kaeufe.vermerken({
 		kauf: schluessel,
 		releaseId,

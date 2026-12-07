@@ -1,10 +1,10 @@
 ← [Inhaltsverzeichnis](README.md) · [16.4 finale Stufen](16-4-finale-stufen.md)
 
-## 16. Umsetzungsreihenfolge – Nachträge f1m bis f1o (geplant am 07.12.2026)
+## 16. Umsetzungsreihenfolge – Nachträge f1m bis f1p (geplant am 07.12.2026)
 
 Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Drei Nachträge aus Beobachtungen des
 Nutzers vom 07.12.2026, alle entschieden ([entscheidungen.md](../entscheidungen.md), 07.12.2026). **Reihenfolge:**
-f1m, f1n, f1o – je ein Branch, alle drei **deployt am 07.12.2026** und in der Produktion geprüft (Abschnitte unten).
+f1m, f1n, f1o – je ein Branch, alle drei **deployt am 07.12.2026** und in der Produktion geprüft (Abschnitte unten). Dazu f1p, gebaut auf `stufe-f1p-wunsch-erfuellt`, noch nicht gemergt.
 
 #### f1m – To-Do und Backlog: umhängen statt doppelt (deployt am 07.12.2026)
 
@@ -83,6 +83,27 @@ zusammen 2, zwei Ereignisse `berechtigung_geaendert` und kein neuer Eintrag mit 
 
 **Offen, klein:** Nach dem Neuladen zeigt das Spieldetail eine Ablehnung nicht mehr an – „Rückgängig" gibt es nur an
 der Meldung direkt danach. Wer sie später aufheben will, hat heute keinen Weg in der Oberfläche.
+
+#### f1p – Wunsch erfüllt nur durch Disc oder sicher digital; leere Releases (gebaut am 07.12.2026, nicht gemergt)
+
+Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheidungen.md)):
+
+**A. Wann Wunsch und Kauf erfüllt sind** – die Regel steht in Abschnitt 5: Disc immer, digital nur bei Disc-Fassung `nein` mit Kauf oder mit PS Plus an einem gespielten Release. Anlass: `absichtenErledigen` erledigte bei **jeder** Berechtigung, auch PS Plus, und widersprach damit 5 und 7.7. Die Regel ist SQL in `src/db/erfuellt.ts` (`ERFUELLT_DURCH`, `DIGITAL_ERFUELLT`), jeder Weg zu „erfüllt" nimmt sie von dort. Vor dem Bau lesend gemessen: 6 erledigte Wünsche und 2 erledigte Käufe, alle durch eine Disc; **kein** Release auf `nein`, also erledigt der erste Sync-Lauf nichts (Liste leer). Der Sync legt das Erledigen in den Schreib-Batch der Kaufliste-Seite – ein D1-Aufruf weniger, Zahlen in 7.7.
+
+**B. Leere Releases** – zwei Ursachen, zwei Korrekturen:
+
+1. `AUSSER_SAMMLUNG` ließ einen Release ohne Berechtigung in der Sammlung, solange kein Wunsch daran hing. Jetzt fällt auch der **leere** Release heraus (Abschnitt 3). Lesend gemessen: Sammlung 464 → 462 Releases (PS3 107 → 106, PS5 67 → 66), heraus fallen genau 702 und 751, `PLATTFORM_SQL` liest unverändert 4 372 Zeilen. Lesekosten im Testbestand (59 leere Releases statt 2): Sammlung nach Wertung 4 928 → 5 037 (Grenze 5 000 → 5 300), Dashboard-Zählungen ±20.
+2. `waiseAufraeumen` hielt einen Release mit jedem gesetzten Physisch-Status, auch einem `ja` von IGDB (Befund: Release 702, IGDB-`ja` am 28.11., Wunsch gelöscht am 07.12.). Jetzt hält nur `physical_source = 'manuell'` (Abschnitt 5). Die beiden Releases bleiben im Bestand; löschen kann der Nutzer sie im Spieldetail (Punktmenü des Release → „Release löschen", oder Kopf → „Spiel löschen"), erreichbar über „Änderungen" in den Werkzeugen.
+
+**Entschieden, nicht gebaut** (Entscheidungen des Nutzers vom 07.12.2026):
+
+- **Später gespielt** – bleibt so: Bekommt ein Release mit PS Plus und `nein` erst danach eine Trophäenliste (Normalisierung, Zuordnung) oder Spielzeit, erledigt das nichts. Im Cron kostete es zwei Anweisungen mehr in jedem Schreib-Batch der Normalisierung und der Spielzeit (36 Aufrufe je Nacht) für einen Fall, den es heute nicht gibt (kein Release auf `nein`); der Wunsch wird erledigt, sobald der Nutzer `nein` setzt oder ihn von Hand erledigt. Ein Bau ginge über `PlanRepository.erfuelltAnweisungen` mit `DIGITAL_ERFUELLT`.
+- **Cross-Gen-Vermerk** – zählt nicht: Ein Kauf mit `auch_plattform` (f1o) erfüllt keinen Wunsch am Release der anderen Plattform; es zählt nur die `kauf`-Zeile am Release selbst.
+- **„übernehmen" in „Käufe ohne Spiel"** – bestätigt: Der neue Release steht auf `unbekannt`, deshalb erledigt das Übernehmen keinen Wunsch, bis der Nutzer `nein` setzt.
+
+**Offen, nicht geplant:**
+
+- **Erinnerung an unbelegte Disc-Fassung** (Idee des Nutzers vom 07.12.2026): Die Glocke erinnert an Releases, deren Disc-Fassung seit über 30 Tagen nicht belegt ist. Eine ähnliche Frist kennt nur der IGDB-Schritt (7.6: `unbekannt` wird nach 30 Tagen erneut geprüft, `physical_checked_at`); die Betriebswarnungen (16.2) rechnen in Stunden (30 h für Markt und Store), nicht in Tagen. Nicht entschieden, nicht geplant.
 
 #### Offen, klein (aus 16.4 übernommen)
 

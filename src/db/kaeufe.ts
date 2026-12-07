@@ -1,6 +1,7 @@
 import type { IgdbMetadaten } from "../domain/igdb";
 import { releaseDaAus, type ReleaseDa } from "../domain/kaeufe";
 import { plattformenAus, titelSchluessel, type Plattform } from "../domain/titel";
+import { ERFUELLT_DURCH } from "./erfuellt";
 import type { EventRepository } from "./events";
 import type { GamesRepository } from "./games";
 import type { IgdbRepository } from "./igdb";
@@ -87,7 +88,9 @@ export const kandidatenImBestandSql = (n: number): string =>
 /** Das Release, an dem ein Kauf vermerkt wird, mit seiner `kauf`-Berechtigung. Ueber Primaerschluessel und UNIQUE-Index. */
 export const VERMERK_RELEASE_SQL =
 	"SELECT r.id, r.game_id, r.platform, g.title, " +
-	"(SELECT d.id FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') AS kauf_id " +
+	"(SELECT d.id FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') AS kauf_id, " +
+	// Nachtrag f1p: Erfuellt ein Kauf hier Kauf und Wunsch (Disc-Fassung `nein`, Abschnitt 5)?
+	`${ERFUELLT_DURCH("kauf", "r")} AS erfuellt_mit_kauf ` +
 	"FROM release r JOIN game g ON g.id = r.game_id WHERE r.id = ?";
 
 export type KandidatImBestand = { spielId: number; releaseDa: ReleaseDa | null };
@@ -95,7 +98,7 @@ export type KandidatImBestand = { spielId: number; releaseDa: ReleaseDa | null }
 /** Was vor dem Vermerken feststehen muss - in EINEM Lese-Batch. */
 export type VermerkLage = {
 	kauf: KaufZeile | null;
-	release: { id: number; game_id: number; platform: string; title: string; kauf_id: number | null } | null;
+	release: { id: number; game_id: number; platform: string; title: string; kauf_id: number | null; erfuellt_mit_kauf: number } | null;
 	/** Offene Eintraege am Release und am Spiel, Arten wie angefragt. */
 	absichten: PlanZeile[];
 };

@@ -310,7 +310,11 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(gelesen.wertung).toBeLessThanOrEqual(gelesen.zuletzt!);
 		expect(gelesen.kritik).toBeLessThanOrEqual(gelesen.zuletzt!);
 		expect(gelesen.release).toBeLessThanOrEqual(gelesen.zuletzt!);
-		expect(gelesen.wertung).toBeLessThan(5_000);
+		// Bis f1p 5 000 (gemessen 4 928): Seitdem fragt die Sammlung bei einem
+		// Release ohne Liste, Besitz und Wunsch auch Eintrag, Spielzeit und
+		// Bewertung (leerer Release, Abschnitt 3) - hier 59 solche, in der
+		// Produktion am 07.12.2026 zwei. Gemessen 5 037.
+		expect(gelesen.wertung).toBeLessThan(5_300);
 	});
 
 	/**
@@ -654,10 +658,12 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 
 		expect(neu.e).toMatchObject({ status: "erfolg", geholt: 50, kauf: 18, plus: 8, gemerkt: 16, mitKonzept: 8, weiter: false });
 		expect(wieder.e).toMatchObject({ status: "erfolg", kauf: 0, plus: 0, gemerkt: 16 });
-		// Ein Lese- und ein Schreib-Batch; in der ersten Woche dazu die Frage
-		// "nur digital?" fuer die neu erkannten Kaeufe. Das Aufraeumen am Ende
-		// des Durchlaufs ist ein dritter (weiter=false, eine Seite).
-		expect(neu.aufrufe).toBeLessThanOrEqual(4);
+		// Ein Lese- und ein Schreib-Batch; das Aufraeumen am Ende des
+		// Durchlaufs ist ein dritter (weiter=false, eine Seite). Bis f1p kam in
+		// der ersten Woche die Frage "nur digital?" als vierter dazu (gemessen
+		// 07.12.2026: 4 -> 3 Aufrufe, 12 -> 15 Anweisungen, gelesen neu
+		// 650 -> 670, wieder 520 -> 576).
+		expect(neu.aufrufe).toBeLessThanOrEqual(3);
 		expect(wieder.aufrufe).toBeLessThanOrEqual(3);
 		// Weit unter den 50 Abfragen je Aufruf, gleich wie viele Eintraege. Seit
 		// 18t haengen die offenen Kaeufe im Schreib-Batch der Seite: zwei
@@ -667,6 +673,24 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(wieder.anweisungen).toBeLessThanOrEqual(16);
 		expect(neu.gelesen).toBeLessThan(1_500);
 		expect(wieder.gelesen).toBeLessThan(1_500);
+
+		// Nachtrag f1p: Dieselbe Seite, alles neu, aber jedes getroffene
+		// Release auf `nein` mit offenem Wunsch - der teuerste Fall: Jeder
+		// Kauf und jedes (gespielte) PS Plus erledigt seinen Wunsch, im
+		// Schreib-Batch der Seite. Kein Aufruf mehr als ohne.
+		const getroffen = (await env.DB.prepare("SELECT release_id FROM digital_entitlement").all<{ release_id: number }>()).results.map((z) => z.release_id);
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare(`UPDATE release SET physical_release_status = 'nein', physical_source = 'manuell' WHERE id IN (${getroffen.join(",")})`),
+			...getroffen.map((r) => env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status, origin) VALUES ('wunsch', ?, 'offen', 'manuell')").bind(r)),
+		]);
+		const erfuellt = await schritt();
+		console.info({ kauflisteSeiteErfuellt: { ...erfuellt, e: undefined } });
+		expect(erfuellt.e).toMatchObject({ status: "erfolg", kauf: 18, plus: 8, erledigt: 26 });
+		expect(erfuellt.aufrufe).toBeLessThanOrEqual(3);
+		expect(erfuellt.anweisungen).toBeLessThanOrEqual(16);
+		expect(erfuellt.gelesen).toBeLessThan(1_500);
+		await env.DB.batch([env.DB.prepare("DELETE FROM plan_entry"), ...grundzustand()]);
 
 		// Die Route der Liste (Glocke und Einstellungen) mit den 16 gemerkten
 		// Kaeufen: Die Tabelle ist klein und wird ganz gelesen. Seit 18t-b
@@ -713,10 +737,11 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		});
 		expect(kandidaten.status).toBe(200);
 		console.info({ uebernehmen, zurueck, kandidaten });
-		// Lage-Batch, Absichten am Spiel, Schreib-Batch - ohne wartende Liste
-		// keine Vorbelegung. Der Schreib-Batch: Release, Ereignis, Berechtigung
-		// mit Ereignis, Marke.
-		expect(uebernehmen.aufrufe).toBeLessThanOrEqual(3);
+		// Lage-Batch, Schreib-Batch - ohne wartende Liste keine Vorbelegung.
+		// Der Schreib-Batch: Release, Ereignis, Berechtigung mit Ereignis,
+		// Marke. Die Absichten am Spiel fragt es seit f1p nicht mehr: Ein neues
+		// Release steht auf `unbekannt`, ein Kauf erfuellt dort nichts.
+		expect(uebernehmen.aufrufe).toBeLessThanOrEqual(2);
 		expect(uebernehmen.anweisungen).toBeLessThanOrEqual(12);
 		// Die wartenden Listen kommen ueber den Teilindex, die naechsten Ids
 		// ueber die Primaerschluessel - kein Scan ueber 490 Releases.
@@ -775,6 +800,45 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			env.DB.prepare("DELETE FROM psn_purchase_hidden"),
 			env.DB.prepare("DELETE FROM psn_purchase_open"),
 		]);
+	});
+
+	/**
+	 * Nachtrag f1p: die Wege der Nutzer zu "erfuellt" (Abschnitt 5) - die
+	 * Disc-Fassung auf `nein` an einem Release mit Kauf, und PS Plus von Hand
+	 * an einem gespielten Release auf `nein`. Beide mit offenem Wunsch, also
+	 * mit Wirkung. Die Kaufliste von Sony misst der Test davor.
+	 */
+	it("misst die Wege zu erfuellt: Disc-Fassung nein und Berechtigung von Hand (Nachtrag f1p)", async () => {
+		const [mitKauf, mitListe] = [releaseVon(7), releaseVon(11)];
+		const wunsch = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status, origin) VALUES (?, ?, 'offen', 'manuell')");
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')").bind(mitKauf),
+			wunsch.bind("wunsch", mitKauf),
+			wunsch.bind("kauf", mitKauf),
+			env.DB.prepare("UPDATE release SET physical_release_status = 'nein', physical_source = 'manuell' WHERE id = ?").bind(mitListe),
+			wunsch.bind("wunsch", mitListe),
+		]);
+		try {
+			const nein = await routeGemessen(`/api/releases/${mitKauf}`, { method: "PATCH", body: { discFassung: "nein" } });
+			const plus = await routeGemessen("/api/digital-entitlements", { method: "POST", body: { releaseId: mitListe, quelle: "plus" } });
+			console.info({ erfuelltWege: { nein, plus } });
+			const offen = await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_entry WHERE status = 'offen'").first<{ n: number }>();
+			expect(offen?.n).toBe(0);
+			// Lesen, ein Batch mit Ereignis, UPDATE und den zwei Anweisungen
+			// des Erledigens, Lesen.
+			expect(nein.aufrufe).toBe(3);
+			expect(nein.anweisungen).toBeLessThanOrEqual(6);
+			expect(nein.gelesen).toBeLessThan(60);
+			// Die Route von Hand: Pruefen, Anlegen, die Regel, die Eintraege.
+			expect(plus.gelesen).toBeLessThan(80);
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare("DELETE FROM plan_entry"),
+				env.DB.prepare("DELETE FROM digital_entitlement"),
+				env.DB.prepare("DELETE FROM game_event"),
+				...grundzustand(),
+			]);
+		}
 	});
 
 	it("misst die Kaufliste-Seite mit Cross-Gen-Kaeufen: kein D1-Aufruf mehr (Nachtrag f1o)", async () => {
@@ -1997,15 +2061,19 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Die Regel gibt es hier in JS und im Code in SQL, wie bei istUnbekannt:
 		// ohne Liste (Index ab LISTEN), keine Disc (i % 3 = 0), kein Kauf
 		// (i % 7 = 1), Plus (i % 3 = 2) und keine Spielzeit.
+		// Seit f1p faellt auch ein leerer Release heraus: ohne Liste, Disc und
+		// Berechtigung (i % 3 = 1, i % 7 != 1), ohne Bewertung (die tragen
+		// nur Releases mit Liste) und ohne offenen Eintrag.
 		const ausserSammlung = Array.from({ length: RELEASES }, (_, i) => i).filter(
 			(i) =>
-				i >= LISTEN && i % 3 === 2 && i % 7 !== 1 &&
-				!(i % 2 === 0 && ["PS4", "PS5"].includes(plattformVon(i))),
+				(i >= LISTEN && i % 3 === 2 && i % 7 !== 1 &&
+					!(i % 2 === 0 && ["PS4", "PS5"].includes(plattformVon(i)))) ||
+				(i >= LISTEN && i % 3 === 1 && i % 7 !== 1),
 		).length;
 		// Liegt die Probe am falschen Pfad, bliebe alles gruen: Es muss
 		// ausgeblendete und gespielte Plus-Releases ohne Liste geben.
 		expect(ausserSammlung).toBeGreaterThan(0);
-		expect(ausserSammlung).toBeLessThan(20);
+		expect(ausserSammlung).toBeLessThan(40);
 		await env.DB.batch([
 			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (9001, 'Wunschspiel', 'wunschspiel')"),
 			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (9001, 9001, 'PS5')"),
@@ -2162,9 +2230,14 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			// SQLite darf darin nur noch scannen. Die Sammlungsfassung steht in
 			// einer Zaehlung wie der von /api/games, mit ihrem Join auf `t`.
 			const erzwungen = (sql: string) => {
-				const neu = sql.replaceAll("FROM plan_entry pe0 WHERE", "FROM plan_entry pe0 INDEXED BY idx_plan_offen WHERE");
+				// Seit f1p auch pe1: der offene Eintrag beliebiger Art, der einen
+				// leeren Release in der Sammlung haelt.
+				const neu = sql
+					.replaceAll("FROM plan_entry pe0 WHERE", "FROM plan_entry pe0 INDEXED BY idx_plan_offen WHERE")
+					.replaceAll("FROM plan_entry pe1 WHERE", "FROM plan_entry pe1 INDEXED BY idx_plan_offen WHERE");
 				// Liegt die Probe am falschen Pfad, bliebe alles gruen.
-				expect(neu).not.toBe(sql);
+				expect(neu).toContain("pe0 INDEXED BY");
+				expect(neu).toContain("pe1 INDEXED BY");
 				return neu;
 			};
 			const sammlungZaehlung =
@@ -2185,11 +2258,13 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			console.info({ wuensche: WUENSCHE, plattform, status, spiele, stats, sammlung });
 
 			// Die Wunsch-Releases zaehlen nicht mit - sonst misst der Test eine
-			// andere Menge als die Produktion.
+			// andere Menge als die Produktion. Seit f1p auch die Releases ohne
+			// Liste nicht: Hier traegt keiner Besitz, Bewertung oder Eintrag, sie
+			// sind leer - und mit ihnen die Spiele ohne Liste.
 			const d = (await (await SELF.fetch(`${B}/api/stats`)).json()) as any;
-			expect(d.releases).toBe(RELEASES);
+			expect(d.releases).toBe(RELEASES - OHNE_LISTE);
 			const g = (await (await SELF.fetch(`${B}/api/games?limit=1`)).json()) as any;
-			expect(g.gesamt).toBe(SPIELE);
+			expect(g.gesamt).toBe(LISTEN);
 
 			// Grenzen mit rund 50 % Luft ueber dem Messwert vom 05.12.2026
 			// (Plattform 3 648, Status 2 501, Spiele 1 521, /api/stats 8 107,

@@ -42,7 +42,7 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 	const credentials = new CredentialsRepository(db, npssoKey);
 	const sync = new SyncRepository(db);
 	const trophaeen = new TrophaeenRepository(db);
-	const games = new GamesRepository(db, events);
+	const games = new GamesRepository(db, events, plan);
 	const igdb = new IgdbRepository(db, events);
 	// Der Preisalarm (Stufe 20g) haengt in den Batches von Markt und Store.
 	const preisalarm = new PreisalarmRepository(db);
@@ -71,7 +71,7 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		// Die Fakten der Betriebswarnungen in einem Batch (Stufe 18m).
 		betrieb: new BetriebRepository(db, { sync, credentials, igdb }),
 		ownership,
-		besitz: new BesitzRepository(db, events),
+		besitz: new BesitzRepository(db, events, plan),
 		// Kaeufe ohne Spiel (Stufe 18t-b): legt seine Statements aus denen von
 		// Spiel, IGDB, Besitz und Listen in EINEN Batch.
 		kaeufe: new KaeufeRepository(db, events, games, igdb, ownership, plan),

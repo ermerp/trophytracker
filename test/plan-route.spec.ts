@@ -817,13 +817,28 @@ describe("GET /api/plans?suche=", () => {
 	});
 });
 
-describe("Waisen: gepflegter Physisch-Status haelt das Release", () => {
-	it("laesst ein Release mit physical_release_status stehen", async () => {
+describe("Waisen: ein vom Nutzer gepflegter Physisch-Status haelt das Release (Nachtrag f1p)", () => {
+	it.each([
+		["ja", "manuell"],
+		["nein", "manuell"],
+	])("laesst ein Release mit '%s' von Hand stehen", async (status, quelle) => {
 		const [ps4] = await spiel(1, "Bloodborne", ["PS4"]);
-		await env.DB.prepare("UPDATE release SET physical_release_status = 'ja' WHERE id = ?").bind(ps4).run();
+		await env.DB.prepare("UPDATE release SET physical_release_status = ?, physical_source = ? WHERE id = ?").bind(status, quelle, ps4).run();
 		const a = app();
-		const e = await sendeJson(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 });
+		const e = await sendeJson(a, "POST", "/api/plans", { art: "wunsch", releaseId: ps4 });
 		expect(await sendeJson(a, "DELETE", `/api/plans/${e.id}`)).toMatchObject({ releaseGeloescht: false, spielGeloescht: false });
+	});
+
+	// Der Befund vom 07.12.2026: IGDB setzte `ja`, der Nutzer loeschte den
+	// Wunsch, der Release blieb - ohne alles, was ihn halten sollte.
+	it.each(["igdb", "ebay"])("entfernt ein Release, dessen 'ja' von %s stammt", async (quelle) => {
+		const [ps4] = await spiel(1, "Bloodborne", ["PS4"]);
+		await env.DB.prepare("UPDATE release SET physical_release_status = 'ja', physical_source = ? WHERE id = ?").bind(quelle, ps4).run();
+		const a = app();
+		const e = await sendeJson(a, "POST", "/api/plans", { art: "wunsch", releaseId: ps4 });
+		expect(await sendeJson(a, "DELETE", `/api/plans/${e.id}`)).toMatchObject({ releaseGeloescht: true, spielGeloescht: true });
+		const ereignis = await env.DB.prepare("SELECT source, kind, detail FROM game_event WHERE kind = 'release_geloescht' ORDER BY id DESC LIMIT 1").first();
+		expect(ereignis).toEqual({ source: "nutzer", kind: "release_geloescht", detail: "Waise" });
 	});
 });
 
