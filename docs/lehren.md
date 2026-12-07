@@ -1186,3 +1186,19 @@ zurück, ob die Regel nicht die Disc verlange; sie tat es (Abschnitt 5, „Wann 
 der Code an anderer Stelle (PS Plus erledigte Wünsche) – daraus wurde f1p. → Bevor ein Verhalten als Fehler gemeldet
 wird, steht die Regel aus der Spezifikation daneben, nicht die Erwartung aus dem Code (CLAUDE.md, „Was berichtet …
 wird, kommt aus der Sache selbst“).
+
+## Eine fehlende Angabe ist kein Gegenbeleg
+
+**07.12.2026.** Für Befund 8 des Prüfberichts blieben vier PS5-Releases mit `ja` von eBay ohne heutigen Beleg. Bei
+einem führte IGDB vier physische Amazon-Einträge für PS4 und keinen für PS5; dazu nahm ich aus dem Gedächtnis an, das
+Spiel gebe es nur als PS4-Disc, und nannte das `ja` „wahrscheinlich falsch". Der Nutzer fand alle drei offenen Discs
+bei Amazon. → Fehlt eine Angabe in einer lückenhaften Quelle, ist das auch gegen ein bestehendes `ja` kein Hinweis
+(CLAUDE.md, „Dreiwertige Felder“: für `nein` gibt es keine Quelle).
+
+## Wo ein Fehler auftrat, wird gefragt, nicht aus dem Ticket geschlossen
+
+**07.12.2026.** Der Nutzer fragte, ob behoben sei, dass ein gelöschter Wunsch das Spiel in der Sammlung lasse. Ich
+bejahte aus dem Nachtrag f1p (leere Releases) und belegte es mit der Sammlungsroute. Gemeint war ein anderer Weg: Das
+Spiel stand nach dem **Verwerfen** des Wunsches als Backlog-Kandidat in der **Glocke**, weil es Sony als PS-Plus-Titel
+meldete und nur ein offener Wunsch die Kandidaten unterdrückte – daraus wurde f1q. → Ein gemeldeter Fehler wird an
+der Stelle belegt, an der er auftrat, und die wird gefragt (CLAUDE.md, „Arbeitsweise“).
