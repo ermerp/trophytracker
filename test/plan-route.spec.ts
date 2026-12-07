@@ -635,6 +635,56 @@ describe("To-Do, Backlog und Kandidaten (Stufe 12)", () => {
 		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM digital_entitlement WHERE release_id = ?").bind(ps4).first()).toEqual({ n: 1 });
 	});
 
+	// Nachtrag f1q (5.4, Entscheidung vom 07.12.2026): Ein verworfener Wunsch
+	// nimmt den Release aus den Kandidaten, solange er nur ueber PS Plus
+	// besessen wird. Jeder Fall waere ohne die Regel anders ausgegangen oder
+	// haelt fest, dass sie nicht weiter greift als verlangt.
+	describe("verworfener Wunsch am Plus-Kandidaten (Nachtrag f1q)", () => {
+		const kandidaten = async () =>
+			(await hole<{ kandidaten: Array<{ releaseId: number }> }>(app(), "/api/backlog-candidates")).kandidaten.map((k) => k.releaseId);
+		const plusMitVerworfenemWunsch = async () => {
+			const [ps4] = await spiel(1, "Returnal", ["PS4"]);
+			await env.DB.batch([
+				env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'plus')").bind(ps4),
+				env.DB.prepare(
+					"INSERT INTO plan_entry (kind, release_id, origin, status, resolved_at) VALUES ('wunsch', ?, 'manuell', 'verworfen', '2026-12-07')",
+				).bind(ps4),
+			]);
+			return ps4;
+		};
+
+		it("nimmt einen nur ueber PS Plus besessenen, nie gespielten Release heraus", async () => {
+			await plusMitVerworfenemWunsch();
+			expect(await kandidaten()).toEqual([]);
+		});
+
+		it("laesst ihn Kandidat sein, sobald eine Disc da ist", async () => {
+			const ps4 = await plusMitVerworfenemWunsch();
+			await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)").bind(ps4).run();
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+
+		it("laesst ihn Kandidat sein, sobald ein Kauf da ist", async () => {
+			const ps4 = await plusMitVerworfenemWunsch();
+			await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'kauf')").bind(ps4).run();
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+
+		it("wieder offen nimmt ihn heraus wie bisher (f1e-b), entfernt macht ihn zum Kandidaten", async () => {
+			const ps4 = await plusMitVerworfenemWunsch();
+			await env.DB.prepare("UPDATE plan_entry SET status = 'offen', resolved_at = NULL").run();
+			expect(await kandidaten()).toEqual([]);
+			await env.DB.prepare("DELETE FROM plan_entry").run();
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+
+		it("gilt nur fuer Wuensche: ein erledigter Wunsch nimmt nichts heraus", async () => {
+			const ps4 = await plusMitVerworfenemWunsch();
+			await env.DB.prepare("UPDATE plan_entry SET status = 'erledigt'").run();
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+	});
+
 	it("raeumt beim Loeschen Release und Spiel auf, die nur fuer den Eintrag entstanden", async () => {
 		const client = fakeIgdb([[spielRoh()]]).client;
 		const a = app(client);
