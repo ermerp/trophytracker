@@ -67,7 +67,7 @@ Diese Übergänge werden vorgeschlagen, nicht erzwungen – mit zwei Ausnahmen: 
 
 **Der Übergang `todo`/`backlog` → `erledigt`** geschieht seit der Kopplung (5.5, 16.09.2026) von selbst, sobald die Bewertung `durchgespielt`, `komplettiert` oder `abgebrochen` wird. `GET /api/plans` liefert je Eintrag `eigenerStatus` (die Bewertung am Release, 4.2).
 
-**Auf die Listen kommt ein Release** über die Triage (8.1), über die Backlog-Kandidaten (5.4), über „auf To-Do" im Backlog (`PATCH { art: 'todo' }`, hängt ans Ende), über die Knöpfe „Auf To-Do" / „Ins Backlog" je Release im Spieldetail – gesperrt, solange dort ein offener `todo`- oder `backlog`-Eintrag hängt, dieselbe Regel wie in der Triage – und seit der Kopplung auch über die Bewertung selbst: `am_spielen` legt den To-Do-Eintrag an, `pausiert` den Backlog-Eintrag (5.5).
+**Auf die Listen kommt ein Release** über die Triage (8.1), über die Backlog-Kandidaten (5.4), über „auf To-Do" im Backlog (`PATCH { art: 'todo' }`, hängt ans Ende), über „Auf eine Liste" je Release im Spieldetail (`ListenTafel`; gesperrt ist nur die Art, die dort schon offen ist – To-Do bei offenem Backlog und umgekehrt hängt um, 5.5) – und seit der Kopplung auch über die Bewertung selbst: `am_spielen` legt den To-Do-Eintrag an, `pausiert` den Backlog-Eintrag (5.5).
 
 **Anlegen und Duplikate (Stufe 10, Entscheidungen des Nutzers vom 14.09.2026).** Ein Eintrag von Hand
 hat `origin = 'manuell'` und genau eine Quelle: ein Spiel (`game_id`), ein Release (`release_id`),
@@ -125,7 +125,8 @@ Entscheidung; er hat weder Cover noch Kritikerwertung (8.3).
   verschiedene Sätze.
 - **Ein offener Eintrag am Spiel und einer an einem seiner Releases sind kein Duplikat**, sondern
   zwei verschiedene Aussagen; sie blockieren sich nicht. Ein zweiter offener Eintrag **derselben Art
-  an genau demselben Ziel** ist eines und wird mit `409` abgewiesen. Erledigte und verworfene
+  an genau demselben Ziel** ist eines und wird mit `409` abgewiesen. To-Do und Backlog am selben
+  Release sind keine zwei Einträge, sondern einer, der umgehängt wird (Nachtrag f1m, 5.5). Erledigte und verworfene
   Einträge blockieren nichts – ein Sinneswandel ist ein Feld-Update auf `offen`, kein Neuanlegen.
 - **Waisen (entschieden in Stufe 12, Entscheidung des Nutzers vom 15.09.2026; offen seit Stufe 11).**
   `DELETE /api/plans/:id` – „entfernen" und „Rückgängig" – räumt auf, was nur für diesen Eintrag

@@ -383,6 +383,18 @@ export type PlanEintrag = {
 }
 
 /**
+ * Antwort von `POST /api/plans`, wenn To-Do oder Backlog einen offenen
+ * Eintrag der anderen Art umgehängt hat (Nachtrag f1m, 5.5): dessen alte Art
+ * und Position. „Rückgängig" schickt beides per `PATCH` zurück.
+ */
+export type Umgehaengt = { art: PlanArt; position: number | null }
+
+/** Der Körper für „Rückgängig" nach dem Umhängen: alte Art, auf To-Do auch die alte Stelle. */
+export function umhaengenZuruecknehmen(u: Umgehaengt): Record<string, unknown> {
+  return u.art === 'todo' && u.position !== null ? { art: u.art, position: u.position } : { art: u.art }
+}
+
+/**
  * Der Neupreis der digitalen Fassung (Stufe 21, Abschnitt 7.4).
  *
  * Steht **neben** dem Gebrauchtpreis und wird nie mit ihm verrechnet
