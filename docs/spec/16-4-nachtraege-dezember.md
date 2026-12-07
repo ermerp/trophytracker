@@ -56,30 +56,27 @@ Rückgängig für zwei Fälle.
 (`PPSA…`), alle 47 übrigen PS4-Einträge in `psn_purchase_open` `CUSA…`. Die beiden anderen PS4-Releases mit `PPSA`
 hat der Store-Lauf gesetzt (20j-e), ohne Berechtigung – f1o betrifft sie nicht. „Dieselbe Berechtigungs-Id" schied
 aus (eine zugeordnete Kaufmeldung wird nirgends gespeichert), `platforms` ebenso (kennt nur die Store-Action).
-**Entschieden** (Nutzer, 07.12.2026): das Präfix der Produkt-Id, keine Beta-Ausnahme, der Vermerk am Kauf des
-PS5-Release. Die Regel steht in [7.7](07-7-ps-plus-gegen-kauf.md) – ausdrücklich **als Vermutung, gestützt auf
-zwei Fälle**.
+**Entschieden** (Nutzer, 07.12.2026): das Präfix der Produkt-Id, für **jede Kombination** von Plattformen, mit einer
+Präfixtabelle nur aus Gemessenem (`CUSA`, `PPSA`; PS3 und Vita offen), streng „genau ein Release auf der
+Produktplattform, und der trägt den Kauf", keine Beta-Ausnahme, der Vermerk am Kauf, zurücknehmbar per Knopf. Die
+Regel steht in [7.7](07-7-ps-plus-gegen-kauf.md) – ausdrücklich **als Vermutung, gestützt auf zwei Fälle**.
 
-**Gebaut:** `istPs5Produkt` (`src/domain/psn-besitz.ts`), die Prüfung in `besitzSchritt` ohne zusätzlichen
-D1-Aufruf, `digital_entitlement.auch_plattform` (Migration 0049, nur `ADD COLUMN`; eine Angabe je Kauf, in der
-Sicherung, lebt so lange wie der Kauf – `psn_purchase_open` ist abgeleitet und nicht gesichert, an `release` stünde
-sie auch ohne Kauf), Ereignis `berechtigung_geaendert` (8.5), die Zeile im Spieldetail (13.1) und `auchps4=` in der
-Logzeile. Query-Pläne gegen die Produktion: Protokoll und UPDATE über `sqlite_autoindex_digital_entitlement_1`
-(`release_id`, `source`), Release und Spiel über den Primärschlüssel.
+**Gebaut:** `plattformDesProdukts` (`src/domain/psn-besitz.ts`), die Prüfung in `besitzSchritt` ohne zusätzlichen
+D1-Aufruf, `digital_entitlement.auch_plattform` und `auch_plattform_nein` (Migration 0049, nur `ADD COLUMN`, ohne
+CHECK – gemessen, Abschnitt 3; eine Angabe je Kauf, in der Sicherung, lebt so lange wie der Kauf –
+`psn_purchase_open` ist abgeleitet und nicht gesichert, an `release` stünde sie auch ohne Kauf), Ereignis
+`berechtigung_geaendert` (8.5), die Zeile mit „gilt nicht für …" und „Rückgängig" im Spieldetail (13.1),
+`PUT /api/digital-entitlements/:id/auch-plattform` (12) und `auchplattform=` in der Logzeile.
 
 **Altbestand:** Die Regel erreicht nur, was danach gelesen wird. Die beiden PS4-Releases (732 und 736) **löscht der
 Nutzer nach dem Deploy** in der Anwendung. Danach erscheint unter „Käufe ohne Spiel" nichts wieder: Ihre Zeilen in
 `psn_purchase_open` sind schon fort (der Wochenlauf nach der Übernahme fand das PS4-Release und löschte sie;
 gemessen 07.12.: 0 Zeilen zeigen auf die beiden), und zum Titelschlüssel gibt es dann kein PS4-Release und genau ein
-PS5-Release mit Kauf. **Der Wochenlauf am 13.12.2026 ist der erste Prüflauf:** Erwartet sind `auchps4=` mit zusammen
-2, zwei Ereignisse `berechtigung_geaendert` und kein neuer Eintrag mit `PPSA` unter „Käufe ohne Spiel".
+PS5-Release mit Kauf. **Der Wochenlauf am 13.12.2026 ist der erste Prüflauf:** Erwartet sind `auchplattform=` mit
+zusammen 2, zwei Ereignisse `berechtigung_geaendert` und kein neuer Eintrag mit `PPSA` unter „Käufe ohne Spiel".
 
-**Offen – Zurücknehmen** (CLAUDE.md, „Zuordnungen müssen korrigierbar sein"): Der Vermerk lässt sich in der
-Oberfläche nicht zurücknehmen. Ein bloßes Löschen setzte der nächste Lauf wieder; ein haltbares „gilt nicht für
-PS4" bräuchte eine Sperre, die der Lauf liest (etwa ein dritter Wert der Spalte oder die PS4-Kennung der Meldung),
-eine Route mit Ereignis und ein Rückgängig – die Entscheidung liegt beim Nutzer. Bis dahin hilft ein von Hand
-angelegtes PS4-Release: Dann greift die gewöhnliche Zuordnung, der Kauf landet dort, der Vermerk am PS5-Release
-bleibt aber stehen.
+**Offen, klein:** Nach dem Neuladen zeigt das Spieldetail eine Ablehnung nicht mehr an – „Rückgängig" gibt es nur an
+der Meldung direkt danach. Wer sie später aufheben will, hat heute keinen Weg in der Oberfläche.
 
 #### Offen, klein (aus 16.4 übernommen)
 
