@@ -5,6 +5,18 @@ import { POSITION_ANS_ENDE, type PlanHerkunft, type PlanRepository } from "./pla
 import type { PlayStatusRepository } from "./play-status";
 
 /**
+ * Der offene Eintrag der anderen Art am Release (Nachtrag f1m). Das unaere `+`
+ * an `kind` und `status` ist zwingend: Ohne es waehlt D1 in der Produktion
+ * idx_plan_offen (kind=? AND status=?) und liest alle offenen Eintraege der
+ * Art statt der wenigen am Release - gemessen am 07.12.2026: 34 Zeilen statt
+ * 2, dieselbe Falle wie Nachtrag 24d. Die lokale D1 nimmt idx_plan_release
+ * auch ohne `+`; `test/lesekosten.spec.ts` prueft deshalb den Plan mit
+ * erzwungenem idx_plan_offen. Exportiert, damit der Test diese Abfrage misst.
+ */
+export const OFFENER_DER_ANDEREN_ART =
+	"SELECT id, position FROM plan_entry WHERE release_id = ? AND +kind = ? AND +status = 'offen'";
+
+/**
  * Kopplung von Liste und Bewertung (Abschnitt 5.5): die eine Stelle, an der
  * ein Listenknopf den Status schreibt und eine Bewertung den Eintrag
  * nachzieht. Jeder Schreibpfad - /api/plans, /api/releases/:id/play-status,
@@ -93,7 +105,7 @@ export class Kopplung {
 	): Promise<{ id: number; vorher: { art: Listenart; position: number | null } } | null> {
 		const anders: Listenart = kind === "todo" ? "backlog" : "todo";
 		const offen = await this.db
-			.prepare("SELECT id, position FROM plan_entry WHERE release_id = ? AND kind = ? AND status = 'offen'")
+			.prepare(OFFENER_DER_ANDEREN_ART)
 			.bind(releaseId, anders)
 			.first<{ id: number; position: number | null }>();
 		if (!offen) return null;
