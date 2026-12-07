@@ -27,7 +27,7 @@ import { NICHT_IM_STORE_KARTE, digitalOhnePreis } from './fassungen'
 import { QuellenTafel } from './QuellenTafel'
 import { ReleaseMenue } from './ReleaseMenue'
 import { ZustandTafel } from './ZustandTafel'
-import type { Release, Spiel, Stufen } from './typen'
+import type { Digital, Release, Spiel, Stufen } from './typen'
 
 /**
  * Eine Release-Karte: Besitz, Trophäen, Zustand.
@@ -45,6 +45,7 @@ export function ReleaseKarte({
   erfassen,
   onLoeschen,
   onGeaendert,
+  onVermerkAblehnen,
 }: {
   release: Release
   spiel: Spiel
@@ -54,6 +55,8 @@ export function ReleaseKarte({
   onLoeschen: () => void
   /** Neu laden, nachdem ein Angebot verworfen oder zurueckgenommen wurde (Stufe 20h). */
   onGeaendert: () => void
+  /** „gilt nicht für …" am Cross-Gen-Vermerk eines Kaufs (Nachtrag f1o). */
+  onVermerkAblehnen: (kauf: Digital) => void
 }) {
   const [menue, setMenue] = useState(false)
   const [zustand, setZustand] = useState(false)
@@ -77,7 +80,7 @@ export function ReleaseKarte({
   const gekauft = r.digital.find((d) => d.quelle !== 'plus')
   const plus = r.digital.find((d) => d.quelle === 'plus')
   const digital = gekauft ?? plus ?? null
-  const auchPlattform = r.digital.find((d) => d.quelle === 'kauf')?.auchPlattform ?? null
+  const kauf = r.digital.find((d) => d.quelle === 'kauf') ?? null
   const status = r.bewertung?.status ?? null
   const listenEintrag = spiel.plaene.find((p) => p.releaseId === r.id && (p.art === 'todo' || p.art === 'backlog'))
 
@@ -173,7 +176,17 @@ export function ReleaseKarte({
       {/* Cross-Gen-Kauf (Nachtrag f1o): Sony meldet ihn je Plattform, der
           Wochenlauf vermerkt die zweite am Kauf dieses Release, statt ein
           eigenes Release anzulegen. Nur lesend, wie die Hülle darüber. */}
-      {auchPlattform && <p className="still">Der Kauf schließt {auchPlattform} ein – von PSN erkannt.</p>}
+      {/* Zurücknehmbar (CLAUDE.md, „Zuordnungen müssen korrigierbar sein"):
+          „gilt nicht für …" merkt sich die Ablehnung, der Lauf setzt den
+          Vermerk danach nicht wieder; „Rückgängig" steht an der Meldung. */}
+      {kauf?.auchPlattform && (
+        <p className="still">
+          Der Kauf schließt {kauf.auchPlattform} ein – von PSN erkannt.{' '}
+          <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => onVermerkAblehnen(kauf)}>
+            gilt nicht für {kauf.auchPlattform}
+          </button>
+        </p>
+      )}
 
       {quellenwahl && (
         <QuellenTafel

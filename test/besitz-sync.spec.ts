@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createRepositories } from "../src/db";
 import { Geheimnis } from "../src/domain/secret";
@@ -506,7 +506,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ status: "erfolg", gemerkt: 0, auchPs4: 1, kauf: 0 });
+		expect(e).toMatchObject({ status: "erfolg", gemerkt: 0, auchPlattform: 1, kauf: 0 });
 		expect(await offene()).toEqual([]);
 		expect(await releases()).toEqual([{ id: 10, platform: "PS5" }]);
 		expect(await vermerke()).toEqual([{ release_id: 10, source: "kauf", auch_plattform: "PS4" }]);
@@ -548,7 +548,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ status: "erfolg", kauf: 1, gemerkt: 0, auchPs4: 1 });
+		expect(e).toMatchObject({ status: "erfolg", kauf: 1, gemerkt: 0, auchPlattform: 1 });
 		expect(await vermerke()).toEqual([{ release_id: 10, source: "kauf", auch_plattform: "PS4" }]);
 		expect(await ereignisse()).toHaveLength(1);
 	});
@@ -558,7 +558,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPs4: 0 });
+		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPlattform: 0 });
 		expect(await offene()).toEqual([{ entitlement_id: "EP0000-PPSA00001_00-ERFUNDEN", platform: "PS4" }]);
 		expect(await ereignisse()).toEqual([]);
 	});
@@ -570,7 +570,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPs4: 0 });
+		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPlattform: 0 });
 		expect(await offene()).toHaveLength(1);
 		expect(await vermerke()).toEqual([]);
 		expect(await ereignisse()).toEqual([]);
@@ -583,7 +583,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ gemerkt: 1, auchPs4: 0 });
+		expect(e).toMatchObject({ gemerkt: 1, auchPlattform: 0 });
 		expect(await vermerke()).toEqual([]);
 	});
 
@@ -594,7 +594,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPs4: 0 });
+		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPlattform: 0 });
 		expect(await offene()).toEqual([{ entitlement_id: "EP0000-CUSA00001_00-ERFUNDEN", platform: "PS4" }]);
 		expect(await vermerke()).toEqual([]);
 	});
@@ -606,7 +606,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 
 		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 
-		expect(e).toMatchObject({ status: "erfolg", kauf: 1, gemerkt: 0, auchPs4: 0 });
+		expect(e).toMatchObject({ status: "erfolg", kauf: 1, gemerkt: 0, auchPlattform: 0 });
 		expect(await berechtigungen()).toEqual([
 			{ release_id: 10, source: "kauf", herkunft: "psn" },
 			{ release_id: 11, source: "kauf", herkunft: "psn" },
@@ -622,7 +622,7 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 		await besitzSchritt(repos(), psn, TOKEN, 0, [], JETZT);
 		const zweiter = await besitzSchritt(repos(), psn, TOKEN, 0, [], { jetzt: "2026-12-20 01:00:00" });
 
-		expect(zweiter).toMatchObject({ status: "erfolg", auchPs4: 1, gemerkt: 0 });
+		expect(zweiter).toMatchObject({ status: "erfolg", auchPlattform: 1, gemerkt: 0 });
 		expect(await vermerke()).toEqual([{ release_id: 10, source: "kauf", auch_plattform: "PS4" }]);
 		expect(await ereignisse()).toHaveLength(1);
 		// Die Zeile des Nutzers behaelt ihre Herkunft.
@@ -641,6 +641,168 @@ describe("besitzSchritt: Cross-Gen-Kauf (Nachtrag f1o)", () => {
 			await env.DB.prepare("ALTER TABLE psn_purchase_open_weg RENAME TO psn_purchase_open").run();
 		}
 		expect(await vermerke()).toEqual([]);
+		expect(await ereignisse()).toEqual([]);
+	});
+});
+
+describe("besitzSchritt: Cross-Gen-Kauf in jeder Richtung (Nachtrag f1o)", () => {
+	const meldung = (plattform: string, produkt: string, name = "Erfunden Quer") => ({
+		titleId: `${produkt}00001_00`,
+		name,
+		platform: plattform,
+		subscriptionService: "NONE",
+		entitlementId: `EP0000-${produkt}00001_00-${plattform}`,
+		productId: `EP0000-${produkt}00001_00-ERFUNDEN`,
+	});
+	const vermerke = async () =>
+		(
+			await env.DB.prepare(
+				"SELECT release_id, auch_plattform, auch_plattform_nein FROM digital_entitlement WHERE source = 'kauf' ORDER BY release_id",
+			).all()
+		).results;
+	const offene = async () => (await env.DB.prepare("SELECT platform FROM psn_purchase_open ORDER BY platform").all()).results;
+	const JETZT = { jetzt: "2026-12-13 01:00:00" };
+
+	it("Gegenrichtung: PS5-Meldung mit PS4-Produkt am PS4-Release mit Kauf - Vermerk PS5", async () => {
+		await spiel(1, "Erfunden Quer", ["PS4"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'psn')").run();
+
+		const e = await besitzSchritt(repos(), psnMit([], 0, [meldung("PS5", "CUSA")], 1), TOKEN, 0, [], JETZT);
+
+		expect(e).toMatchObject({ status: "erfolg", gemerkt: 0, auchPlattform: 1 });
+		expect(await offene()).toEqual([]);
+		expect(await vermerke()).toEqual([{ release_id: 10, auch_plattform: "PS5", auch_plattform_nein: null }]);
+		const ereignis = await env.DB.prepare("SELECT source, new_value, detail FROM game_event WHERE kind = 'berechtigung_geaendert'").all();
+		expect(ereignis.results).toEqual([{ source: "sync", new_value: "PS5", detail: "psn" }]);
+	});
+
+	it("ungemessenes Praefix: keine Aussage, gemerkt wie bisher", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'psn')").run();
+
+		const e = await besitzSchritt(repos(), psnMit([], 0, [meldung("PS4", "NPEB")], 1), TOKEN, 0, [], JETZT);
+
+		expect(e).toMatchObject({ status: "erfolg", gemerkt: 1, auchPlattform: 0 });
+		expect(await offene()).toEqual([{ platform: "PS4" }]);
+		expect(await vermerke()).toEqual([{ release_id: 10, auch_plattform: null, auch_plattform_nein: null }]);
+	});
+
+	it("Produkt der eigenen Plattform: gemerkt wie bisher", async () => {
+		await spiel(1, "Erfunden Quer", ["PS4"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'psn')").run();
+
+		const e = await besitzSchritt(repos(), psnMit([], 0, [meldung("PS5", "PPSA")], 1), TOKEN, 0, [], JETZT);
+
+		expect(e).toMatchObject({ gemerkt: 1, auchPlattform: 0 });
+		expect(await vermerke()).toEqual([{ release_id: 10, auch_plattform: null, auch_plattform_nein: null }]);
+	});
+});
+
+describe("PUT /api/digital-entitlements/:id/auch-plattform (Nachtrag f1o)", () => {
+	const B = "https://example.com";
+	const setze = (id: number, koerper: unknown) =>
+		SELF.fetch(`${B}/api/digital-entitlements/${id}/auch-plattform`, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(koerper),
+		});
+	const ps4Meldung = {
+		titleId: "PPSA00001_00",
+		name: "Erfunden Quer",
+		platform: "PS4",
+		subscriptionService: "NONE",
+		entitlementId: "EP0000-PPSA00001_00-PS4",
+		productId: "EP0000-PPSA00001_00-ERFUNDEN",
+	};
+	const stand = async () =>
+		env.DB.prepare("SELECT auch_plattform, auch_plattform_nein FROM digital_entitlement WHERE release_id = 10 AND source = 'kauf'").first();
+	const ereignisse = async () =>
+		(
+			await env.DB.prepare(
+				"SELECT source, field, old_value, new_value FROM game_event WHERE kind = 'berechtigung_geaendert' ORDER BY id",
+			).all()
+		).results;
+	const kaufId = async () =>
+		(await env.DB.prepare("SELECT id FROM digital_entitlement WHERE release_id = 10 AND source = 'kauf'").first<{ id: number }>())!.id;
+
+	it("gilt nicht fuer PS4: der naechste Lauf setzt den Vermerk nicht wieder und merkt die Meldung", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'psn')").run();
+		const psn = psnMit([], 0, [ps4Meldung], 1);
+		await besitzSchritt(repos(), psn, TOKEN, 0, [], { jetzt: "2026-12-13 01:00:00" });
+		expect(await stand()).toEqual({ auch_plattform: "PS4", auch_plattform_nein: null });
+
+		const r = await setze(await kaufId(), { auchPlattform: null, auchPlattformNein: "PS4" });
+		expect(r.status).toBe(200);
+		expect(await r.json()).toMatchObject({ vorher: { auchPlattform: "PS4", auchPlattformNein: null } });
+		expect(await stand()).toEqual({ auch_plattform: null, auch_plattform_nein: "PS4" });
+
+		const e = await besitzSchritt(repos(), psn, TOKEN, 0, [], { jetzt: "2026-12-20 01:00:00" });
+		expect(e).toMatchObject({ status: "erfolg", auchPlattform: 0, gemerkt: 1 });
+		expect(await stand()).toEqual({ auch_plattform: null, auch_plattform_nein: "PS4" });
+		const offen = await env.DB.prepare("SELECT entitlement_id, platform FROM psn_purchase_open").all();
+		expect(offen.results).toEqual([{ entitlement_id: "EP0000-PPSA00001_00-PS4", platform: "PS4" }]);
+		expect(await ereignisse()).toEqual([
+			{ source: "sync", field: "auch_plattform", old_value: null, new_value: "PS4" },
+			{ source: "nutzer", field: "auch_plattform", old_value: "PS4", new_value: null },
+		]);
+	});
+
+	it("Rueckgaengig stellt beide Werte her, und der Lauf setzt danach nichts doppelt", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare(
+			"INSERT INTO digital_entitlement (release_id, source, herkunft, auch_plattform, auch_plattform_nein) VALUES (10, 'kauf', 'psn', 'PS4', 'PS3')",
+		).run();
+		const id = await kaufId();
+
+		const ab = await setze(id, { auchPlattform: null, auchPlattformNein: "PS4" });
+		const { vorher } = (await ab.json()) as { vorher: unknown };
+		expect(vorher).toEqual({ auchPlattform: "PS4", auchPlattformNein: "PS3" });
+		const zurueck = await setze(id, vorher);
+		expect(zurueck.status).toBe(200);
+		expect(await stand()).toEqual({ auch_plattform: "PS4", auch_plattform_nein: "PS3" });
+		expect(await ereignisse()).toEqual([
+			{ source: "nutzer", field: "auch_plattform", old_value: "PS4", new_value: null },
+			{ source: "nutzer", field: "auch_plattform", old_value: null, new_value: "PS4" },
+		]);
+
+		await besitzSchritt(repos(), psnMit([], 0, [ps4Meldung], 1), TOKEN, 0, [], { jetzt: "2026-12-20 01:00:00" });
+		expect(await ereignisse()).toHaveLength(2);
+	});
+
+	it("unveraenderter Stand: kein Ereignis", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft, auch_plattform) VALUES (10, 'kauf', 'psn', 'PS4')").run();
+		const r = await setze(await kaufId(), { auchPlattform: "PS4", auchPlattformNein: null });
+		expect(r.status).toBe(200);
+		expect(await ereignisse()).toEqual([]);
+	});
+
+	it("nur die Ablehnung aendert sich: ein Ereignis zu ihr", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft, auch_plattform_nein) VALUES (10, 'kauf', 'psn', 'PS4')").run();
+		await setze(await kaufId(), { auchPlattform: null, auchPlattformNein: null });
+		expect(await ereignisse()).toEqual([{ source: "nutzer", field: "auch_plattform_nein", old_value: "PS4", new_value: null }]);
+	});
+
+	it("fehlender Schluessel ist nicht null: 400; null ist erlaubt", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft, auch_plattform) VALUES (10, 'kauf', 'psn', 'PS4')").run();
+		const id = await kaufId();
+		expect((await setze(id, { auchPlattformNein: "PS4" })).status).toBe(400);
+		expect((await setze(id, { auchPlattform: null })).status).toBe(400);
+		expect(await stand()).toEqual({ auch_plattform: "PS4", auch_plattform_nein: null });
+		expect((await setze(id, { auchPlattform: null, auchPlattformNein: null })).status).toBe(200);
+		expect(await stand()).toEqual({ auch_plattform: null, auch_plattform_nein: null });
+	});
+
+	it("lehnt fremde Plattformen, Widerspruch und Nicht-Kaeufe ab", async () => {
+		await spiel(1, "Erfunden Quer", ["PS5"]);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'plus', 'psn')").run();
+		const plus = (await env.DB.prepare("SELECT id FROM digital_entitlement WHERE release_id = 10").first<{ id: number }>())!.id;
+		expect((await setze(plus, { auchPlattform: null, auchPlattformNein: "PS4" })).status).toBe(404);
+		expect((await setze(plus, { auchPlattform: "XBOX", auchPlattformNein: null })).status).toBe(400);
+		expect((await setze(plus, { auchPlattform: "PS4", auchPlattformNein: "PS4" })).status).toBe(400);
 		expect(await ereignisse()).toEqual([]);
 	});
 });

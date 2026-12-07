@@ -286,6 +286,9 @@ export type SpielNachIgdbZeile = {
 	exemplare: number;
 };
 
+/** Ein Release zu einem Titelschluessel; `hatKauf`/`kaufNicht` nur mit `mitKauf` (18k-b, f1o). */
+export type KandidatRelease = { id: number; platform: string; hatKauf?: boolean; kaufNicht?: string | null };
+
 export class GamesRepository {
 	constructor(
 		private readonly db: D1Database,
@@ -425,20 +428,28 @@ export class GamesRepository {
 	 * `mitKauf` (Stufe 18k-b): ob am Release schon ein Kauf liegt - fuer die
 	 * Kaufliste, in derselben Anweisung statt einer Abfrage je Eintrag. Ein
 	 * Lookup ueber UNIQUE(release_id, source) je Release.
+	 *
+	 * Seit Nachtrag f1o liefert derselbe Lookup auch `kaufNicht`: die
+	 * Plattform, fuer die der Nutzer einen Cross-Gen-Vermerk an diesem Kauf
+	 * abgelehnt hat (`auch_plattform_nein`). Eine Unterabfrage statt EXISTS -
+	 * NULL heisst "kein Kauf", '' "Kauf ohne Ablehnung" - ueber denselben
+	 * Lookup wie bisher. Gemessen 07.12.2026 je Seite mit 50 Eintraegen:
+	 * gelesen unveraendert; ein zweiter Lookup ueber einen Teilindex kostete
+	 * +75 (test/lesekosten.spec.ts).
 	 */
 	async releasesNachSchluesseln(
 		schluessel: readonly string[],
 		optionen: { mitKauf?: boolean } = {},
-	): Promise<Map<string, Array<{ id: number; platform: string; hatKauf?: boolean }>>> {
+	): Promise<Map<string, Array<KandidatRelease>>> {
 		const einmal = [...new Set(schluessel)];
-		const raus = new Map<string, Array<{ id: number; platform: string; hatKauf?: boolean }>>();
+		const raus = new Map<string, Array<KandidatRelease>>();
 		if (einmal.length === 0) return raus;
 		const stuecke: string[][] = [];
 		for (let i = 0; i < einmal.length; i += 100) stuecke.push(einmal.slice(i, i + 100));
 		const kauf = optionen.mitKauf
-			? ", EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') AS hat_kauf"
+			? ", (SELECT COALESCE(d.auch_plattform_nein, '') FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') AS kauf_nicht"
 			: "";
-		const ergebnisse = await this.db.batch<{ schluessel: string; id: number; platform: string; hat_kauf?: number }>(
+		const ergebnisse = await this.db.batch<{ schluessel: string; id: number; platform: string; kauf_nicht?: string | null }>(
 			stuecke.map((s) =>
 				this.db
 					.prepare(
@@ -451,7 +462,16 @@ export class GamesRepository {
 		for (const e of ergebnisse) {
 			for (const z of e.results ?? []) {
 				const liste = raus.get(z.schluessel) ?? [];
-				liste.push(optionen.mitKauf ? { id: z.id, platform: z.platform, hatKauf: z.hat_kauf === 1 } : { id: z.id, platform: z.platform });
+				liste.push(
+					optionen.mitKauf
+						? {
+								id: z.id,
+								platform: z.platform,
+								hatKauf: z.kauf_nicht !== null && z.kauf_nicht !== undefined,
+								kaufNicht: z.kauf_nicht ? z.kauf_nicht : null,
+							}
+						: { id: z.id, platform: z.platform },
+				);
 				raus.set(z.schluessel, liste);
 			}
 		}

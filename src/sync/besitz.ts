@@ -1,6 +1,6 @@
 import type { Repositories } from "../db";
 import type { GespielterTitel, OffenerKauf } from "../db/besitz";
-import { absteigendNachLetztemSpiel, dauerInSekunden, istPs5Produkt, plattformAusKategorie, spitzeReichtWeiter } from "../domain/psn-besitz";
+import { absteigendNachLetztemSpiel, dauerInSekunden, plattformAusKategorie, plattformDesProdukts, spitzeReichtWeiter } from "../domain/psn-besitz";
 import { titelSchluessel } from "../domain/titel";
 import { PsnAbrufError, PsnAuthError, type PsnClient } from "../psn/client";
 
@@ -94,10 +94,11 @@ export type BesitzErgebnis = {
 	gemerkt: number;
 	mitKonzept: number;
 	/**
-	 * PS4-Kaufmeldungen der Seite, die als Cross-Gen-Kauf am PS5-Release
-	 * gelten (Nachtrag f1o) - gleich, ob der Vermerk dort neu ist.
+	 * Kaufmeldungen der Seite, die als Cross-Gen-Kauf am Release der
+	 * Produktplattform gelten (Nachtrag f1o) - gleich, ob der Vermerk dort
+	 * neu ist.
 	 */
-	auchPs4: number;
+	auchPlattform: number;
 	weiter: boolean;
 	meldung?: string;
 	/** Warum der Lauf laeuft (Stufe 18t) - nur aus `besitzLauf`. */
@@ -292,10 +293,10 @@ export async function besitzSchritt(
 		// Platz in der Sammlung: beides bleibt liegen wie bisher.
 		const merken: OffenerKauf[] = [];
 		const treffer: Array<{ entitlementId: string; platform: string }> = [];
-		// PS4-Kaeufe mit PS5-Produkt ohne eindeutiges PS4-Release (Nachtrag
-		// f1o) - entschieden wird erst nach der Schleife, wenn alle Kaeufe der
-		// Seite bekannt sind.
-		const crossGen: Array<{ kauf: OffenerKauf; schluessel: string }> = [];
+		// Kaeufe, deren Produkt zu einer ANDEREN Plattform gehoert, ohne
+		// eindeutiges Release auf der eigenen (Nachtrag f1o) - entschieden wird
+		// erst nach der Schleife, wenn alle Kaeufe der Seite bekannt sind.
+		const crossGen: Array<{ kauf: OffenerKauf; schluessel: string; produkt: string }> = [];
 		for (const { e, plattform, schluessel } of gueltig) {
 			const passend = (kandidaten.get(schluessel) ?? []).filter((k) => k.platform === plattform);
 			const entitlementId = kennung(e.entitlementId);
@@ -308,8 +309,10 @@ export async function besitzSchritt(
 					conceptId: kennung(e.conceptId),
 					titleId: kennung(e.titleId),
 				};
+				// Ein ungemessenes Praefix ist keine Aussage (`null`): wie bis f1o.
+				const produkt = plattformDesProdukts(kauf.productId);
 				if (passend.length === 1) treffer.push({ entitlementId, platform: plattform });
-				else if (plattform === "PS4" && istPs5Produkt(kauf.productId)) crossGen.push({ kauf, schluessel });
+				else if (produkt !== null && produkt !== plattform) crossGen.push({ kauf, schluessel, produkt });
 				else merken.push(kauf);
 			}
 			if (passend.length !== 1) continue;
@@ -326,22 +329,24 @@ export async function besitzSchritt(
 		// Kauf auf DERSELBEN Seite zaehlt; bis 18k-b hing das an der
 		// Reihenfolge der Eintraege.
 		const gekauft = new Set(kaufNeu);
-		// Cross-Gen-Kauf (Nachtrag f1o, Entscheidung des Nutzers vom
-		// 07.12.2026): Sony meldet ihn je Plattform. Eine PS4-Meldung mit
-		// PS5-Produkt gilt als erfasst, wenn der Schluessel GENAU EIN
-		// PS5-Release hat und das den Kauf traegt - aus der Datenbank
+		// Cross-Gen-Kauf (Nachtrag f1o, Entscheidungen des Nutzers vom
+		// 07.12.2026): Sony meldet ihn je Plattform. Eine Meldung fuer X mit
+		// einem Produkt von Y gilt als erfasst, wenn der Schluessel GENAU EIN
+		// Release auf Y hat und das den Kauf traegt - aus der Datenbank
 		// (`hatKauf`, auch von frueheren Seiten des Laufs) oder von dieser
-		// Seite (`gekauft`). Dann: kein offener Kauf, kein neues Release, und
-		// am Kauf des PS5-Releases der Vermerk "auch PS4". Ein Kauf auf einer
-		// SPAETEREN Seite zaehlt nicht - das kostete einen D1-Aufruf; der
-		// naechste Lauf holt es nach. Sonst bleibt die Meldung gemerkt wie bis
-		// f1o. Kein Ausweg fuer Betas (Entscheidung vom 07.12.2026).
-		const auchPs4: number[] = [];
-		for (const { kauf, schluessel } of crossGen) {
-			const ps5 = (kandidaten.get(schluessel) ?? []).filter((k) => k.platform === "PS5");
-			if (ps5.length === 1 && (ps5[0].hatKauf === true || gekauft.has(ps5[0].id))) {
+		// Seite (`gekauft`) - und der Nutzer "gilt nicht fuer X" dort nicht
+		// gesagt hat (`kaufNicht`, gelesen im selben Lookup). Dann: kein
+		// offener Kauf, kein neues Release, am Kauf von Y der Vermerk X. Ein
+		// Kauf auf einer SPAETEREN Seite zaehlt nicht - das kostete einen
+		// D1-Aufruf; der naechste Lauf holt es nach. Sonst bleibt die Meldung
+		// gemerkt wie bis f1o. Kein Ausweg fuer Betas.
+		const vermerke: Array<{ releaseId: number; plattform: string }> = [];
+		for (const { kauf, schluessel, produkt } of crossGen) {
+			const ziel = (kandidaten.get(schluessel) ?? []).filter((k) => k.platform === produkt);
+			const z = ziel.length === 1 ? ziel[0] : null;
+			if (z !== null && (z.hatKauf === true || gekauft.has(z.id)) && z.kaufNicht !== kauf.platform) {
 				treffer.push({ entitlementId: kauf.entitlementId, platform: kauf.platform });
-				auchPs4.push(ps5[0].id);
+				vermerke.push({ releaseId: z.id, plattform: kauf.platform });
 			} else {
 				merken.push(kauf);
 			}
@@ -358,8 +363,8 @@ export async function besitzSchritt(
 				plus: plusNeu.filter((p) => !p.hatKauf && !gekauft.has(p.id)).map((p) => p.id),
 			},
 			[
-				// Hinter den Berechtigungen: Ein PS5-Kauf derselben Seite steht dann.
-				...repos.besitz.auchPlattformAnweisungen(auchPs4, "PS4"),
+				// Hinter den Berechtigungen: Ein Kauf derselben Seite steht dann.
+				...repos.besitz.auchPlattformAnweisungen(vermerke),
 				...repos.besitz.offeneKaeufeAnweisungen({
 					merken,
 					treffer,
@@ -400,7 +405,7 @@ export async function besitzSchritt(
 			entfallen,
 			gemerkt,
 			mitKonzept,
-			auchPs4: auchPs4.length,
+			auchPlattform: vermerke.length,
 			weiter,
 		};
 	} catch (fehler) {
@@ -413,7 +418,7 @@ export async function besitzSchritt(
 			entfallen: 0,
 			gemerkt: 0,
 			mitKonzept: 0,
-			auchPs4: 0,
+			auchPlattform: 0,
 			weiter: false,
 			meldung: meldungFuer(fehler),
 		};

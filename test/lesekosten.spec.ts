@@ -817,9 +817,9 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		const ohne = (m: typeof vorher.neu) => ({ ...m, e: undefined });
 		console.info(JSON.stringify({ crossGen: { vorher: { neu: ohne(vorher.neu), wieder: ohne(vorher.wieder) }, nachher: { neu: ohne(nachher.neu), wieder: ohne(nachher.wieder) } } }));
 
-		expect(vorher.neu.e).toMatchObject({ status: "erfolg", kauf: 25, gemerkt: 25, auchPs4: 0 });
-		expect(nachher.neu.e).toMatchObject({ status: "erfolg", kauf: 25, gemerkt: 0, auchPs4: 25 });
-		expect(nachher.wieder.e).toMatchObject({ status: "erfolg", kauf: 0, gemerkt: 0, auchPs4: 25 });
+		expect(vorher.neu.e).toMatchObject({ status: "erfolg", kauf: 25, gemerkt: 25, auchPlattform: 0 });
+		expect(nachher.neu.e).toMatchObject({ status: "erfolg", kauf: 25, gemerkt: 0, auchPlattform: 25 });
+		expect(nachher.wieder.e).toMatchObject({ status: "erfolg", kauf: 0, gemerkt: 0, auchPlattform: 25 });
 		// 25 Vermerke, je ein Ereignis - der zweite Lauf schreibt keines.
 		expect(ereignisse?.n).toBe(25);
 		// Die Zahl der D1-Aufrufe je Seite steigt nicht: Lese-Batch, Schreib-Batch,
@@ -832,14 +832,50 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// offener Kaeufe); weit unter 50.
 		expect(nachher.neu.anweisungen).toBeLessThanOrEqual(vorher.neu.anweisungen + 2);
 		expect(nachher.neu.anweisungen).toBeLessThanOrEqual(16);
-		// Gelesen je Cross-Gen-Kauf: Protokoll und UPDATE schlagen den Kauf
-		// ueber UNIQUE(release_id, source) nach, das Protokoll dazu Release und
-		// Spiel (gemessen 07.12.2026: +250 bei 25 neuen, +100 bei 25 schon
-		// vermerkten). Wirklich erwartet sind zwei Faelle im ganzen Lauf.
+		// Gelesen je Cross-Gen-Kauf: Protokoll und UPDATE gehen ueber
+		// `json_each` und schlagen den Kauf ueber UNIQUE(release_id, source)
+		// nach, das Protokoll dazu Release und Spiel (gemessen 07.12.2026:
+		// +275 bei 25 neuen, +76 bei 25 schon vermerkten). Wirklich erwartet
+		// sind zwei Faelle im ganzen Lauf.
 		expect(nachher.neu.gelesen).toBeLessThanOrEqual(vorher.neu.gelesen + 25 * 12);
-		expect(nachher.wieder.gelesen).toBeLessThanOrEqual(vorher.wieder.gelesen + 25 * 5);
+		expect(nachher.wieder.gelesen).toBeLessThanOrEqual(vorher.wieder.gelesen + 25 * 4);
 		// Der zweite Lauf schreibt nichts mehr: kein Vermerk, kein Ereignis.
 		expect(nachher.wieder.geschrieben).toBe(0);
+
+		// "gilt nicht fuer PS4" und das Rueckgaengig (f1o) als Route: EIN Batch
+		// - der alte Stand per Primaerschluessel, zwei Protokoll-Anweisungen,
+		// das UPDATE.
+		const kauf = (await env.DB.prepare("SELECT id FROM digital_entitlement WHERE auch_plattform = 'PS4' ORDER BY id LIMIT 1").first<{ id: number }>())!.id;
+		const ablehnen = await routeGemessen(`/api/digital-entitlements/${kauf}/auch-plattform`, {
+			method: "PUT",
+			body: { auchPlattform: null, auchPlattformNein: "PS4" },
+		});
+		const rueckgaengig = await routeGemessen(`/api/digital-entitlements/${kauf}/auch-plattform`, {
+			method: "PUT",
+			body: { auchPlattform: "PS4", auchPlattformNein: null },
+		});
+		console.info(JSON.stringify({ vermerkAblehnen: ablehnen, vermerkRueckgaengig: rueckgaengig }));
+		for (const m of [ablehnen, rueckgaengig]) {
+			expect([m.aufrufe, m.anweisungen]).toEqual([1, 4]);
+			expect(m.gelesen).toBeLessThan(20);
+		}
+		// Nach der Ablehnung findet der Lauf die Meldung wieder als offen -
+		// derselbe Lookup, kein Aufruf mehr.
+		await routeGemessen(`/api/digital-entitlements/${kauf}/auch-plattform`, {
+			method: "PUT",
+			body: { auchPlattform: null, auchPlattformNein: "PS4" },
+		});
+		const psnNachher = erstellePsnClient(
+			fakeFetch([
+				[/graphql/, () => jsonAntwort({ data: { purchasedTitlesRetrieve: { games: seite("PPSA"), pageInfo: { totalCount: KAEUFE_JE_SEITE } } } })],
+			]).fetch,
+		);
+		const zaehler = zaehlendeDb(env.DB);
+		const abgelehnt = await besitzSchritt(createRepositories(zaehler.db, env.NPSSO_KEY), psnNachher, new Geheimnis("access-token-test"), 0, [], {
+			begonnen: "2026-01-01 00:00:00",
+		});
+		expect(abgelehnt).toMatchObject({ status: "erfolg", auchPlattform: 24, gemerkt: 1 });
+		expect(zaehler.aufrufe()).toBe(nachher.wieder.aufrufe);
 
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM digital_entitlement"),

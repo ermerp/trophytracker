@@ -256,6 +256,38 @@ export const digitalEntitlementRoutes = new Hono<AppEnv>()
 			return c.json({ fehler: "Berechtigung nicht gefunden oder von PSN erkannt." }, 404);
 		}
 		return c.json({ id, geloescht: true });
+	})
+	/**
+	 * Cross-Gen-Vermerk eines Kaufs von Hand (Nachtrag f1o, 7.7): "gilt
+	 * nicht fuer X" schickt `{ auchPlattform: null, auchPlattformNein: "X" }`,
+	 * das Rueckgaengig den Stand aus `vorher`. Beide Schluessel sind Pflicht -
+	 * ein fehlender ist nicht "keine" (CLAUDE.md, `undefined` gegen `null`).
+	 * Auch an einer von PSN erkannten Zeile: Der Vermerk ist eine Angabe neben
+	 * ihr, und die Ablehnung haelt der Lauf (`auch_plattform_nein`).
+	 */
+	.put("/:id/auch-plattform", async (c) => {
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
+		const k = await liesJson(c);
+		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
+		const neu: { auchPlattform: string | null; auchPlattformNein: string | null } = { auchPlattform: null, auchPlattformNein: null };
+		for (const feld of ["auchPlattform", "auchPlattformNein"] as const) {
+			if (!(feld in k)) return c.json({ fehler: `Feld '${feld}' fehlt (null für keine).` }, 400);
+			const wert = k[feld];
+			if (wert !== null && !(typeof wert === "string" && VIER_PLATTFORMEN.has(wert))) {
+				return c.json({ fehler: `Feld '${feld}' muss PS3, PS4, PS5, PSVITA oder null sein.` }, 400);
+			}
+			neu[feld] = wert as string | null;
+		}
+		if (neu.auchPlattform !== null && neu.auchPlattform === neu.auchPlattformNein) {
+			return c.json({ fehler: "Eine Plattform kann nicht zugleich gelten und abgelehnt sein." }, 400);
+		}
+		const ergebnis = await c.var.repos.besitz.auchPlattformSetzen(id, neu);
+		if (!ergebnis) return c.json({ fehler: "Kauf nicht gefunden." }, 404);
+		return c.json({ id, ...neu, vorher: ergebnis.vorher });
 	});
+
+/** Die vier Plattformen, die ein Cross-Gen-Vermerk nennen darf (Migration 0049). */
+const VIER_PLATTFORMEN = new Set(["PS3", "PS4", "PS5", "PSVITA"]);
 
 export { exemplarAntwort };

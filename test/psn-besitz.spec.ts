@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	absteigendNachLetztemSpiel,
 	dauerInSekunden,
-	istPs5Produkt,
+	plattformDesProdukts,
 	plattformAusKategorie,
 	spielzeitText,
 	spitzeReichtWeiter,
@@ -14,30 +14,31 @@ import { spielzeitAnlass, spielzeitRundeAus, VOLLLAUF_FRIST_TAGE, zuordnungFaell
  * stammen aus der Messung gegen das echte Konto am 21.09.2026.
  */
 
-describe("istPs5Produkt (Nachtrag f1o)", () => {
+describe("plattformDesProdukts (Nachtrag f1o)", () => {
 	// Erfundene Ids in der Form, die Sony liefert.
-	it("erkennt PPSA im zweiten Segment", () => {
-		expect(istPs5Produkt("EP0000-PPSA00001_00-ERFUNDENBETA0000")).toBe(true);
-		expect(istPs5Produkt("UP0000-ppsa00002_00-ERFUNDEN")).toBe(true);
-		expect(istPs5Produkt("  EP0000-PPSA00003_00-ERFUNDEN  ")).toBe(true);
+	it("liest die gemessenen Praefixe im zweiten Segment", () => {
+		expect(plattformDesProdukts("EP0000-PPSA00001_00-ERFUNDENBETA0000")).toBe("PS5");
+		expect(plattformDesProdukts("EP0000-CUSA00001_00-ERFUNDEN")).toBe("PS4");
+		expect(plattformDesProdukts("UP0000-ppsa00002_00-ERFUNDEN")).toBe("PS5");
+		expect(plattformDesProdukts("  EP0000-cusa00003_00-ERFUNDEN  ")).toBe("PS4");
 	});
 
-	it("nimmt CUSA und andere Titel-Ids nicht", () => {
-		expect(istPs5Produkt("EP0000-CUSA00001_00-ERFUNDEN")).toBe(false);
-		expect(istPs5Produkt("EP0000-NPEB00001_00-ERFUNDEN")).toBe(false);
+	it("ungemessene Praefixe sind keine Aussage - auch nicht fuer PS3 und Vita", () => {
+		expect(plattformDesProdukts("EP0000-NPEB00001_00-ERFUNDEN")).toBeNull();
+		expect(plattformDesProdukts("EP0000-PCSB00001_00-ERFUNDEN")).toBeNull();
+		expect(plattformDesProdukts("EP0000-XPPSA0001_00-ERFUNDEN")).toBeNull();
 	});
 
-	it("sucht PPSA nur im zweiten Segment", () => {
-		expect(istPs5Produkt("PPSA00001_00-CUSA00001_00-ERFUNDEN")).toBe(false);
-		expect(istPs5Produkt("EP0000-CUSA00001_00-PPSA00001")).toBe(false);
-		expect(istPs5Produkt("EP0000-XPPSA0001_00-ERFUNDEN")).toBe(false);
+	it("sucht nur im zweiten Segment", () => {
+		expect(plattformDesProdukts("PPSA00001_00-NPEB00001_00-ERFUNDEN")).toBeNull();
+		expect(plattformDesProdukts("EP0000-NPEB00001_00-PPSA00001")).toBeNull();
 	});
 
-	it("ohne Id oder ohne zweites Segment: nein", () => {
-		expect(istPs5Produkt(null)).toBe(false);
-		expect(istPs5Produkt(undefined)).toBe(false);
-		expect(istPs5Produkt("")).toBe(false);
-		expect(istPs5Produkt("PPSA00001_00")).toBe(false);
+	it("ohne Id oder ohne zweites Segment: keine Aussage", () => {
+		expect(plattformDesProdukts(null)).toBeNull();
+		expect(plattformDesProdukts(undefined)).toBeNull();
+		expect(plattformDesProdukts("")).toBeNull();
+		expect(plattformDesProdukts("PPSA00001_00")).toBeNull();
 	});
 });
 

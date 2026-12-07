@@ -277,6 +277,12 @@ export function beschreibeEreignis(e: Ereignis): string {
 					? mitAnlass(`Kauf gilt nicht mehr auch für ${wert(e.old_value)}`, e.detail)
 					: mitAnlass(`Kauf gilt auch für ${e.new_value}`, e.detail);
 			}
+			// Die Ablehnung allein (f1o) - steht nur da, wenn sich `auch_plattform` nicht mitaendert.
+			if (e.field === "auch_plattform_nein") {
+				return e.new_value === null || e.new_value === ""
+					? `Ablehnung „gilt nicht für ${wert(e.old_value)}" zurückgenommen`
+					: `Kauf gilt nicht für ${e.new_value}`;
+			}
 			return `Digitale Berechtigung – ${wert(e.field)}: ${uebergang(e)}`;
 		case "igdb_verknuepft":
 			return mitDetail("Mit IGDB verknüpft", e.detail);
