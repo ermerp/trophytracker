@@ -4,7 +4,7 @@
 
 Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Drei Nachträge aus Beobachtungen des
 Nutzers vom 07.12.2026, alle entschieden ([entscheidungen.md](../entscheidungen.md), 07.12.2026). **Reihenfolge:**
-f1m, f1n, f1o – je ein Branch. Nicht vorab gebaut.
+f1m, f1n, f1o – je ein Branch, alle drei gebaut.
 
 #### f1m – To-Do und Backlog: umhängen statt doppelt (gebaut)
 
@@ -41,24 +41,45 @@ Zählung von `/api/games` 2 480 → 2 534, `BACKLOG_KANDIDATEN` 2 242 → 2 242.
 Index-Lookups, `psn_played_title` über `idx_played_release`, die Liste in `NICHT_GESPIELT` über
 `idx_trophy_release`, der Wunsch weiter über `idx_plan_release`.
 
-#### f1o – Cross-Gen-Kauf am vorhandenen Release (geplant, „Weg 1")
+#### f1o – Cross-Gen-Kauf am vorhandenen Release (gebaut, „Weg 1")
 
-**Befund (07.12.2026):** Sony meldet einen Cross-Gen-Kauf je Plattform. Hat das Spiel nur einen PS5-Release, landet
-die PS4-Meldung unter „Käufe ohne Spiel" (18t-b), und ihre Übernahme legt einen zweiten Release an. Am 07.12. zwei
+**Befund (07.12.2026):** Sony meldet einen Cross-Gen-Kauf je Plattform. Hat das Spiel nur einen PS5-Release, landete
+die PS4-Meldung unter „Käufe ohne Spiel" (18t-b), und ihre Übernahme legte einen zweiten Release an. Am 07.12. zwei
 solche Fälle (am 29.11. übernommen): je ein PS4-Release mit nur der Kauf-Berechtigung – keine Trophäenliste, keine
 Disc, keine Liste –, einer davon mit einem **Beta-Produkt** als `psn_product_id`. Von 7 Spielen mit PS4- und
-PS5-Release haben die anderen 5 je Plattform eine eigene Trophäenliste und bleiben getrennt.
+PS5-Release haben die anderen 5 je Plattform eine eigene Trophäenliste und bleiben getrennt. **Sony führt PS4 und PS5
+nie in einer gemeinsamen Trophäenliste** (0 von 432 Listen mit `PS4,PS5`; 4.1) – „eine Trophäenliste" taugt nicht
+als Merkmal. Verworfen: Releases mit nur einer Trophäenliste zusammenlegen („Weg 2") – ein Zusammenführen mit
+Rückgängig für zwei Fälle.
 
-**Sony führt PS4 und PS5 nie in einer gemeinsamen Trophäenliste** (0 von 432 Listen mit `PS4,PS5`; Abschnitt 4.1
-nennt die gemessenen Kombinationen) – „eine Trophäenliste" taugt deshalb nicht als Merkmal.
+**Merkmal (gemessen 07.12.2026, lesend):** Beide PS4-Releases tragen als `psn_product_id` ein **PS5-Produkt**
+(`PPSA…`), alle 47 übrigen PS4-Einträge in `psn_purchase_open` `CUSA…`. Die beiden anderen PS4-Releases mit `PPSA`
+hat der Store-Lauf gesetzt (20j-e), ohne Berechtigung – f1o betrifft sie nicht. „Dieselbe Berechtigungs-Id" schied
+aus (eine zugeordnete Kaufmeldung wird nirgends gespeichert), `platforms` ebenso (kennt nur die Store-Action).
+**Entschieden** (Nutzer, 07.12.2026): das Präfix der Produkt-Id, keine Beta-Ausnahme, der Vermerk am Kauf des
+PS5-Release. Die Regel steht in [7.7](07-7-ps-plus-gegen-kauf.md) – ausdrücklich **als Vermutung, gestützt auf
+zwei Fälle**.
 
-**Entschieden: Weg 1.** Eine Kaufmeldung, deren Produkt laut Store beide Plattformen abdeckt (`platforms`, 20j-e) und
-deren Spiel auf der anderen Plattform schon einen Release mit Kauf hat, gilt als erfasst: kein Eintrag unter „Käufe
-ohne Spiel", kein neuer Release; das Spieldetail nennt beide Plattformen am vorhandenen Release. Das Merkmal für
-„derselbe Kauf" (dieselbe Berechtigungs-Id auf beiden Plattformen oder `platforms`) wird **vor** dem Bau gemessen und
-als Liste vorgelegt. Den Altbestand räumt der Nutzer in der Anwendung auf (Release löschen); vorher prüfen, ob die
-Meldung danach wieder unter „Käufe ohne Spiel" erschiene. Verworfen: Releases mit nur einer Trophäenliste
-zusammenlegen („Weg 2") – ein Zusammenführen mit Rückgängig für zwei Fälle.
+**Gebaut:** `istPs5Produkt` (`src/domain/psn-besitz.ts`), die Prüfung in `besitzSchritt` ohne zusätzlichen
+D1-Aufruf, `digital_entitlement.auch_plattform` (Migration 0049, nur `ADD COLUMN`; eine Angabe je Kauf, in der
+Sicherung, lebt so lange wie der Kauf – `psn_purchase_open` ist abgeleitet und nicht gesichert, an `release` stünde
+sie auch ohne Kauf), Ereignis `berechtigung_geaendert` (8.5), die Zeile im Spieldetail (13.1) und `auchps4=` in der
+Logzeile. Query-Pläne gegen die Produktion: Protokoll und UPDATE über `sqlite_autoindex_digital_entitlement_1`
+(`release_id`, `source`), Release und Spiel über den Primärschlüssel.
+
+**Altbestand:** Die Regel erreicht nur, was danach gelesen wird. Die beiden PS4-Releases (732 und 736) **löscht der
+Nutzer nach dem Deploy** in der Anwendung. Danach erscheint unter „Käufe ohne Spiel" nichts wieder: Ihre Zeilen in
+`psn_purchase_open` sind schon fort (der Wochenlauf nach der Übernahme fand das PS4-Release und löschte sie;
+gemessen 07.12.: 0 Zeilen zeigen auf die beiden), und zum Titelschlüssel gibt es dann kein PS4-Release und genau ein
+PS5-Release mit Kauf. **Der Wochenlauf am 13.12.2026 ist der erste Prüflauf:** Erwartet sind `auchps4=` mit zusammen
+2, zwei Ereignisse `berechtigung_geaendert` und kein neuer Eintrag mit `PPSA` unter „Käufe ohne Spiel".
+
+**Offen – Zurücknehmen** (CLAUDE.md, „Zuordnungen müssen korrigierbar sein"): Der Vermerk lässt sich in der
+Oberfläche nicht zurücknehmen. Ein bloßes Löschen setzte der nächste Lauf wieder; ein haltbares „gilt nicht für
+PS4" bräuchte eine Sperre, die der Lauf liest (etwa ein dritter Wert der Spalte oder die PS4-Kennung der Meldung),
+eine Route mit Ereignis und ein Rückgängig – die Entscheidung liegt beim Nutzer. Bis dahin hilft ein von Hand
+angelegtes PS4-Release: Dann greift die gewöhnliche Zuordnung, der Kauf landet dort, der Vermerk am PS5-Release
+bleibt aber stehen.
 
 #### Offen, klein (aus 16.4 übernommen)
 
