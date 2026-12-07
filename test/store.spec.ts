@@ -9,6 +9,7 @@ import {
 	istConceptBlock,
 	istPreisBlock,
 	kaufpreisAus,
+	plattformenSammeln,
 	BlockStrom,
 	bloeckeAus,
 	produktReihe,
@@ -295,6 +296,52 @@ describe("Die Wahl des Produkts auf einer Concept-Seite", () => {
 		expect(reihe(produkte, "Yakuza 6: The Song of Life", "PS4")).toEqual(["EP0102-CUSA00002_00-YAKUZA6DELUXE001"]);
 	});
 
+	describe("Plattform aus Sonys platforms, Praefix nur als Rueckfall (20j-e)", () => {
+		// Erfundene Ids in der Form der echten.
+		const CROSSGEN = "EP9999-PPSA99010_00-ERFUNDENCROSSGEN";
+		const NUR_PS4 = "EP9999-CUSA99011_00-ERFUNDENNURPS400";
+		const ids = (produkte: { id: string; name: string | null; plattformen?: string[] | null }[], pf: "PS4" | "PS5") =>
+			produktReihe(produkte, "Nebelwald", pf, null).map((p) => p.id);
+
+		it("nimmt ein PPSA-Produkt mit [PS4, PS5] fuer PS4", () => {
+			// Am Praefix allein waere es kein PS4-Produkt - der Befund `fremd`,
+			// den 8 von 11 PS4-Releases zu Unrecht trugen (06.12.2026).
+			expect(ids([{ id: CROSSGEN, name: "Nebelwald", plattformen: ["PS4", "PS5"] }], "PS4")).toEqual([CROSSGEN]);
+			expect(ids([{ id: CROSSGEN, name: "Nebelwald", plattformen: ["PS4", "PS5"] }], "PS5")).toEqual([CROSSGEN]);
+		});
+
+		it("nimmt ein CUSA-Produkt mit [PS4] nicht fuer PS5 - und platforms gilt auch gegen das Praefix", () => {
+			expect(ids([{ id: NUR_PS4, name: "Nebelwald", plattformen: ["PS4"] }], "PS5")).toEqual([]);
+			// Der Fall, in dem NUR platforms entscheidet: Das Praefix sagte PS5.
+			expect(ids([{ id: CROSSGEN, name: "Nebelwald", plattformen: ["PS4"] }], "PS5")).toEqual([]);
+		});
+
+		it("faellt ohne platforms auf das Praefix zurueck - fehlend, null oder leer", () => {
+			for (const plattformen of [undefined, null, []]) {
+				expect(ids([{ id: CROSSGEN, name: "Nebelwald", plattformen }], "PS4"), String(plattformen)).toEqual([]);
+				expect(ids([{ id: CROSSGEN, name: "Nebelwald", plattformen }], "PS5"), String(plattformen)).toEqual([CROSSGEN]);
+				expect(ids([{ id: NUR_PS4, name: "Nebelwald", plattformen }], "PS4"), String(plattformen)).toEqual([NUR_PS4]);
+			}
+		});
+
+		it("sammelt platforms aus einem spaeteren Block, auch aus Teilobjekten ohne Namen", () => {
+			// Wie bei Resident Evil 7 (07.12.2026): Der Concept-Block traegt sie
+			// nicht, ein spaeterer schon. Der erste Fund gilt, Leeres zaehlt nicht.
+			const html = conceptSeite("1", [
+				{ id: CROSSGEN, name: "Nebelwald", plattformen: ["PS4", "PS5"] },
+				{ id: NUR_PS4, name: "Nebelwald", plattformen: null },
+			]);
+			const [, concept, spaeter] = bloeckeAus(html);
+			const ziel = new Map<string, readonly string[]>();
+			plattformenSammeln(concept, ziel);
+			expect(ziel.size).toBe(0);
+			plattformenSammeln(spaeter, ziel);
+			expect(Object.fromEntries(ziel)).toEqual({ [CROSSGEN]: ["PS4", "PS5"] });
+			plattformenSammeln({ cache: { [`Product:${CROSSGEN}`]: { platforms: ["PS5"] }, [`Product:${NUR_PS4}`]: { platforms: [] } } }, ziel);
+			expect(Object.fromEntries(ziel)).toEqual({ [CROSSGEN]: ["PS4", "PS5"] });
+		});
+	});
+
 	it("liest Produkte und Standardprodukt aus dem Concept-Block", () => {
 		const html = conceptSeite("234959", [
 			{ id: "EP4133-PPSA04929_00-SNOWRUNNERGAME01", name: "SnowRunner" },
@@ -426,6 +473,68 @@ describe("Der Abruf", () => {
 
 		const ohneBlock = fakeStore([[/\/concept\//, () => htmlAntwort("<html><body>nichts</body></html>")]]);
 		await expect(ohneBlock.client.holeConcept("231840")).resolves.toBeNull();
+	});
+
+	describe("Die Concept-Seite mit platforms (20j-e)", () => {
+		const CROSSGEN = "EP9999-PPSA99010_00-ERFUNDENCROSSGEN";
+		const DELUXE = "EP9999-PPSA99010_00-ERFUNDENDELUXE00";
+
+		/** Eine Antwort in Stuecken, die mitzaehlt, wie viel abgeholt wurde. */
+		function stueckweise(html: string) {
+			const bytes = new TextEncoder().encode(html);
+			const zaehler = { geholt: 0, gesamt: bytes.length };
+			const antwort = () =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						pull(c) {
+							if (zaehler.geholt >= bytes.length) return c.close();
+							c.enqueue(bytes.slice(zaehler.geholt, zaehler.geholt + 4_096));
+							zaehler.geholt += 4_096;
+						},
+					}),
+					{ headers: { "content-type": "text/html; charset=utf-8" } },
+				);
+			return { antwort, zaehler };
+		}
+
+		const seite = (plattformen: string[] | null) =>
+			conceptSeite(
+				"1",
+				[
+					{ id: CROSSGEN, name: "Nebelwald", plattformen },
+					{ id: DELUXE, name: "Nebelwald Deluxe Edition", plattformen },
+				],
+				{ zwischen: 100_000, nachher: 200_000 },
+			);
+
+		it("liest ueber den Concept-Block hinaus bis zu den platforms und hoert dann auf", async () => {
+			const { antwort, zaehler } = stueckweise(seite(["PS4", "PS5"]));
+			const { client } = fakeStore([[/\/concept\//, antwort]]);
+			const stand = await client.holeConcept("1");
+			expect(stand).toMatchObject({
+				produkte: [
+					{ id: CROSSGEN, plattformen: ["PS4", "PS5"] },
+					{ id: DELUXE, plattformen: ["PS4", "PS5"] },
+				],
+			});
+			expect(zaehler.geholt).toBeGreaterThan(100_000);
+			expect(zaehler.geholt).toBeLessThan(150_000);
+		});
+
+		it("laesst die Plattformen leer, wenn die Seite keine nennt - dann gilt das Praefix", async () => {
+			const { antwort } = stueckweise(seite(null));
+			const { client } = fakeStore([[/\/concept\//, antwort]]);
+			const stand = await client.holeConcept("1");
+			expect(stand).toMatchObject({ produkte: [{ id: CROSSGEN, plattformen: null }, { id: DELUXE, plattformen: null }] });
+		});
+
+		it("die Gegenprobe der Region liest nur bis zum Concept-Block", async () => {
+			// Sie fragt nur, OB es Produkte gibt (21f) - platforms braucht sie nicht.
+			const { antwort, zaehler } = stueckweise(seite(["PS4", "PS5"]));
+			const { client } = fakeStore([[/\/concept\//, antwort]]);
+			await expect(client.kenntAndereRegion("1")).resolves.toBe(true);
+			expect(zaehler.geholt).toBeLessThan(50_000);
+		});
 	});
 
 	it("wirft bei einem Serverfehler, statt ihn als 'kein Preis' auszugeben", async () => {

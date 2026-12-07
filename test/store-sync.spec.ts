@@ -419,6 +419,27 @@ describe("Store-Lauf (Action gegen die Routen)", () => {
 		expect(await stand(1)).toMatchObject({ befund: "fremd", preis: null });
 	});
 
+	it("loest einen PS4-Release zum Cross-Gen-Produkt auf, statt 'fremd' zu sagen (20j-e)", async () => {
+		// Dasselbe Concept, aber Sony nennt fuer das PPSA-Produkt PS4 UND PS5 -
+		// so sahen 7 der PS4-Releases mit `fremd` am 07.12.2026 aus.
+		const crossGen = "EP0102-PPSA04401_00-BH70000000000001";
+		await spiel(1, "Resident Evil 7: Biohazard", { conceptId: "220037", plattform: "PS4" });
+		await absicht(1);
+		const { client } = fakeStore([
+			[
+				/\/concept\//,
+				() =>
+					htmlAntwort(
+						conceptSeite("220037", [{ id: crossGen, name: "RESIDENT EVIL 7 biohazard", plattformen: ["PS4", "PS5"] }]),
+					),
+			],
+			[/\/product\//, () => htmlAntwort(produktSeite(crossGen, [{ typ: "ADD_TO_CART", produktId: crossGen, grundCents: 1999 }]))],
+		]);
+		const e = await schritt(client, igdbOhne());
+		expect(e).toMatchObject({ mitPreis: 1, zugeordnet: 1 });
+		expect(await stand(1)).toMatchObject({ befund: "preis", produkt: crossGen, preis: 1999 });
+	});
+
 	it("fragt fuer PS3 und Vita gar nicht erst - der Web-Store fuehrt sie nicht", async () => {
 		// Dreifach gemessen am 03.10.2026: keine PS3-/Vita-Produkte auf den
 		// Concept-Seiten, und echte PS3-Produkt-Ids antworten mit 302.
