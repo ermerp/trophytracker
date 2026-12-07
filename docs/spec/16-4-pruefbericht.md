@@ -28,4 +28,4 @@ Bestand: **450 Spiele, 462 Releases in der Sammlung** (mit Wünschen 740 und 756
 
 **Nebenbefund (ein Fall):** Bei einem PS5-Release bestanden Angebote eines anderen Spiels derselben Reihe den Titelabgleich (Untertitel statt Hauptname). Erst bei einem zweiten Fall messen (wie Befund 1 des [Scan-Durchgangs](16-4-scan-durchgang.md)).
 
-**Reihenfolge danach:** vorgeschlagen Block B (Sammelaktion), dann eine Arbeitsansicht für „gespielt ohne Besitz" auf PS4/PS5, dann der kleine Nachtrag zu Befund 8; Schnittfassungen wie in [16.4](16-4-finale-stufen.md) danach. **Entscheidung des Nutzers steht aus.**
+**Reihenfolge danach** (Entscheidung des Nutzers vom 07.12.2026): **Block B** (Sammelaktion mit Herausnehmen, vorher Plan und Prototyp), dann eine Arbeitsansicht für **„gespielt ohne Besitz"** auf PS4/PS5, dann der kleine Nachtrag zu **Befund 8**; Schnittfassungen wie in [16.4](16-4-finale-stufen.md) danach. Nächster Schritt: Plan und Prototyp für Block B.
