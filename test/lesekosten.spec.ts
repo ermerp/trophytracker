@@ -21,6 +21,7 @@ import { Geheimnis } from "../src/domain/secret";
 import { createApp, createScheduled } from "../src/index";
 import { erstellePsnClient } from "../src/psn/client";
 import { zaehlendeDb } from "./d1-zaehler";
+import { OFFENER_DER_ANDEREN_ART } from "../src/db/kopplung";
 import { fakeIgdb, spielRoh } from "./igdb-fake";
 import { AUFFRISCHEN_JE_AUFRUF, igdbAuffrischSchritt, igdbPhysischSchritt } from "../src/sync/igdb";
 import { fakeFetch, jsonAntwort } from "./psn-fake";
@@ -2100,6 +2101,27 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 				env.DB.prepare(`DELETE FROM game WHERE id > ${BASIS}`),
 			]);
 		}
+	});
+
+	/**
+	 * Nachtrag f1m: der offene Eintrag der anderen Art am Release, den
+	 * `POST /api/plans` umhaengt. Dieselbe Falle wie 24d - die Produktion
+	 * waehlte ohne `+` idx_plan_offen (kind=? AND status=?) und las am
+	 * 07.12.2026 34 Zeilen statt 2. Die lokale D1 nimmt idx_plan_release
+	 * auch ohne `+`, deshalb prueft der Test den Plan mit erzwungenem
+	 * idx_plan_offen: Darin darf SQLite nur scannen, nicht suchen.
+	 */
+	it("sucht den umzuhaengenden Eintrag nicht ueber idx_plan_offen (Nachtrag f1m)", async () => {
+		const erzwungen = OFFENER_DER_ANDEREN_ART.replace("FROM plan_entry WHERE", "FROM plan_entry INDEXED BY idx_plan_offen WHERE");
+		// Liegt die Probe am falschen Pfad, bliebe alles gruen.
+		expect(erzwungen).not.toBe(OFFENER_DER_ANDEREN_ART);
+		const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${erzwungen}`).bind(1, "backlog").all<{ detail: string }>();
+		const details = plan.results.map((z) => z.detail);
+		expect(details.some((d) => d.includes("idx_plan_offen")), details.join(" | ")).toBe(true);
+		expect(details.filter((d) => d.includes("idx_plan_offen (")), details.join(" | ")).toEqual([]);
+		// Ohne Zwang: der Release-Index.
+		const frei = await env.DB.prepare(`EXPLAIN QUERY PLAN ${OFFENER_DER_ANDEREN_ART}`).bind(1, "backlog").all<{ detail: string }>();
+		expect(frei.results.map((z) => z.detail).join(" | ")).toContain("idx_plan_release");
 	});
 
 	/**

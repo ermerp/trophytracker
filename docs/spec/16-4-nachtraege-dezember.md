@@ -6,19 +6,18 @@ Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Drei 
 Nutzers vom 07.12.2026, alle entschieden ([entscheidungen.md](../entscheidungen.md), 07.12.2026). **Reihenfolge:**
 f1m, f1n, f1o – je ein Branch. Nicht vorab gebaut.
 
-#### f1m – To-Do und Backlog: umhängen statt doppelt (geplant)
+#### f1m – To-Do und Backlog: umhängen statt doppelt (gebaut)
 
 **Befund (07.12.2026, Protokoll):** Ein Release stand zugleich auf To-Do und im Backlog – erst To-Do (`am_spielen`),
 zwei Minuten später über „Auf eine Liste" ins Backlog (`pausiert`); der To-Do-Eintrag blieb offen, bis der Nutzer ihn
-von Hand entfernte. Gegen 5.5: To-Do heißt `am_spielen`, Backlog `pausiert`, beides zugleich gibt es nicht.
-**Ursache:** `ListenTafel` (Spieldetail) sperrt nur dieselbe Art, `POST /api/plans` lehnt nur einen doppelten Eintrag
-derselben Art ab (`offenerEintrag`, 409). Die Sperre aus Abschnitt 5 („gesperrt, solange ein offener `todo`- oder
-`backlog`-Eintrag hängt") galt nur für die älteren Knöpfe. Bestand am 07.12.: **0** Releases mit beiden offenen Einträgen.
+von Hand entfernte. **Ursache:** `ListenTafel` sperrte nur dieselbe Art, `POST /api/plans` lehnte nur einen doppelten
+Eintrag derselben Art ab (`offenerEintrag`, 409). Bestand am 07.12.: **0** Releases mit beiden offenen Einträgen.
 
-**Entschieden: umhängen.** Wer To-Do wählt, während Backlog offen ist (und umgekehrt), hängt den vorhandenen Eintrag
-um – Notiz und Favorit bleiben, To-Do ans Ende –, wie es die Bewertung über `listeNachStatus` schon tut (5.5). Die
-Route prüft das selbst, nicht nur die Tafel; „Rückgängig" stellt die alte Art samt Position wieder her. Verworfen:
-sperren (der Nutzer wollte genau dieses Umhängen und musste es von Hand tun).
+**Entschieden und gebaut: umhängen** (5.5) – in der Route, mit „Rückgängig" auf alte Art und Position (`PATCH` mit
+`position`); im Spieldetail steht „Rückgängig" seither an der Meldung nach dem Umhängen. Verworfen: sperren (der
+Nutzer wollte genau dieses Umhängen und musste es von Hand tun). Mitgebaut: `PlanRepository.anlegen` schreibt sein
+Ereignis im selben Batch wie das INSERT (8.5, Befund vom 06.12.2026). Offen bleibt der Status beim Rückgängig eines nie
+gestarteten Releases (5.5).
 
 #### f1n – Ungespielte PS-Plus-Releases nicht in der Sammlung (gebaut)
 
@@ -63,6 +62,5 @@ zusammenlegen („Weg 2") – ein Zusammenführen mit Rückgängig für zwei Fä
 
 #### Offen, klein (aus 16.4 übernommen)
 
-- `PlanRepository.anlegen` schreibt das Ereignis in einem zweiten Aufruf nach dem INSERT statt im selben Batch (gegen
-  8.5, Befund vom 06.12.2026, betrifft jeden Weg über `POST /api/plans`) – passt zu f1m, das dieselbe Route anfasst.
+- **„Rückgängig" für jeden Listenknopf im Spieldetail** (Entscheidung vom 07.12.2026): Heute hat dort nur das Umhängen aus f1m eines, ein gewöhnliches „Auf eine Liste" nicht. Eigener kleiner Nachtrag mit Bild vor dem Bau.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md) (16,0 KB) und [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegen über 15 KB und sind aufzuteilen.

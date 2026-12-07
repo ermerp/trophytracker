@@ -191,3 +191,8 @@ worker-configuration.d.ts
 # Alte Wunschlisten des Nutzers, nur lokal (Stufe 11 misst den Import daran).
 wunschlisten/*
 !wunschlisten/README.md
+
+# Claude Code: Projekt-Skills (.claude/skills/) gehoeren ins Repository,
+# lokale Einstellungen und Agenten-Worktrees nicht.
+.claude/settings.local.json
+.claude/worktrees/

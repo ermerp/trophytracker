@@ -10,6 +10,9 @@ import {
   type EreignisSeite,
   type ErfasstAntwort,
   type IgdbKandidat,
+  type PlanArt,
+  type Umgehaengt,
+  umhaengenZuruecknehmen,
 } from '../api'
 import { ANKER, einstellungenZiel } from '../einstellungstexte'
 import { IgdbSuche } from '../IgdbSuche'
@@ -65,6 +68,8 @@ export function Spieldetail() {
   const [igdbSuche, setIgdbSuche] = useState(false)
   const [menue, setMenue] = useState(false)
   const [listen, setListen] = useState(false)
+  // Nach dem Umhängen (f1m): der Eintrag und seine alte Art samt Stelle, für „Rückgängig".
+  const [zurueck, setZurueck] = useState<{ planId: number; u: Umgehaengt } | null>(null)
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -95,6 +100,7 @@ export function Spieldetail() {
   async function tue(aktion: () => Promise<unknown>, erfolg?: string) {
     setLaeuft(true)
     setMeldung(null)
+    setZurueck(null)
     try {
       await aktion()
       if (erfolg) setMeldung(erfolg)
@@ -144,6 +150,33 @@ export function Spieldetail() {
     } finally {
       setLaeuft(false)
     }
+  }
+
+  /**
+   * Auf eine Liste setzen. Hängt an diesem Release schon ein offener
+   * Eintrag auf der anderen von To-Do und Backlog, hängt der Worker ihn um
+   * (f1m, 5.5) – die Meldung sagt es und bietet „Rückgängig" an: alte Art,
+   * auf To-Do auch die alte Stelle.
+   */
+  function aufListeSetzen(art: PlanArt, releaseId: number) {
+    return tue(async () => {
+      const e = await anfrage<{ id: number; umgehaengt?: Umgehaengt }>('/api/plans', { methode: 'POST', koerper: { art, releaseId } })
+      if (e.umgehaengt) {
+        setZurueck({ planId: e.id, u: e.umgehaengt })
+        setMeldung(art === 'todo' ? 'Vom Backlog auf To-Do umgehängt.' : 'Von To-Do ins Backlog umgehängt.')
+        return
+      }
+      setMeldung(`Auf ${PLAN_ARTTEXT[art]} gesetzt.`)
+    })
+  }
+
+  function umhaengenRueckgaengig() {
+    if (!zurueck) return
+    const z = zurueck
+    return tue(
+      () => anfrage(`/api/plans/${z.planId}`, { methode: 'PATCH', koerper: umhaengenZuruecknehmen(z.u) }),
+      z.u.art === 'todo' ? 'Zurück auf To-Do.' : 'Zurück ins Backlog.',
+    )
   }
 
   /** IGDB-Eintrag von Hand wählen – Quelle 'manuell', Metadaten kommen mit. */
@@ -338,18 +371,23 @@ export function Spieldetail() {
                 spiel={spiel}
                 laeuft={laeuft}
                 schliessen={() => setListen(false)}
-                onSetzen={(art, releaseId) =>
-                  tue(
-                    () => anfrage('/api/plans', { methode: 'POST', koerper: { art, releaseId } }),
-                    `Auf ${PLAN_ARTTEXT[art]} gesetzt.`,
-                  )
-                }
+                onSetzen={(art, releaseId) => void aufListeSetzen(art, releaseId)}
               />
             )}
           </div>
         </header>
 
-        {meldung && <p role="status" className="meldung">{meldung}</p>}
+        {meldung && (
+          <p role="status" className="meldung">
+            {meldung}
+            {zurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void umhaengenRueckgaengig()}>Rückgängig</button>
+              </>
+            )}
+          </p>
+        )}
 
         {igdbSuche && (
           <section className="karte">
