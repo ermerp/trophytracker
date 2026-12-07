@@ -4,6 +4,7 @@ import { createRepositories } from "../src/db";
 import { createApp } from "../src/index";
 import { erstellePsnClient } from "../src/psn/client";
 import { fakeIgdb, spielRoh } from "./igdb-fake";
+import { zaehlendeDb } from "./d1-zaehler";
 import { fakeFetch } from "./psn-fake";
 
 /**
@@ -558,7 +559,9 @@ describe("To-Do, Backlog und Kandidaten (Stufe 12)", () => {
 		const a = app();
 		const ids: number[] = [];
 		for (const r of [a1, a2, a3]) ids.push((await sendeJson(a, "POST", "/api/plans", { art: "todo", releaseId: r })).id);
-		const backlog = (await sendeJson(a, "POST", "/api/plans", { art: "backlog", spielId: 1 })).id;
+		// Ein anderes Spiel: Am selben Release haengte Backlog den To-Do-Eintrag um (f1m).
+		await spiel(2, "Nioh", ["PS4"]);
+		const backlog = (await sendeJson(a, "POST", "/api/plans", { art: "backlog", spielId: 2 })).id;
 
 		const p = await sende(a, "PUT", "/api/plans/reorder", { art: "todo", orderedIds: [ids[2], ids[0], ids[1]] });
 		expect(p.status).toBe(200);
@@ -821,5 +824,128 @@ describe("Waisen: gepflegter Physisch-Status haelt das Release", () => {
 		const a = app();
 		const e = await sendeJson(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 });
 		expect(await sendeJson(a, "DELETE", `/api/plans/${e.id}`)).toMatchObject({ releaseGeloescht: false, spielGeloescht: false });
+	});
+});
+
+describe("Umhaengen statt doppelt (Nachtrag f1m, 5.5)", () => {
+	const status = async (r: number) =>
+		(await env.DB.prepare("SELECT status FROM play_status WHERE release_id = ?").bind(r).first<{ status: string }>())?.status ?? null;
+	const offeneAm = async (r: number) =>
+		(await env.DB.prepare("SELECT id, kind FROM plan_entry WHERE release_id = ? AND status = 'offen'").bind(r).all<{ id: number; kind: string }>()).results;
+	const ereignisseAm = async (r: number) =>
+		(
+			await env.DB.prepare("SELECT kind, field, old_value, new_value FROM game_event WHERE release_id = ? ORDER BY id")
+				.bind(r)
+				.all<{ kind: string; field: string; old_value: string | null; new_value: string | null }>()
+		).results;
+	const todoReihe = async (a: ReturnType<typeof app>) => (await hole(a, "/api/plans?kind=todo")).eintraege.map((e) => e.id);
+
+	it("To-Do bei offenem Backlog haengt den Eintrag um: Notiz und Favorit bleiben, To-Do ans Ende", async () => {
+		const [ps3, ps4, ps5] = await spiel(1, "Bloodborne", ["PS3", "PS4", "PS5"]);
+		const a = app();
+		const t1 = await sendeJson(a, "POST", "/api/plans", { art: "todo", releaseId: ps3 });
+		const t2 = await sendeJson(a, "POST", "/api/plans", { art: "todo", releaseId: ps5 });
+		const b = await sendeJson(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4, favorit: true, notiz: "nach dem DLC" });
+		await env.DB.prepare("DELETE FROM game_event WHERE release_id = ?").bind(ps4).run();
+
+		const antwort = await sende(a, "POST", "/api/plans", { art: "todo", releaseId: ps4 });
+		expect(antwort.status).toBe(200);
+		const um = (await antwort.json()) as NeuerEintrag;
+		expect(um).toMatchObject({
+			id: b.id,
+			art: "todo",
+			favorit: true,
+			notiz: "nach dem DLC",
+			position: 3,
+			eigenerStatus: "am_spielen",
+			umgehaengt: { art: "backlog", position: null },
+		});
+		expect(await offeneAm(ps4)).toEqual([{ id: b.id, kind: "todo" }]);
+		expect(await todoReihe(a)).toEqual([t1.id, t2.id, b.id]);
+		// Ein Ereignis "umgehaengt", kein "angelegt" (8.5).
+		expect((await ereignisseAm(ps4)).filter((e) => e.kind.startsWith("liste_"))).toEqual([
+			{ kind: "liste_eintrag_geaendert", field: "kind", old_value: "backlog", new_value: "todo" },
+		]);
+
+		// Rueckgaengig: alte Art, ohne Position; Notiz und Favorit unberuehrt.
+		const zurueck = await sendeJson(a, "PATCH", `/api/plans/${b.id}`, { art: "backlog" });
+		expect(zurueck).toMatchObject({ art: "backlog", position: null, favorit: true, notiz: "nach dem DLC" });
+		expect(await todoReihe(a)).toEqual([t1.id, t2.id]);
+	});
+
+	it("Backlog bei offenem To-Do haengt um; Rueckgaengig setzt ihn an seine alte Stelle", async () => {
+		const [ps3, ps4, ps5] = await spiel(1, "Bloodborne", ["PS3", "PS4", "PS5"]);
+		const a = app();
+		const t1 = await sendeJson(a, "POST", "/api/plans", { art: "todo", releaseId: ps3 });
+		const t2 = await sendeJson(a, "POST", "/api/plans", { art: "todo", releaseId: ps4, notiz: "Platin fehlt" });
+		const t3 = await sendeJson(a, "POST", "/api/plans", { art: "todo", releaseId: ps5 });
+		await sende(a, "PATCH", `/api/plans/${t2.id}`, { favorit: true });
+		expect(await status(ps4)).toBe("am_spielen");
+
+		const antwort = await sende(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 });
+		expect(antwort.status).toBe(200);
+		expect(await antwort.json()).toMatchObject({
+			id: t2.id,
+			art: "backlog",
+			position: null,
+			favorit: true,
+			notiz: "Platin fehlt",
+			eigenerStatus: "pausiert",
+			umgehaengt: { art: "todo", position: 2 },
+		});
+		expect(await offeneAm(ps4)).toEqual([{ id: t2.id, kind: "backlog" }]);
+		expect(await todoReihe(a)).toEqual([t1.id, t3.id]);
+
+		// Rueckgaengig: alte Art samt Position, nicht ans Ende; der Status koppelt zurueck.
+		const zurueck = await sendeJson(a, "PATCH", `/api/plans/${t2.id}`, { art: "todo", position: 2 });
+		expect(zurueck).toMatchObject({ art: "todo", position: 2, favorit: true, notiz: "Platin fehlt", eigenerStatus: "am_spielen" });
+		expect(await todoReihe(a)).toEqual([t1.id, t2.id, t3.id]);
+	});
+
+	it("haengt nur am selben Release um; dieselbe Art bleibt 409, 'nicht vorgesehen' haengt nichts um", async () => {
+		const [ps4, ps5] = await spiel(1, "Bloodborne", ["PS4", "PS5"]);
+		const a = app();
+		const b = await sendeJson(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 });
+		// Anderes Release desselben Spiels: ein neuer Eintrag.
+		expect((await sende(a, "POST", "/api/plans", { art: "todo", releaseId: ps5 })).status).toBe(201);
+		expect(await offeneAm(ps4)).toEqual([{ id: b.id, kind: "backlog" }]);
+		// Dieselbe Art am selben Release: weiter 409.
+		expect((await sende(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 })).status).toBe(409);
+		// "nicht vorgesehen" legt einen verworfenen Eintrag an und laesst To-Do stehen.
+		expect((await sende(a, "POST", "/api/plans", { art: "backlog", releaseId: ps5, status: "verworfen" })).status).toBe(201);
+		expect(await offeneAm(ps5)).toEqual([expect.objectContaining({ kind: "todo" })]);
+	});
+
+	it("eine Position nimmt nur ein offener To-Do-Eintrag, und nur als positive ganze Zahl", async () => {
+		const [ps4] = await spiel(1, "Bloodborne", ["PS4"]);
+		const a = app();
+		const b = await sendeJson(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 });
+		expect((await sende(a, "PATCH", `/api/plans/${b.id}`, { position: 1 })).status).toBe(400);
+		expect((await sende(a, "PATCH", `/api/plans/${b.id}`, { art: "todo", position: 0 })).status).toBe(400);
+		expect((await sende(a, "PATCH", `/api/plans/${b.id}`, { art: "todo", position: 1.5 })).status).toBe(400);
+		expect((await sende(a, "PATCH", `/api/plans/${b.id}`, { art: "todo", position: "1" })).status).toBe(400);
+		expect((await sende(a, "PATCH", `/api/plans/${b.id}`, { art: "todo", position: 1, status: "erledigt" })).status).toBe(400);
+		expect(await zeile(b.id)).toMatchObject({ kind: "backlog", position: null });
+		expect(await sendeJson(a, "PATCH", `/api/plans/${b.id}`, { art: "todo", position: 4 })).toMatchObject({ art: "todo", position: 4 });
+	});
+});
+
+describe("PlanRepository.anlegen: Ereignis im selben Batch (8.5)", () => {
+	it("schreibt Ereignis und Eintrag in einem D1-Aufruf", async () => {
+		const [ps4] = await spiel(1, "Bloodborne", ["PS4"]);
+		const zaehler = zaehlendeDb(env.DB);
+		await createRepositories(zaehler.db, env.NPSSO_KEY).plan.anlegen("todo", { releaseId: ps4 }, "manuell");
+		expect(zaehler.aufrufe()).toBe(1);
+	});
+
+	it("scheitert das Ereignis, entsteht auch kein Eintrag", async () => {
+		const [ps4] = await spiel(1, "Bloodborne", ["PS4"]);
+		await env.DB.prepare("CREATE TRIGGER f1m_kein_ereignis BEFORE INSERT ON game_event BEGIN SELECT RAISE(ABORT, 'f1m'); END").run();
+		try {
+			await expect(repos().plan.anlegen("todo", { releaseId: ps4 }, "manuell")).rejects.toThrow();
+		} finally {
+			await env.DB.prepare("DROP TRIGGER f1m_kein_ereignis").run();
+		}
+		expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_entry").first<{ n: number }>())!.n).toBe(0);
 	});
 });

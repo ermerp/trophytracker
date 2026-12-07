@@ -347,37 +347,44 @@ export class PlanRepository {
 		anlass: string = origin,
 	): Promise<number> {
 		const status = felder.status ?? "offen";
-		const r = await this.db
-			.prepare(
-				"INSERT INTO plan_entry (kind, release_id, game_id, title_raw, is_favorite, note, origin, status, resolved_at, position) " +
-					"VALUES (?, ?, ?, ?, ?, ?, ?, ?, " +
-					(status === "offen" ? "NULL" : "datetime('now')") +
-					", " +
-					(kind === "todo" && status === "offen" ? POSITION_ANS_ENDE : "NULL") +
-					") RETURNING id",
-			)
-			.bind(
-				kind,
-				ziel.releaseId ?? null,
-				ziel.gameId ?? null,
-				ziel.titleRaw ?? null,
-				felder.isFavorite ? 1 : 0,
-				felder.note ?? null,
-				origin,
-				status,
-			)
-			.first<{ id: number }>();
+		// Ein Batch, eine Transaktion (8.5): erst das Ereignis, dann das INSERT.
+		// Scheitert das INSERT (CHECK, Fremdschluessel), nimmt D1 das Ereignis
+		// mit zurueck; scheitert das Ereignis, entsteht kein Eintrag. Das
+		// Ereignis braucht die neue Id nicht - es haengt an Release, Spiel
+		// oder dem rohen Titel.
+		const [, eingefuegt] = await this.db.batch([
+			this.events.statement({
+				source: quelleAusHerkunft(origin),
+				kind: "liste_eintrag_angelegt",
+				releaseId: ziel.releaseId ?? null,
+				gameId: ziel.gameId ?? null,
+				label: ziel.titleRaw,
+				field: kind,
+				neu: status,
+				detail: anlass,
+			}),
+			this.db
+				.prepare(
+					"INSERT INTO plan_entry (kind, release_id, game_id, title_raw, is_favorite, note, origin, status, resolved_at, position) " +
+						"VALUES (?, ?, ?, ?, ?, ?, ?, ?, " +
+						(status === "offen" ? "NULL" : "datetime('now')") +
+						", " +
+						(kind === "todo" && status === "offen" ? POSITION_ANS_ENDE : "NULL") +
+						") RETURNING id",
+				)
+				.bind(
+					kind,
+					ziel.releaseId ?? null,
+					ziel.gameId ?? null,
+					ziel.titleRaw ?? null,
+					felder.isFavorite ? 1 : 0,
+					felder.note ?? null,
+					origin,
+					status,
+				),
+		]);
+		const r = (eingefuegt.results as Array<{ id: number }> | undefined)?.[0];
 		if (!r) throw new Error("Eintrag konnte nicht angelegt werden.");
-		await this.events.schreiben({
-			source: quelleAusHerkunft(origin),
-			kind: "liste_eintrag_angelegt",
-			releaseId: ziel.releaseId ?? null,
-			gameId: ziel.gameId ?? null,
-			label: ziel.titleRaw,
-			field: kind,
-			neu: status,
-			detail: anlass,
-		});
 		return r.id;
 	}
 
@@ -389,10 +396,16 @@ export class PlanRepository {
 	 * Position (Stufe 12): Wer auf To-Do kommt oder dort wieder geoeffnet
 	 * wird, haengt ans Ende, sofern er keine Position hat; wer To-Do
 	 * verlaesst, verliert sie.
+	 *
+	 * `position` (Nachtrag f1m) setzt die To-Do-Position ausdruecklich statt
+	 * ans Ende - fuer "Rueckgaengig" nach einem Umhaengen, das den Eintrag an
+	 * seine alte Stelle zuruecksetzt. Nur sinnvoll, wenn der Eintrag danach
+	 * auf To-Do steht; das prueft die Route. Eine Position ist keine
+	 * Bewertung und wird wie beim Umsortieren nicht protokolliert.
 	 */
-	async aendern(id: number, felder: PlanFelder, anlass: string | null = null): Promise<boolean> {
+	async aendern(id: number, felder: PlanFelder, anlass: string | null = null, position?: number): Promise<boolean> {
 		const keys = (Object.keys(felder) as Array<keyof PlanFelder>).filter((k) => felder[k] !== undefined);
-		if (keys.length === 0) return (await this.eintrag(id)) !== null;
+		if (keys.length === 0 && position === undefined) return (await this.eintrag(id)) !== null;
 		const vorher = await this.kurz(id);
 		if (!vorher) return false;
 
@@ -403,6 +416,9 @@ export class PlanRepository {
 		const werte: unknown[] = keys.map((k) => wert(k, felder));
 		if (felder.kind !== undefined && felder.kind !== "todo") {
 			setzungen.push("position = NULL");
+		} else if (position !== undefined) {
+			setzungen.push("position = ?");
+			werte.push(position);
 		} else if (felder.kind === "todo") {
 			setzungen.push(`position = COALESCE(position, ${POSITION_ANS_ENDE})`);
 		} else if (felder.status === "offen") {

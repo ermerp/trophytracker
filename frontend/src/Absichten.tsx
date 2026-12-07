@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { stateNachFilter } from './filterverlauf'
-import { PLAN_STATUSTEXT, PLATTFORMEN, anfrage, datum, type PlanArt, type PlanEintrag, type PlayStatus } from './api'
+import { PLAN_STATUSTEXT, PLATTFORMEN, anfrage, datum, umhaengenZuruecknehmen, type PlanArt, type PlanEintrag, type PlayStatus, type Umgehaengt } from './api'
 import { SORTIERBAR, SORTIERTEXT, SORTIER_NATUERLICH, VERGLEICH, type Richtung, type Sortierung } from './vergleich'
 import type { Ansichtsart } from './Ansicht'
 import type { ChipGruppe } from './Chips'
@@ -48,12 +48,16 @@ export const LISTE_DATIV: Record<PlanArt, string> = {
 }
 
 /** „auf die Wunschliste gesetzt", „auf To-Do gesetzt", „ins Backlog gesetzt". */
-function gesetztText(e: PlanEintrag): string {
+function gesetztText(e: AngelegterEintrag): string {
+  if (e.umgehaengt) return e.art === 'todo' ? 'vom Backlog auf To-Do umgehängt' : 'von To-Do ins Backlog umgehängt'
   if (e.status === 'verworfen') return 'als nicht vorgesehen abgelehnt'
   return { wunsch: 'auf die Wunschliste gesetzt', todo: 'auf To-Do gesetzt', backlog: 'ins Backlog gesetzt', kauf: 'auf die Kaufliste gesetzt' }[e.art]
 }
 
 type Antwort = { sortierung: Sortierung; eintraege: PlanEintrag[] }
+
+/** Was `POST /api/plans` antwortet: der Eintrag, bei To-Do/Backlog vielleicht ein umgehängter (f1m). */
+type AngelegterEintrag = PlanEintrag & { umgehaengt?: Umgehaengt }
 
 /**
  * Zustand und Schreibzugriffe einer Liste. `laden` fragt den Worker mit den
@@ -66,7 +70,7 @@ export function usePlanListe(art: PlanArt) {
   const [daten, setDaten] = useState<Antwort | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
   const [laeuft, setLaeuft] = useState(false)
-  const [eben, setEben] = useState<PlanEintrag | null>(null)
+  const [eben, setEben] = useState<AngelegterEintrag | null>(null)
 
   const standard: Sortierung = art === 'todo' ? 'position' : 'favorit'
   // „eigene Reihenfolge" gibt es nur auf To-Do. Anderswo ist `?sort=position`
@@ -178,7 +182,7 @@ export function usePlanListe(art: PlanArt) {
     setLaeuft(true)
     setMeldung(null)
     try {
-      const e = await anfrage<PlanEintrag & { spielAngelegt: boolean }>('/api/plans', {
+      const e = await anfrage<AngelegterEintrag & { spielAngelegt: boolean }>('/api/plans', {
         methode: 'POST',
         koerper: { art, ...koerper },
       })
@@ -208,12 +212,21 @@ export function usePlanListe(art: PlanArt) {
     }
   }
 
-  /** Löscht den eben angelegten Eintrag – samt Spiel und Release, falls sie nur dafür entstanden. */
+  /**
+   * Löscht den eben angelegten Eintrag – samt Spiel und Release, falls sie nur
+   * dafür entstanden. Ein umgehängter Eintrag (f1m) wird nicht gelöscht,
+   * sondern bekommt seine alte Art und Stelle zurück.
+   */
   async function rueckgaengig() {
     if (!eben) return
     const e = eben
     setEben(null)
     try {
+      if (e.umgehaengt) {
+        await anfrage(`/api/plans/${e.id}`, { methode: 'PATCH', koerper: umhaengenZuruecknehmen(e.umgehaengt) })
+        await laden()
+        return
+      }
       await anfrage(`/api/plans/${e.id}`, { methode: 'DELETE' })
       // Ein Eintrag einer anderen Liste (Kopie auf die Kaufliste): Die eigene Liste neu laden, weil ihre Kacheln ihn nennen.
       if (e.art !== art) await laden()

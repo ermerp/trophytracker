@@ -74,6 +74,33 @@ export class Kopplung {
 		return true;
 	}
 
+	/**
+	 * Umhaengen statt doppelt (Nachtrag f1m): Wer To-Do waehlt, waehrend am
+	 * Release ein offener Backlog-Eintrag haengt (oder umgekehrt), haengt den
+	 * vorhandenen um, wie `eintragSicherstellen` es fuer die Bewertung tut -
+	 * Notiz und Favorit bleiben, To-Do kommt ans Ende (`PlanRepository.aendern`).
+	 * Gibt den umgehaengten Eintrag mit seiner alten Art und Position zurueck,
+	 * damit "Rueckgaengig" beides wiederherstellen kann; null, wenn keiner der
+	 * anderen Art offen ist. Den Status zieht die Route ueber
+	 * `statusNachListe` nach, wie nach jedem Anlegen.
+	 *
+	 * Gelesen wird ueber idx_plan_release; geschrieben in einem Batch
+	 * (Ereignis, dann UPDATE - siehe `aendern`).
+	 */
+	async umhaengenStattDoppelt(
+		releaseId: number,
+		kind: Listenart,
+	): Promise<{ id: number; vorher: { art: Listenart; position: number | null } } | null> {
+		const anders: Listenart = kind === "todo" ? "backlog" : "todo";
+		const offen = await this.db
+			.prepare("SELECT id, position FROM plan_entry WHERE release_id = ? AND kind = ? AND status = 'offen'")
+			.bind(releaseId, anders)
+			.first<{ id: number; position: number | null }>();
+		if (!offen) return null;
+		await this.plan.aendern(offen.id, { kind });
+		return { id: offen.id, vorher: { art: anders, position: offen.position } };
+	}
+
 	/** Offene To-Do- und Backlog-Eintraege eines Releases als erledigt schliessen. */
 	async eintraegeSchliessen(releaseId: number): Promise<number> {
 		const [, r] = await this.db.batch([

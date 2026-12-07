@@ -424,6 +424,22 @@ export const planRoutes = new Hono<AppEnv>()
 			return c.json({ fehler: "Dafür gibt es schon einen offenen Eintrag.", eintragId: doppelt }, 409);
 		}
 
+		// Umhaengen statt doppelt (Nachtrag f1m, 5.5): To-Do heisst am_spielen,
+		// Backlog pausiert - beides zugleich gibt es nicht. Haengt am Release
+		// ein offener Eintrag der anderen Art, wird er umgehaengt; Favorit und
+		// Notiz bleiben die des vorhandenen Eintrags, die der Anfrage gelten
+		// nur fuer einen neuen. Die Antwort nennt die alte Art und Position
+		// fuer "Rueckgaengig" (PATCH mit `art` und `position`).
+		if ((art === "todo" || art === "backlog") && status !== "verworfen" && ziel.releaseId !== undefined) {
+			const umgehaengt = await c.var.repos.kopplung.umhaengenStattDoppelt(ziel.releaseId, art);
+			if (umgehaengt) {
+				await c.var.repos.kopplung.statusNachListe(ziel.releaseId, art);
+				const zeile = await c.var.repos.plan.eintrag(umgehaengt.id);
+				if (!zeile) throw new Error("Eintrag nach dem Umhaengen nicht gefunden.");
+				return c.json({ ...eintragAntwort(zeile), spielAngelegt, umgehaengt: umgehaengt.vorher }, 200);
+			}
+		}
+
 		const id = await c.var.repos.plan.anlegen(art, ziel, origin, { isFavorite, note, status });
 		// Kopplung (5.5): To-Do heisst am Spielen, Backlog pausiert - nur fuer offene Eintraege am Release.
 		if ((art === "todo" || art === "backlog") && status !== "verworfen" && ziel.releaseId !== undefined) {
@@ -476,6 +492,22 @@ export const planRoutes = new Hono<AppEnv>()
 		const vorher = await c.var.repos.plan.eintrag(id);
 		if (!vorher) return c.json({ fehler: "Eintrag nicht gefunden." }, 404);
 
+		// Position (Nachtrag f1m): "Rueckgaengig" nach dem Umhaengen setzt den
+		// Eintrag an seine alte Stelle auf To-Do zurueck, statt ans Ende. Nur
+		// fuer einen offenen Eintrag, der danach auf To-Do steht.
+		let position: number | undefined;
+		if ("position" in k) {
+			if (typeof k.position !== "number" || !Number.isInteger(k.position) || k.position < 1) {
+				return c.json({ fehler: "Feld 'position' muss eine positive ganze Zahl sein." }, 400);
+			}
+			const artDanach = geprueft.felder.kind ?? vorher.kind;
+			const statusDanach = geprueft.felder.status ?? vorher.status;
+			if (artDanach !== "todo" || statusDanach !== "offen") {
+				return c.json({ fehler: "Eine Position hat nur ein offener To-Do-Eintrag." }, 400);
+			}
+			position = k.position;
+		}
+
 		if (gepruefteWahl.wahl !== undefined) {
 			if (vorher.spiel_id === null) return c.json({ fehler: "Freitext hat kein Spiel und deshalb keine Plattform." }, 400);
 			let ziel: PlanZiel;
@@ -492,7 +524,7 @@ export const planRoutes = new Hono<AppEnv>()
 			await c.var.repos.plan.zielSetzen(id, ziel);
 		}
 
-		await c.var.repos.plan.aendern(id, geprueft.felder);
+		await c.var.repos.plan.aendern(id, geprueft.felder, null, position);
 		const zeile = await c.var.repos.plan.eintrag(id);
 		if (!zeile) return c.json({ fehler: "Eintrag nicht gefunden." }, 404);
 		// Kaufliste (Stufe 15): Ein erledigter Kauf erfuellt den offenen Wunsch am selben Ziel.

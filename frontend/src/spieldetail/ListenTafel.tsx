@@ -49,7 +49,10 @@ export function ListenTafel({
           })}
         </div>
       ))}
-      <p className="still">To-Do und Backlog setzen zugleich den Zustand: „am Spielen" beziehungsweise „pausiert".</p>
+      <p className="still">
+        To-Do und Backlog setzen zugleich den Zustand: „am Spielen" beziehungsweise „pausiert". Steht das Release schon auf
+        der anderen der beiden, wird der Eintrag umgehängt – Notiz und Favorit bleiben.
+      </p>
     </div>
   )
 }
