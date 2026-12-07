@@ -46,6 +46,7 @@ export const EREIGNIS_ARTEN = [
 	"exemplar_geloescht",
 	"berechtigung_angelegt",
 	"berechtigung_geloescht",
+	"berechtigung_geaendert",
 	"igdb_verknuepft",
 	"igdb_geloest",
 	"igdb_abgelehnt",
@@ -265,6 +266,18 @@ export function beschreibeEreignis(e: Ereignis): string {
 			// Ein PS+-Titel, der aus dem Katalog faellt, ist kein Handgriff
 			// des Nutzers (7.7, Stufe 18c).
 			return mitAnlass(`Digitale Berechtigung entfernt: ${wert(e.old_value, DIGITALE_QUELLE)}`, e.detail);
+		/**
+		 * Cross-Gen-Kauf (Nachtrag f1o, 7.7): Der Kauf deckt eine weitere
+		 * Plattform ab. Die Richtung steht in den Werten wie bei
+		 * `angebot_verworfen` - gesetzt wird heute nur vom Wochenlauf.
+		 */
+		case "berechtigung_geaendert":
+			if (e.field === "auch_plattform") {
+				return e.new_value === null || e.new_value === ""
+					? mitAnlass(`Kauf gilt nicht mehr auch für ${wert(e.old_value)}`, e.detail)
+					: mitAnlass(`Kauf gilt auch für ${e.new_value}`, e.detail);
+			}
+			return `Digitale Berechtigung – ${wert(e.field)}: ${uebergang(e)}`;
 		case "igdb_verknuepft":
 			return mitDetail("Mit IGDB verknüpft", e.detail);
 		case "igdb_geloest":

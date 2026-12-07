@@ -81,6 +81,13 @@ describe("beschreibeEreignis", () => {
 		);
 	});
 
+	/** Cross-Gen-Kauf (Nachtrag f1o): die Richtung im gesetzten Wert, der Anlass im detail. */
+	it("nennt die zusaetzliche Plattform eines Kaufs und ihre Ruecknahme", () => {
+		const feld = { kind: "berechtigung_geaendert" as const, source: "sync" as const, field: "auch_plattform" };
+		expect(beschreibeEreignis(ereignis({ ...feld, new_value: "PS4", detail: "psn" }))).toBe("Kauf gilt auch für PS4 (von PSN erkannt)");
+		expect(beschreibeEreignis(ereignis({ ...feld, old_value: "PS4", new_value: null }))).toBe("Kauf gilt nicht mehr auch für PS4");
+	});
+
 	it("liest am Vermerk 'nicht im Store' nur, ob er kam oder ging - nicht die Zeitpunkte (20j-c-b)", () => {
 		const feld = { kind: "release_geaendert" as const, field: "store_nicht_im_store_am" };
 		expect(beschreibeEreignis(ereignis({ ...feld, new_value: "2026-12-06 10:00:00" }))).toBe("Als nicht im Store vermerkt");

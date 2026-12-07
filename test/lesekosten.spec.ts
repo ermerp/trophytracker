@@ -777,6 +777,77 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		]);
 	});
 
+	it("misst die Kaufliste-Seite mit Cross-Gen-Kaeufen: kein D1-Aufruf mehr (Nachtrag f1o)", async () => {
+		// 25 PS5-Spiele, je ein PS5-Kauf und eine PS4-Meldung desselben Namens.
+		// Die Vergleichsseite traegt PS4-Produkte (CUSA, gemerkt wie bis f1o),
+		// die f1o-Seite PS5-Produkte (PPSA, als Cross-Gen-Kauf erfasst). Der
+		// PS5-Kauf steht auf derselben Seite - der teuerste Fall: Anlegen und
+		// Vermerk in einem Batch.
+		const seite = (produkt: "CUSA" | "PPSA") =>
+			Array.from({ length: KAEUFE_JE_SEITE / 2 }, (_, k) => {
+				const spiel = 4 * (k + 1) - 2;
+				const name = `Spiel ${String(spiel).padStart(4, "0")}`;
+				const nr = String(spiel).padStart(5, "0");
+				return [
+					{ titleId: `PPSA${nr}_00`, name, platform: "PS5", subscriptionService: "NONE", entitlementId: `EP0000-PPSA${nr}_00-ERFUNDEN5`, productId: `EP0000-PPSA${nr}_00-ERFUNDEN5` },
+					{ titleId: `${produkt}${nr}_00`, name, platform: "PS4", subscriptionService: "NONE", entitlementId: `EP0000-${produkt}${nr}_00-ERFUNDEN4`, productId: `EP0000-${produkt}${nr}_00-ERFUNDEN4` },
+				];
+			}).flat();
+		const lauf = async (produkt: "CUSA" | "PPSA") => {
+			await env.DB.batch([env.DB.prepare("DELETE FROM digital_entitlement"), env.DB.prepare("DELETE FROM psn_purchase_open")]);
+			const kaeufe = seite(produkt);
+			const psn = erstellePsnClient(
+				fakeFetch([
+					[/graphql/, () => jsonAntwort({ data: { purchasedTitlesRetrieve: { games: kaeufe, pageInfo: { totalCount: kaeufe.length } } } })],
+				]).fetch,
+			);
+			const schritt = async () => {
+				const zaehler = zaehlendeDb(env.DB);
+				const e = await besitzSchritt(createRepositories(zaehler.db, env.NPSSO_KEY), psn, new Geheimnis("access-token-test"), 0, [], {
+					begonnen: "2026-01-01 00:00:00",
+				});
+				return { e, aufrufe: zaehler.aufrufe(), anweisungen: zaehler.anweisungen(), gelesen: zaehler.gelesen(), geschrieben: zaehler.geschrieben() };
+			};
+			return { neu: await schritt(), wieder: await schritt() };
+		};
+
+		const vorher = await lauf("CUSA");
+		const nachher = await lauf("PPSA");
+		const ereignisse = await env.DB.prepare("SELECT COUNT(*) AS n FROM game_event WHERE kind = 'berechtigung_geaendert'").first<{ n: number }>();
+		const ohne = (m: typeof vorher.neu) => ({ ...m, e: undefined });
+		console.info(JSON.stringify({ crossGen: { vorher: { neu: ohne(vorher.neu), wieder: ohne(vorher.wieder) }, nachher: { neu: ohne(nachher.neu), wieder: ohne(nachher.wieder) } } }));
+
+		expect(vorher.neu.e).toMatchObject({ status: "erfolg", kauf: 25, gemerkt: 25, auchPs4: 0 });
+		expect(nachher.neu.e).toMatchObject({ status: "erfolg", kauf: 25, gemerkt: 0, auchPs4: 25 });
+		expect(nachher.wieder.e).toMatchObject({ status: "erfolg", kauf: 0, gemerkt: 0, auchPs4: 25 });
+		// 25 Vermerke, je ein Ereignis - der zweite Lauf schreibt keines.
+		expect(ereignisse?.n).toBe(25);
+		// Die Zahl der D1-Aufrufe je Seite steigt nicht: Lese-Batch, Schreib-Batch,
+		// "nur digital?" (nur in der ersten Woche) und das Aufraeumen.
+		expect(nachher.neu.aufrufe).toBe(vorher.neu.aufrufe);
+		expect(nachher.wieder.aufrufe).toBe(vorher.wieder.aufrufe);
+		expect(nachher.neu.aufrufe).toBeLessThanOrEqual(4);
+		expect(nachher.wieder.aufrufe).toBeLessThanOrEqual(3);
+		// Zwei Anweisungen mehr (Protokoll und UPDATE), eine weniger (kein Upsert
+		// offener Kaeufe); weit unter 50.
+		expect(nachher.neu.anweisungen).toBeLessThanOrEqual(vorher.neu.anweisungen + 2);
+		expect(nachher.neu.anweisungen).toBeLessThanOrEqual(16);
+		// Gelesen je Cross-Gen-Kauf: Protokoll und UPDATE schlagen den Kauf
+		// ueber UNIQUE(release_id, source) nach, das Protokoll dazu Release und
+		// Spiel (gemessen 07.12.2026: +250 bei 25 neuen, +100 bei 25 schon
+		// vermerkten). Wirklich erwartet sind zwei Faelle im ganzen Lauf.
+		expect(nachher.neu.gelesen).toBeLessThanOrEqual(vorher.neu.gelesen + 25 * 12);
+		expect(nachher.wieder.gelesen).toBeLessThanOrEqual(vorher.wieder.gelesen + 25 * 5);
+		// Der zweite Lauf schreibt nichts mehr: kein Vermerk, kein Ereignis.
+		expect(nachher.wieder.geschrieben).toBe(0);
+
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare("DELETE FROM psn_purchase_open"),
+			env.DB.prepare("DELETE FROM game_event WHERE kind = 'berechtigung_geaendert'"),
+		]);
+	});
+
 	it("misst einen Auffrisch-Aufruf als Schritt (Nachtrag 18n-c)", async () => {
 		// Eine volle Portion wie nachts: 50 verknuepfte Spiele, IGDB liefert 49
 		// (eines wird nur gestempelt), eines wechselt angekuendigt -> erschienen.

@@ -277,6 +277,44 @@ export class BesitzRepository {
 	}
 
 	/**
+	 * Cross-Gen-Kauf (Nachtrag f1o, 7.7): Am Kauf dieser Releases vermerken,
+	 * dass er auch `plattform` abdeckt - als Anweisungen fuer den
+	 * Schreib-Batch der Kaufliste-Seite, kein eigener D1-Aufruf.
+	 *
+	 * Je Stueck zwei Anweisungen, in dieser Reihenfolge: das Protokoll
+	 * (`berechtigung_geaendert`, Quelle 'sync', Anlass 'psn') mit DERSELBEN
+	 * Bedingung wie das UPDATE, davor (8.5), dann das UPDATE. Die Bedingung
+	 * `auch_plattform IS NULL` macht beides zu einem Nichts, wenn der Vermerk
+	 * schon steht: kein zweites Ereignis im naechsten Lauf, und ein anderer
+	 * Wert wird nie ueberschrieben. Gesetzt wird an jeder `kauf`-Zeile,
+	 * gleich welcher Herkunft - die Spalte ist eine Angabe von Sony neben der
+	 * Zeile, die Zeile selbst (Quelle, Herkunft, Datum) bleibt unberuehrt.
+	 *
+	 * Der Aufrufer haengt sie HINTER die Berechtigungen: Ein Kauf, den
+	 * dieselbe Seite erst anlegt, steht dann schon da.
+	 */
+	auchPlattformAnweisungen(releaseIds: readonly number[], plattform: "PS4"): D1PreparedStatement[] {
+		const ids = [...new Set(releaseIds)];
+		const raus: D1PreparedStatement[] = [];
+		for (let i = 0; i < ids.length; i += BERECHTIGUNGEN_JE_STUECK) {
+			const stueck = ids.slice(i, i + BERECHTIGUNGEN_JE_STUECK);
+			const bedingung = `d.release_id IN (${stueck.map(() => "?").join(", ")}) AND d.source = 'kauf' AND d.auch_plattform IS NULL`;
+			raus.push(
+				this.events.insertSelect(
+					"SELECT 'sync', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_geaendert', 'auch_plattform', NULL, ?, 'psn' " +
+						`FROM digital_entitlement d JOIN release r ON r.id = d.release_id JOIN game g ON g.id = r.game_id WHERE ${bedingung}`,
+					plattform,
+					...stueck,
+				),
+				this.db
+					.prepare(`UPDATE digital_entitlement AS d SET auch_plattform = ? WHERE ${bedingung}`)
+					.bind(plattform, ...stueck),
+			);
+		}
+		return raus;
+	}
+
+	/**
 	 * Die offenen Kaeufe einer Kaufliste-Seite als Anweisungen fuer deren
 	 * Schreib-Batch (Stufe 18t, 7.7). Kein Ereignis im Protokoll: Hier aendert
 	 * sich keine Bewertung, keine Liste und kein Besitz, nur was Sony gerade

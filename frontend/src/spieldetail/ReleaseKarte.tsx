@@ -77,6 +77,7 @@ export function ReleaseKarte({
   const gekauft = r.digital.find((d) => d.quelle !== 'plus')
   const plus = r.digital.find((d) => d.quelle === 'plus')
   const digital = gekauft ?? plus ?? null
+  const auchPlattform = r.digital.find((d) => d.quelle === 'kauf')?.auchPlattform ?? null
   const status = r.bewertung?.status ?? null
   const listenEintrag = spiel.plaene.find((p) => p.releaseId === r.id && (p.art === 'todo' || p.art === 'backlog'))
 
@@ -168,6 +169,11 @@ export function ReleaseKarte({
           ))}
         </p>
       )}
+
+      {/* Cross-Gen-Kauf (Nachtrag f1o): Sony meldet ihn je Plattform, der
+          Wochenlauf vermerkt die zweite am Kauf dieses Release, statt ein
+          eigenes Release anzulegen. Nur lesend, wie die Hülle darüber. */}
+      {auchPlattform && <p className="still">Der Kauf schließt {auchPlattform} ein – von PSN erkannt.</p>}
 
       {quellenwahl && (
         <QuellenTafel

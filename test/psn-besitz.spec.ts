@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	absteigendNachLetztemSpiel,
 	dauerInSekunden,
+	istPs5Produkt,
 	plattformAusKategorie,
 	spielzeitText,
 	spitzeReichtWeiter,
@@ -12,6 +13,33 @@ import { spielzeitAnlass, spielzeitRundeAus, VOLLLAUF_FRIST_TAGE, zuordnungFaell
  * Spielzeit und Plattform aus der PSN-Antwort (7.7, Stufe 18c). Die Formen
  * stammen aus der Messung gegen das echte Konto am 21.09.2026.
  */
+
+describe("istPs5Produkt (Nachtrag f1o)", () => {
+	// Erfundene Ids in der Form, die Sony liefert.
+	it("erkennt PPSA im zweiten Segment", () => {
+		expect(istPs5Produkt("EP0000-PPSA00001_00-ERFUNDENBETA0000")).toBe(true);
+		expect(istPs5Produkt("UP0000-ppsa00002_00-ERFUNDEN")).toBe(true);
+		expect(istPs5Produkt("  EP0000-PPSA00003_00-ERFUNDEN  ")).toBe(true);
+	});
+
+	it("nimmt CUSA und andere Titel-Ids nicht", () => {
+		expect(istPs5Produkt("EP0000-CUSA00001_00-ERFUNDEN")).toBe(false);
+		expect(istPs5Produkt("EP0000-NPEB00001_00-ERFUNDEN")).toBe(false);
+	});
+
+	it("sucht PPSA nur im zweiten Segment", () => {
+		expect(istPs5Produkt("PPSA00001_00-CUSA00001_00-ERFUNDEN")).toBe(false);
+		expect(istPs5Produkt("EP0000-CUSA00001_00-PPSA00001")).toBe(false);
+		expect(istPs5Produkt("EP0000-XPPSA0001_00-ERFUNDEN")).toBe(false);
+	});
+
+	it("ohne Id oder ohne zweites Segment: nein", () => {
+		expect(istPs5Produkt(null)).toBe(false);
+		expect(istPs5Produkt(undefined)).toBe(false);
+		expect(istPs5Produkt("")).toBe(false);
+		expect(istPs5Produkt("PPSA00001_00")).toBe(false);
+	});
+});
 
 describe("dauerInSekunden", () => {
 	it("liest die gemessenen Formen", () => {

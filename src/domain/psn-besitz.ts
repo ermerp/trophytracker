@@ -102,3 +102,25 @@ export function spitzeReichtWeiter(titel: ReadonlyArray<{ lastPlayedDateTime?: s
 	});
 	return zeiten.length > 0 && Math.min(...zeiten) >= Date.parse(bis);
 }
+
+/**
+ * Ist diese Produkt-Id ein PS5-Produkt? (Nachtrag f1o, 7.7)
+ *
+ * Sonys Produkt-Id hat die Form `EP0002-PPSA05264_00-RENEGDBETAPS5000`:
+ * Anbieter, dann die Titel-Id, dann eine freie Kennung. Die Titel-Id beginnt
+ * bei PS5-Titeln mit `PPSA`, bei PS4-Titeln mit `CUSA`.
+ *
+ * **Eine Vermutung, gestuetzt auf zwei Faelle** (gemessen am 07.12.2026):
+ * Zwei PS4-Kaufmeldungen trugen ein PS5-Produkt und gehoerten zu einem Spiel,
+ * dessen PS5-Release den Kauf schon hatte - ein Cross-Gen-Kauf, den Sony je
+ * Plattform meldet. Alle 47 uebrigen gemerkten PS4-Kaeufe trugen `CUSA`.
+ * Der Wochenlauf vom 13./14.12.2026 ist der erste Pruefstein.
+ *
+ * Gross- und Kleinschreibung zaehlen nicht, Leerraum am Rand auch nicht.
+ * Ohne Id oder ohne zweites Segment ist es kein PS5-Produkt.
+ */
+export function istPs5Produkt(productId: string | null | undefined): boolean {
+	if (typeof productId !== "string") return false;
+	const teile = productId.trim().split("-");
+	return teile.length >= 2 && teile[1].toUpperCase().startsWith("PPSA");
+}

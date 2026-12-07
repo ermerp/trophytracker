@@ -1,0 +1,31 @@
+-- Migration 0049: Cross-Gen-Kauf am vorhandenen Release (Nachtrag f1o, Abschnitt 7.7)
+--
+-- Sony meldet einen Cross-Gen-Kauf je Plattform. Hat das Spiel nur einen
+-- PS5-Release, gilt die PS4-Meldung seit f1o als erfasst, wenn ihr Produkt ein
+-- PS5-Produkt ist und der PS5-Release den Kauf schon hat (Entscheidung des
+-- Nutzers vom 07.12.2026) - kein Eintrag unter "Kaeufe ohne Spiel", kein
+-- zweiter Release. Was der Lauf dabei erkannt hat, merkt er sich HIER: am
+-- Kauf des PS5-Releases steht, welche Plattform derselbe Kauf zusaetzlich
+-- abdeckt. NULL heisst: keine erkannt.
+--
+-- **Warum an `digital_entitlement` und nicht anderswo:**
+-- - Die Aussage gilt dem Kauf, nicht dem Release: An `release` stuende sie
+--   auch ohne Kauf da, und eine Disc deckt keine zweite Plattform ab.
+-- - `psn_purchase_open` faellt aus: abgeleitet, nicht in der Sicherung
+--   (NICHT_EXPORTIERT), und ihre Zeilen verschwinden, wenn Sony den Kauf
+--   nicht mehr nennt. `digital_entitlement` steht in EXPORT_TABELLEN, und ein
+--   `kauf` verfaellt nicht (7.7) - die Angabe lebt so lange wie der Kauf.
+-- - Eine eigene Tabelle waere fuer eine Angabe je Kauf ein Join mehr.
+--
+-- Der CHECK laesst die vier Plattformen zu, nicht nur PS4: Die Spalte sagt
+-- "welche Plattform noch", die Regel in src/sync/besitz.ts setzt heute nur
+-- PS4. Einen engeren CHECK spaeter zu weiten hiesse die Tabelle neu bauen.
+--
+-- Nur ADD COLUMN, keine Daten, kein Index (gelesen wird ueber
+-- UNIQUE(release_id, source), das schon besteht): abwaertskompatibel, der
+-- alte Worker liest und schreibt die Spalte nicht. Die Views auf
+-- digital_entitlement nennen ihre Spalten (v_backlog_kandidaten fragt nur
+-- EXISTS), und der Export nimmt neue Spalten bestehender Tabellen von selbst
+-- mit (`SELECT *` in src/db/export.ts).
+ALTER TABLE digital_entitlement ADD COLUMN auch_plattform TEXT
+  CHECK (auch_plattform IN ('PS3','PS4','PS5','PSVITA'));
