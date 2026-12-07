@@ -107,6 +107,10 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 
 - **Erinnerung an unbelegte Disc-Fassung** (Idee des Nutzers vom 07.12.2026): Die Glocke erinnert an Releases, deren Disc-Fassung seit über 30 Tagen nicht belegt ist. Eine ähnliche Frist kennt nur der IGDB-Schritt (7.6: `unbekannt` wird nach 30 Tagen erneut geprüft, `physical_checked_at`); die Betriebswarnungen (16.2) rechnen in Stunden (30 h für Markt und Store), nicht in Tagen. Nicht entschieden, nicht geplant.
 
+#### f1q – verworfener Wunsch nimmt PS-Plus-Release aus den Backlog-Kandidaten (gebaut am 07.12.2026)
+
+**Anlass** (ein Fall am 07.12.2026): Ein nur über PS Plus besessener, nie gespielter Release fiel seit f1e-b wegen seines offenen Wunsches aus den Kandidaten; nach dem Verwerfen stand er in der Glocke. **Regel** (Entscheidung des Nutzers vom 07.12.2026, steht in 5.4): Ein verworfener Wunsch am selben Release nimmt ihn heraus, solange `nur_plus` gilt; Disc oder Kauf machen ihn wieder zum Kandidaten. Nur `BACKLOG_KANDIDATEN`, keine Migration. **Lesekosten** (Testbestand um 5 Plus- und 5 Disc-Releases mit verworfenem Wunsch erweitert): Route 2 364 Zeilen, ohne f1q 2 359, vorher im alten Bestand 2 339 (Grenzen 3 000/3 200 unverändert).
+
 #### Durchsicht der Wünsche gegen neuere Fassungen (07.12.2026, nur gelesen)
 
 Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattformen des Spiels, `remakes`, `remasters`, `ports`) und für die Treffer gegen eBay mit dem Abgleich des Marktlaufs (`angeboteFuer`, Plattform PS5 und PS4). Gegen den eigenen Bestand: 0 Wünsche, deren Spiel auf einem anderen Release besessen wird, 0 Spiele mit zwei Wünschen. IGDB: 21 Wünsche, deren Spiel IGDB auch auf einer höheren Plattform führt (meist Upgrade, keine eigene Disc), 7 mit Remaster oder Remake auf höherer Plattform. Der Nutzer hat in der Anwendung umgestellt oder verworfen. Eine Abfrage der IGDB-Beziehungen im Prüfbericht ist damit nicht nötig, solange keine neuen Wünsche dazukommen.

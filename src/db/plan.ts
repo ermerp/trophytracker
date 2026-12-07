@@ -178,12 +178,25 @@ export const KAUF_KANDIDATEN =
  * abschreiben koennte. Die View allein ist damit nicht die ganze Regel; ihr
  * `progress_pct > 0` ist fuer diese Abfrage ueberholt und bleibt nur, weil
  * eine Migration dafuer nichts aendern wuerde (5.4).
+ *
+ * Ein VERWORFENER Wunsch am selben Release nimmt ihn heraus, solange er nur
+ * ueber PS Plus besessen wird (Nachtrag f1q): "verworfen" heisst "will ich
+ * nicht". Kommt eine Disc oder eine andere Berechtigung dazu, gilt der
+ * verworfene Wunsch nicht mehr, der Release ist wieder Kandidat. Ein NOT
+ * EXISTS ueber idx_plan_release, darin dieselben zwei NOT EXISTS wie bei
+ * `nur_plus` - kein OR. Das unaere + an kind und status ist zwingend wie in
+ * OHNE_DISC_UND_KAUF (src/db/stats.ts, Nachtrag 24d): Sonst nimmt D1 in der
+ * Produktion idx_plan_offen. Gerechnet je Abfrage, nichts gespeichert.
  */
 export const BACKLOG_KANDIDATEN =
 	"SELECT k.game_id, k.title, k.cover_url, k.critic_score, g.user_score, k.release_id, k.platform, " +
 	"(NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = k.release_id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = k.release_id AND d.source <> 'plus')) AS nur_plus " +
 	`FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id WHERE ${NICHT_GESPIELT("k.release_id")} ` +
+	"AND NOT EXISTS (SELECT 1 FROM plan_entry wv WHERE wv.release_id = k.release_id " +
+	"AND +wv.kind = 'wunsch' AND +wv.status = 'verworfen' " +
+	"AND NOT EXISTS (SELECT 1 FROM physical_copy pv WHERE pv.release_id = k.release_id) " +
+	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement dv WHERE dv.release_id = k.release_id AND dv.source <> 'plus')) " +
 	"ORDER BY k.title, k.platform";
 
 /** Die Auswahl einer Listenzeile; exportiert, damit test/lesekosten.spec.ts dieselbe Abfrage misst. */

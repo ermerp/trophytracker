@@ -1321,7 +1321,8 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Regal-Erfassung in Produktionsgroesse: jedes Release im Besitz, dazu
 		// 50 To-Do- und 100 Backlog-Eintraege. Der Grundbestand hat ueberall
 		// Trophaeenfortschritt und 'am_spielen'; Kandidaten sind die Releases ohne
-		// Liste und 30 der 40 zusaetzlichen (10 haben einen offenen Wunsch).
+		// Liste und 20 der 40 zusaetzlichen (10 haben einen offenen Wunsch, 5
+		// Spielzeit, 5 nur PS Plus mit verworfenem Wunsch).
 		await env.DB.prepare("DELETE FROM plan_entry").run();
 		const disc = env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)");
 		const digital = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'kauf')");
@@ -1335,9 +1336,15 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// offenem Wunsch am selben Release - die fallen aus den Kandidaten.
 		const plus = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'plus')");
 		const wunsch = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin) VALUES ('wunsch', ?, 'import')");
+		const verworfen = env.DB.prepare(
+			"INSERT INTO plan_entry (kind, release_id, origin, status, resolved_at) VALUES ('wunsch', ?, 'import', 'verworfen', '2026-12-07')",
+		);
 		for (let i = 1; i <= 40; i++) {
 			anweisungen.push(release.bind(zusaetzlich + i, i), i <= 20 ? disc.bind(zusaetzlich + i) : plus.bind(zusaetzlich + i));
 			if (i > 30) anweisungen.push(wunsch.bind(zusaetzlich + i));
+			// Nachtrag f1q: ein verworfener Wunsch an 5 der Plus-Releases (die
+			// fallen heraus) und an 5 mit Disc (die bleiben Kandidaten).
+			if ((i > 20 && i <= 25) || (i > 5 && i <= 10)) anweisungen.push(verworfen.bind(zusaetzlich + i));
 		}
 		// Nachtrag f1n: Spielzeit an jedem PS4- und PS5-Release mit Liste (wie
 		// in der Produktion, 300 Titel am 07.12.2026) und an 5 der zusaetzlichen
@@ -1356,6 +1363,16 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
 
 		const kandidaten = await zeilenGelesen(BACKLOG_KANDIDATEN);
+		// Nachtrag f1q: die Pruefung wie in 24d - idx_plan_offen erzwungen, und
+		// der verworfene Wunsch darf darin nur scannen, nicht suchen. Ohne das
+		// unaere + an kind und status SUCHTE SQLite darin, und D1 in der
+		// Produktion nimmt diesen Weg auch ohne Zwang (siehe 24d unten).
+		const erzwungen = BACKLOG_KANDIDATEN.replace("FROM plan_entry wv WHERE", "FROM plan_entry wv INDEXED BY idx_plan_offen WHERE");
+		expect(erzwungen).toContain("wv INDEXED BY");
+		const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${erzwungen}`).all<{ detail: string }>()).results.map((z) => z.detail);
+		const wv = plan.filter((d) => / wv /.test(d));
+		expect(wv.some((d) => d.includes("idx_plan_offen")), plan.join("\n")).toBe(true);
+		expect(wv.filter((d) => d.includes("idx_plan_offen (")), plan.join("\n")).toEqual([]);
 		const todoListe = await zeilenGelesen(
 			`SELECT pe.id FROM plan_entry pe LEFT JOIN release r ON r.id = pe.release_id
 			 LEFT JOIN game g ON g.id = COALESCE(pe.game_id, r.game_id)
@@ -1393,8 +1410,8 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		}
 		const antwort = await SELF.fetch(`${B}/api/backlog-candidates`);
 		const k = (await antwort.json()) as { anzahl: number; kandidaten: Array<{ nurPlus: boolean }> };
-		expect(k.anzahl).toBe(30 - 5 + OHNE_LISTE);
-		expect(k.kandidaten.filter((x) => x.nurPlus)).toHaveLength(10);
+		expect(k.anzahl).toBe(30 - 5 - 5 + OHNE_LISTE);
+		expect(k.kandidaten.filter((x) => x.nurPlus)).toHaveLength(5);
 		// Die ganze Route (Kandidaten und Zahl der Abgelehnten), Nachtrag f1e-b.
 		const route = await routeGelesen("/api/backlog-candidates");
 		console.info({ backlogKandidatenRoute: route });
