@@ -82,6 +82,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-2-betriebswarnungen.md](16-2-betriebswarnungen.md) | Betriebswarnungen (18m, 18m-b, 18m-c), Nachtläufe bis 05:00 UTC |
 | 16 | [16-2-endlos-scrollen.md](16-2-endlos-scrollen.md) | Endlos-Scrollen in der Sammlung und im Änderungsprotokoll (Stufe 22) |
 | 16 | [16-4-finale-stufen.md](16-4-finale-stufen.md) | die fünf finalen Stufen |
+| 16 | [16-4-pruefbericht.md](16-4-pruefbericht.md) | Finale Stufe 1: der Prüfbericht vom 07.12.2026 – Lücken je Art gezählt |
 | 16 | [16-4-scan-durchgang.md](16-4-scan-durchgang.md) | Finale Stufe 1: Stand des Scan-Durchgangs, offene Befunde |
 | 16 | [16-4-einstellungen.md](16-4-einstellungen.md) | Finale Stufe 1: Einstellungen aufräumen (f1l), Store-Version wählen (20j-c), Befunde Käufe |
 | 17 | [17-risiken.md](17-risiken.md) | bekannte Risiken und wie damit umgegangen wird |
