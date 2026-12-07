@@ -55,4 +55,5 @@ zusammenlegen („Weg 2") – ein Zusammenführen mit Rückgängig für zwei Fä
 
 #### Offen, klein (aus 16.4 übernommen)
 
+- **„Rückgängig" für jeden Listenknopf im Spieldetail** (Entscheidung vom 07.12.2026): Heute hat dort nur das Umhängen aus f1m eines, ein gewöhnliches „Auf eine Liste" nicht. Eigener kleiner Nachtrag mit Bild vor dem Bau.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md) (16,0 KB) und [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegen über 15 KB und sind aufzuteilen.
