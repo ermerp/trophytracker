@@ -137,15 +137,105 @@ describe("Erfassen erledigt Kauf und Wunsch (Stufe 15, Abschnitt 5)", () => {
 		expect(await status(verworfen!.id)).toBe("verworfen");
 	});
 
-	it("eine digitale Berechtigung ebenso; ohne Eintraege bleibt die Liste leer und aufListe false", async () => {
+	it("eine Disc erledigt auch bei Disc-Fassung 'ja'", async () => {
 		const r = await release(1);
-		const leer = await (await sende("POST", "/api/digital-entitlements", { releaseId: r, quelle: "plus" })).json();
-		expect(leer).toMatchObject({ absichtenErledigt: [], aufListe: false });
-
+		await env.DB.prepare("UPDATE release SET physical_release_status = 'ja', physical_source = 'igdb' WHERE id = ?").bind(r).run();
 		const wunsch = await eintrag("wunsch", { release: r });
-		const voll = await (await sende("POST", "/api/digital-entitlements", { releaseId: r, quelle: "kauf" })).json();
-		expect(voll).toMatchObject({ absichtenErledigt: [{ id: wunsch!.id, art: "wunsch", titel: "Spiel 1" }], aufListe: false });
+		const a = await (await sende("POST", "/api/physical-copies", { releaseId: r })).json();
+		expect(a).toMatchObject({ absichtenErledigt: [{ id: wunsch!.id, art: "wunsch" }] });
 		expect(await status(wunsch!.id)).toBe("erledigt");
+	});
+
+	/**
+	 * Nachtrag f1p (Entscheidung des Nutzers vom 07.12.2026): digital nur bei
+	 * Disc-Fassung `nein` - mit Kauf, oder mit PS Plus an einem gespielten
+	 * Release. Jeder Fall aendert genau ein Merkmal gegen den, der erledigt.
+	 */
+	const digital = async (fassung: string, quelle: string, gespielt = false) => {
+		const r = await release(1);
+		await env.DB.prepare("UPDATE release SET physical_release_status = ? WHERE id = ?").bind(fassung, r).run();
+		if (gespielt) {
+			await env.DB.prepare(
+				"INSERT INTO trophy_progress (np_communication_id, np_service_name, title_name, platform, progress_pct, synced_at, release_id) " +
+					"VALUES ('NPWR1', 'trophy2', 'x', 'PS4', 0, '2026-12-01', ?)",
+			)
+				.bind(r)
+				.run();
+		}
+		const wunsch = await eintrag("wunsch", { release: r });
+		const kauf = await eintrag("kauf", { release: r });
+		const a = await (await sende("POST", "/api/digital-entitlements", { releaseId: r, quelle })).json();
+		return { a: a as any, wunsch: await status(wunsch!.id), kauf: await status(kauf!.id) };
+	};
+
+	it("ein Kauf erledigt bei Disc-Fassung 'nein' Kauf und Wunsch", async () => {
+		const e = await digital("nein", "kauf");
+		expect(e).toMatchObject({ wunsch: "erledigt", kauf: "erledigt" });
+		expect(e.a.absichtenErledigt.map((x: any) => x.art)).toEqual(["wunsch", "kauf"]);
+	});
+
+	it.each(["ja", "unbekannt"])("ein Kauf laesst bei Disc-Fassung '%s' alles offen", async (fassung) => {
+		const e = await digital(fassung, "kauf");
+		expect(e).toMatchObject({ wunsch: "offen", kauf: "offen", a: { absichtenErledigt: [], aufListe: false } });
+	});
+
+	it("PS Plus erledigt bei 'nein' nur an einem gespielten Release - eine Liste mit 0 % reicht", async () => {
+		expect(await digital("nein", "plus", true)).toMatchObject({ wunsch: "erledigt", kauf: "erledigt" });
+	});
+
+	it("PS Plus laesst bei 'nein' an einem ungespielten Release alles offen", async () => {
+		expect(await digital("nein", "plus")).toMatchObject({ wunsch: "offen", kauf: "offen" });
+	});
+
+	it("PS Plus laesst bei 'unbekannt' auch an einem gespielten Release alles offen", async () => {
+		expect(await digital("unbekannt", "plus", true)).toMatchObject({ wunsch: "offen", kauf: "offen" });
+	});
+
+	it.each(["trial", "sonstiges"])("'%s' zaehlt nie als Kauf, auch bei 'nein' und gespielt", async (quelle) => {
+		expect(await digital("nein", quelle, true)).toMatchObject({ wunsch: "offen", kauf: "offen" });
+	});
+});
+
+describe("Disc-Fassung spaeter auf 'nein' (Nachtrag f1p)", () => {
+	const eintrag = (kind: string, release: number) =>
+		env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES (?, ?, 'manuell', 'offen') RETURNING id")
+			.bind(kind, release)
+			.first<{ id: number }>();
+	const status = async (id: number) => (await env.DB.prepare("SELECT status FROM plan_entry WHERE id = ?").bind(id).first<{ status: string }>())?.status;
+
+	it("erledigt Kauf und Wunsch, wenn der Kauf schon da war - mit Ereignis des Nutzers, Anlass nur_digital", async () => {
+		const r = await release(1);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')").bind(r).run();
+		const wunsch = await eintrag("wunsch", r);
+		const backlog = await eintrag("backlog", r);
+		await env.DB.prepare("DELETE FROM game_event").run();
+
+		const a = (await (await sende("PATCH", `/api/releases/${r}`, { discFassung: "nein" })).json()) as any;
+		expect(a.absichtenErledigt).toEqual([{ id: wunsch!.id, art: "wunsch" }]);
+		expect(await status(wunsch!.id)).toBe("erledigt");
+		expect(await status(backlog!.id)).toBe("offen");
+		const { results } = await env.DB.prepare("SELECT source, kind, field, detail, release_id FROM game_event ORDER BY id").all();
+		expect(results).toEqual([
+			{ source: "nutzer", kind: "release_geaendert", field: "physical_release_status", detail: null, release_id: r },
+			{ source: "nutzer", kind: "liste_eintrag_erledigt", field: "wunsch", detail: "nur_digital", release_id: r },
+		]);
+	});
+
+	it("laesst ohne Kauf (nur ungespieltes PS Plus) alles offen", async () => {
+		const r = await release(1);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'plus', 'psn')").bind(r).run();
+		const wunsch = await eintrag("wunsch", r);
+		const a = (await (await sende("PATCH", `/api/releases/${r}`, { discFassung: "nein" })).json()) as any;
+		expect(a.absichtenErledigt).toEqual([]);
+		expect(await status(wunsch!.id)).toBe("offen");
+	});
+
+	it("erledigt nichts beim Wechsel auf 'ja', auch mit Kauf", async () => {
+		const r = await release(1);
+		await env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')").bind(r).run();
+		const wunsch = await eintrag("wunsch", r);
+		await sende("PATCH", `/api/releases/${r}`, { discFassung: "ja" });
+		expect(await status(wunsch!.id)).toBe("offen");
 	});
 });
 

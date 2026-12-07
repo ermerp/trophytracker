@@ -326,6 +326,56 @@ describe("besitzSchritt", () => {
 			{ release_id: 10, status: "erledigt" },
 			{ release_id: 20, status: "offen" },
 		]);
+		// Seit f1p im Schreib-Batch der Seite, mit Quelle 'sync' (bis f1p 'nutzer').
+		const erledigt = await env.DB.prepare("SELECT source, release_id, field, detail FROM game_event WHERE kind = 'liste_eintrag_erledigt'").all();
+		expect(erledigt.results).toEqual([{ source: "sync", release_id: 10, field: "wunsch", detail: "psn" }]);
+	});
+
+	/** Nachtrag f1p: PS Plus erfuellt bei `nein` nur an einem gespielten Release. */
+	it("erledigt mit PS Plus nur an einem gespielten Release auf 'nein' (Nachtrag f1p)", async () => {
+		await spiel(1, "Gespielt", ["PS4"]);
+		await spiel(2, "Nie gestartet", ["PS4"]);
+		await env.DB.batch([
+			env.DB.prepare("UPDATE release SET physical_release_status = 'nein', physical_source = 'manuell' WHERE id IN (10, 20)"),
+			env.DB.prepare(
+				"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, release_id, synced_at) VALUES ('CUSA1', 'x', 'PS4', 600, 10, '2026-12-01')",
+			),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', 10, 'manuell', 'offen')"),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', 20, 'manuell', 'offen')"),
+		]);
+		const psn = psnMit([], 0, [
+			{ titleId: "A", name: "Gespielt", platform: "PS4", subscriptionService: "PS_PLUS" },
+			{ titleId: "B", name: "Nie gestartet", platform: "PS4", subscriptionService: "PS_PLUS" },
+		], 2);
+
+		const e = await besitzSchritt(repos(), psn, TOKEN, 0, []);
+
+		expect(e).toMatchObject({ plus: 2, erledigt: 1 });
+		const { results } = await env.DB.prepare("SELECT release_id, status FROM plan_entry ORDER BY release_id").all();
+		expect(results).toEqual([
+			{ release_id: 10, status: "erledigt" },
+			{ release_id: 20, status: "offen" },
+		]);
+	});
+
+	/**
+	 * Nachtrag f1p: Der Sync erledigt nur, was eine NEU angelegte Berechtigung
+	 * erfuellt. Ein Kauf, der schon da war, laesst einen spaeter angelegten
+	 * Wunsch stehen - auch wenn Sony ihn jede Woche wieder nennt.
+	 */
+	it("erledigt nichts an einem Kauf, der schon da war (Nachtrag f1p)", async () => {
+		await spiel(1, "Nur digital", ["PS4"]);
+		await env.DB.batch([
+			env.DB.prepare("UPDATE release SET physical_release_status = 'nein', physical_source = 'manuell' WHERE id = 10"),
+			env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (10, 'kauf', 'psn')"),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', 10, 'manuell', 'offen')"),
+		]);
+		const psn = psnMit([], 0, [{ titleId: "A", name: "Nur digital", platform: "PS4", subscriptionService: "NONE" }], 1);
+
+		const e = await besitzSchritt(repos(), psn, TOKEN, 0, []);
+
+		expect(e).toMatchObject({ kauf: 0, erledigt: 0 });
+		expect(await env.DB.prepare("SELECT status FROM plan_entry").first("status")).toBe("offen");
 	});
 
 	it("protokolliert mit Quelle sync und Anlass psn", async () => {

@@ -374,20 +374,13 @@ export async function besitzSchritt(
 			],
 		);
 
-		// Ein erkannter Kauf erledigt offene Kauf- und Wunscheintraege NUR,
-		// wenn es das Spiel ausschliesslich digital gibt. Sonst koennte der
-		// Wunsch der Disc gelten (Entscheidung des Nutzers vom 22.09.2026) -
-		// die Ausnahme zur Regel aus Abschnitt 5, die beim Erfassen von Hand
-		// ohne Rueckfrage greift. Selten (neu erkannte Kaeufe), deshalb je
-		// Release einzeln ueber die Kopplung.
-		let erledigt = 0;
-		for (const releaseId of await repos.besitz.nurDigitalUnter(angelegt.kauf)) {
-			const offen = await repos.plan.offeneAmZiel(["kauf", "wunsch"], { releaseId });
-			erledigt += await repos.plan.erledigen(
-				offen.map((o) => o.id),
-				"besitz",
-			);
-		}
+		// Ein erkannter Kauf (oder PS Plus an einem gespielten Release)
+		// erledigt offene Kauf- und Wunscheintraege NUR, wenn der Nutzer die
+		// Disc-Fassung auf `nein` gesetzt hat (Nachtrag f1p, Abschnitt 5) -
+		// im Schreib-Batch der Seite, kein eigener D1-Aufruf
+		// (`berechtigungenErkennen`). Bis f1p je Release zwei bis drei
+		// Aufrufe hinter dem Batch.
+		const erledigt = angelegt.erledigt;
 		const kauf = angelegt.kauf.length;
 		const plus = angelegt.plus.length;
 

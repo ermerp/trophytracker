@@ -3,6 +3,8 @@ import type { TrophyEintrag } from "../domain/gruppen";
 import type { PlayStatus } from "../domain/play-status";
 import { SUCHE_SQL, suchbar, titelSchluessel, type Plattform } from "../domain/titel";
 import { eins, einzeln, ersteZeile, geaendert, zeilen, type Baustein } from "./baustein";
+import { DIGITAL_ERFUELLT } from "./erfuellt";
+import type { PlanRepository } from "./plan";
 import { AUSSER_SAMMLUNG_GEJOINT } from "./stats";
 import type { EventRepository } from "./events";
 import { nichtImStoreLoeschen } from "./store";
@@ -293,6 +295,7 @@ export class GamesRepository {
 	constructor(
 		private readonly db: D1Database,
 		private readonly events: EventRepository,
+		private readonly plan: PlanRepository,
 	) {}
 
 	/** Alle noch nicht zugeordneten Trophaeenlisten, als Rohdaten fuer die Gruppierung. */
@@ -606,8 +609,11 @@ aeenliste haengt
 	 * Exemplar, Berechtigung, Bewertung und anderen Eintrag - geht mit, danach
 	 * das leere Spiel. Ein Index-Lookup je Bedingung, alles auf
 	 * Fremdschluesseln (Migration 0008). Ein Release aus PSN, mit Besitz oder
-	 * mit gepflegtem Physisch-Status (Stufe 14) bleibt immer stehen; ein von
-	 * Hand angelegtes ohne all das ist nur ein Titel und geht mit.
+	 * mit einem vom Nutzer gepflegten Physisch-Status (Stufe 14,
+	 * `physical_source = 'manuell'`) bleibt immer stehen; ein von Hand
+	 * angelegtes ohne all das ist nur ein Titel und geht mit - seit f1p auch,
+	 * wenn IGDB oder eBay die Disc-Fassung auf `ja` gesetzt hat (Entscheidung
+	 * des Nutzers vom 07.12.2026).
 	 */
 	async waiseAufraeumen(
 		gameId: number | null,
@@ -615,8 +621,11 @@ aeenliste haengt
 	): Promise<{ releaseGeloescht: boolean; spielGeloescht: boolean }> {
 		let releaseGeloescht = false;
 		if (releaseId !== null) {
+			// Nur ein vom NUTZER gepflegter Physisch-Status haelt (Nachtrag f1p):
+			// `manuell` - von Hand gesetzt oder durch ein erfasstes Exemplar (3).
+			// Ein `ja` aus IGDB oder eBay ist eine Auskunft, kein Grund zu bleiben.
 			const waise =
-				"physical_release_status = 'unbekannt' " +
+				"physical_source IS NOT 'manuell' " +
 				"AND NOT EXISTS (SELECT 1 FROM trophy_progress WHERE release_id = release.id) " +
 				"AND NOT EXISTS (SELECT 1 FROM physical_copy WHERE release_id = release.id) " +
 				"AND NOT EXISTS (SELECT 1 FROM digital_entitlement WHERE release_id = release.id) " +
@@ -1189,7 +1198,7 @@ aeenliste haengt
 	async releaseAendern(
 		id: number,
 		felder: { discFassung?: DiscFassung; psnProductId?: string | null; preisGrenzeCents?: number | null },
-	): Promise<ReleaseFelder | null> {
+	): Promise<(ReleaseFelder & { erledigt: Array<{ id: number; kind: string }> }) | null> {
 		const lesen = () =>
 			this.db
 				.prepare(
@@ -1263,14 +1272,27 @@ aeenliste haengt
 		// laesst den Vermerk stehen: Das ist keine Aussage, dass es den Titel gibt.
 		const vermerkWeg =
 			felder.psnProductId !== undefined && felder.psnProductId !== null ? nichtImStoreLoeschen(this.db, this.events, id) : [];
+		// Nachtrag f1p (Abschnitt 5): Wird die Disc-Fassung `nein`, erfuellt ein
+		// Kauf - oder PS Plus an einem gespielten Release - Kauf und Wunsch.
+		// Hier am Schritt, HINTER dem UPDATE: Die Regel (`DIGITAL_ERFUELLT`)
+		// fragt den neuen Stand. Nur beim Wechsel auf `nein`; ein erneutes
+		// `nein` oeffnet nichts und erledigt nichts.
+		const erfuellt =
+			felder.discFassung === "nein" && vorher.physical_release_status !== "nein"
+				? this.plan.erfuelltAnweisungen([id], DIGITAL_ERFUELLT("r"), "nutzer", "nur_digital")
+				: [];
+		let erledigt: Array<{ id: number; kind: string }> = [];
 		if (setzungen.length > 0) {
-			await this.db.batch([
+			const ergebnisse = await this.db.batch([
 				...ereignisse,
 				this.db.prepare(`UPDATE release SET ${setzungen.join(", ")} WHERE id = ?`).bind(...werte, id),
 				...vermerkWeg,
+				...erfuellt,
 			]);
+			if (erfuellt.length > 0) erledigt = zeilen<{ id: number; kind: string }>(ergebnisse[ergebnisse.length - 1]);
 		}
-		return lesen();
+		const nachher = await lesen();
+		return nachher && { ...nachher, erledigt };
 	}
 
 	/**

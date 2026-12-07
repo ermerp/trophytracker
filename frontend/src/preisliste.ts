@@ -296,6 +296,17 @@ export function erledigteListe(arten: Iterable<string>): string {
   return a.has('wunsch') && a.has('kauf') ? 'Wunsch- und Kaufliste' : a.has('kauf') ? 'Kaufliste' : 'Wunschliste'
 }
 
+/**
+ * Die Meldung nach dem Ändern der Disc-Fassung im Spieldetail (Nachtrag f1p):
+ * Wird sie „nein", erledigt der Worker Kauf und Wunsch, die ein Kauf oder
+ * gespieltes PS Plus am Release erfüllt – das sagt die Meldung.
+ */
+export function discFassungMeldung(erledigt: ReadonlyArray<{ art: string }>): string {
+  return erledigt.length > 0
+    ? `Disc-Fassung gespeichert. Von der ${erledigteListe(erledigt.map((x) => x.art))} erledigt.`
+    : 'Disc-Fassung gespeichert.'
+}
+
 /** „„Titel": Disc erfasst, von der Kaufliste erledigt." – die Meldung neben „Rückgängig". */
 export function erfasstText(titel: string, was: string, erledigt: ReadonlyArray<{ art: string }>): string {
   const rest = erledigt.length > 0 ? `, von der ${erledigteListe(erledigt.map((x) => x.art))} erledigt` : ''

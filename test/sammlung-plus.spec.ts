@@ -128,9 +128,9 @@ describe("Sammlung ohne ungespielte PS-Plus-Releases (Nachtrag f1n)", () => {
 		expect(await inSammlung()).toEqual(EINES);
 	});
 
-	it("laesst ein Release ohne jede Berechtigung und ohne Wunsch in der Sammlung", async () => {
-		// Der CASE-Zweig ohne Berechtigung fragt nur nach dem Wunsch.
+	it("laesst ein Release mit Kauf in der Sammlung, auch ungespielt", async () => {
 		await release(1);
+		await berechtigung(1, "kauf");
 
 		expect(await inSammlung()).toEqual(EINES);
 	});
@@ -142,6 +142,59 @@ describe("Sammlung ohne ungespielte PS-Plus-Releases (Nachtrag f1n)", () => {
 		await berechtigung(2, "plus");
 
 		expect(await inSammlung()).toEqual({ spiele: 1, releases: 1, spieleDashboard: 1, releasesDashboard: 1 });
+	});
+});
+
+/**
+ * Nachtrag f1p (Entscheidung des Nutzers vom 07.12.2026): Ein leerer Release
+ * gehoert nicht zur Sammlung - ohne Disc, Berechtigung, Liste, Spielzeit,
+ * Bewertung und offenen Eintrag. Jeder Fall nimmt genau EIN Merkmal dazu,
+ * das ihn haelt; der Release hat sonst nichts, auch keine Berechtigung (dann
+ * griffe die Plus-Regel).
+ */
+describe("Sammlung ohne leere Releases (Nachtrag f1p)", () => {
+	beforeEach(leeren);
+
+	it("nimmt einen leeren Release heraus", async () => {
+		await release(1);
+		expect(await inSammlung()).toEqual(LEER);
+	});
+
+	// Der Befund vom 07.12.2026: ein `ja` von IGDB hielt zwei leere Releases.
+	it("nimmt ihn auch mit einer Disc-Fassung 'ja' von IGDB heraus", async () => {
+		await release(1);
+		await env.DB.prepare("UPDATE release SET physical_release_status = 'ja', physical_source = 'igdb' WHERE id = 1").run();
+		expect(await inSammlung()).toEqual(LEER);
+	});
+
+	it("nimmt ihn auch mit einem erledigten Eintrag heraus - nur ein offener haelt", async () => {
+		await release(1);
+		await env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status) VALUES ('backlog', 1, 'erledigt')").run();
+		expect(await inSammlung()).toEqual(LEER);
+	});
+
+	it.each(["backlog", "todo", "kauf"])("haelt ihn mit offenem Eintrag '%s'", async (art) => {
+		await release(1);
+		await env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status) VALUES (?, 1, 'offen')").bind(art).run();
+		expect(await inSammlung()).toEqual(EINES);
+	});
+
+	it("haelt ihn mit eigener Bewertung", async () => {
+		await release(1);
+		await env.DB.prepare("INSERT INTO play_status (release_id, status) VALUES (1, 'abgebrochen')").run();
+		expect(await inSammlung()).toEqual(EINES);
+	});
+
+	it("haelt ihn mit Spielzeit", async () => {
+		await release(1);
+		await spielzeit(1, 600);
+		expect(await inSammlung()).toEqual(EINES);
+	});
+
+	it("haelt ihn nicht mit leerer Spielzeit (nie gemeldet)", async () => {
+		await release(1);
+		await spielzeit(1, null);
+		expect(await inSammlung()).toEqual(LEER);
 	});
 });
 

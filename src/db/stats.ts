@@ -46,11 +46,17 @@ export const NICHT_GESPIELT = (releaseId: string): string =>
  *
  * - **nur ein Wunsch** (Stufe 10): keine Berechtigung, aber ein offener Wunsch;
  * - **nur PS Plus und nicht gespielt** (Nachtrag f1n): keine Berechtigung
- *   ausser `plus` und nicht gespielt (NICHT_GESPIELT). Ohne Wunsch-Bedingung.
+ *   ausser `plus` und nicht gespielt (NICHT_GESPIELT). Ohne Wunsch-Bedingung;
+ * - **leer** (Nachtrag f1p, Entscheidung des Nutzers vom 07.12.2026): keine
+ *   Berechtigung, nicht gespielt, keine eigene Bewertung (keine Zeile in
+ *   `play_status` - dieselbe Bedingung wie die Waise in
+ *   `GamesRepository.waiseAufraeumen`) und kein offener Listeneintrag. Ein
+ *   offener To-Do-, Backlog- oder Kauf-Eintrag ohne Wunsch haelt den Release.
  *
- * Beide Faelle teilen "keine Berechtigung ausser plus"; was sie trennt, ist,
- * ob ueberhaupt eine Berechtigung da ist - dann eine aus dem Abo. Deshalb ein
- * CASE statt eines OR ueber zwei Faelle: keine Unterabfrage liegt in einem
+ * Alle Faelle teilen "keine Berechtigung ausser plus"; was sie trennt, ist,
+ * ob ueberhaupt eine Berechtigung da ist - dann eine aus dem Abo - und ohne
+ * sie, ob ein Wunsch, ein anderer Eintrag oder nichts daran haengt. Deshalb
+ * verschachtelte CASE statt eines OR: keine Unterabfrage liegt in einem
  * OR (CLAUDE.md, Zeilenlesegrenze), und SQLite wertet nur den gewaehlten
  * Zweig aus. Die Reihenfolge der Glieder ist die der Kosten: Die meisten
  * Releases haben eine Trophaeenliste, und das erste Glied beendet die
@@ -87,8 +93,10 @@ const OHNE_DISC_UND_KAUF =
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id AND d0.source <> 'plus') " +
 	"AND CASE WHEN EXISTS (SELECT 1 FROM digital_entitlement d4 WHERE d4.release_id = r.id) " +
 	`THEN ${NICHT_GESPIELT("r.id")} ` +
-	"ELSE EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id " +
-	"AND +pe0.kind = 'wunsch' AND +pe0.status = 'offen') END";
+	"ELSE CASE WHEN EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id " +
+	"AND +pe0.kind = 'wunsch' AND +pe0.status = 'offen') THEN 1 " +
+	"WHEN EXISTS (SELECT 1 FROM plan_entry pe1 WHERE pe1.release_id = r.id AND +pe1.status = 'offen') THEN 0 " +
+	`ELSE ${NICHT_GESPIELT("r.id")} AND NOT EXISTS (SELECT 1 FROM play_status ps0 WHERE ps0.release_id = r.id) END END`;
 
 export const AUSSER_SAMMLUNG =
 	`(NOT EXISTS (SELECT 1 FROM trophy_progress t0 WHERE t0.release_id = r.id) AND ${OHNE_DISC_UND_KAUF})`;

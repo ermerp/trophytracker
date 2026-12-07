@@ -282,7 +282,9 @@ describe("Ausblenden und Zurueckholen (Stufe 18t-b)", () => {
 });
 
 describe("POST /api/psn/kaeufe/uebernehmen (Stufe 18t-b)", () => {
-	it("ergaenzt ein Release mit Berechtigung, Produkt-Id, wartender Liste und erledigtem Wunsch - Rueckgaengig stellt alles her", async () => {
+	// Seit f1p erledigt das Uebernehmen keinen Wunsch mehr: Das neue Release
+	// steht auf `unbekannt`, ein digitaler Kauf erfuellt dort nichts (Abschnitt 5).
+	it("ergaenzt ein Release mit Berechtigung, Produkt-Id und wartender Liste, laesst den Wunsch offen - Rueckgaengig stellt alles her", async () => {
 		await spiel(1, "Dishonored", "dishonored", ["PS3"]);
 		await kauf("E-DI", "PS4", "Dishonored™", { produkt: "EP0000-CUSA00001_00-ERFUNDEN" });
 		// Die wartende Liste mit Schluessel und Plattform des Kaufs, eine mit
@@ -305,7 +307,7 @@ describe("POST /api/psn/kaeufe/uebernehmen (Stufe 18t-b)", () => {
 			igdbVerknuepft: false,
 			listeAngehaengt: "NPWR-DI4",
 			listenMehrdeutig: 0,
-			absichtenErledigt: [{ id: 7, art: "wunsch" }],
+			absichtenErledigt: [],
 			aufListe: false,
 		});
 		const releaseId = r.json.releaseId;
@@ -325,7 +327,7 @@ describe("POST /api/psn/kaeufe/uebernehmen (Stufe 18t-b)", () => {
 			{ np_communication_id: "NPWR-DI4", release_id: releaseId, matched_source: "manuell" },
 			{ np_communication_id: "NPWR-DI5", release_id: null, matched_source: null },
 		]);
-		expect(await env.DB.prepare("SELECT status FROM plan_entry WHERE id = 7").first("status")).toBe("erledigt");
+		expect(await env.DB.prepare("SELECT status FROM plan_entry WHERE id = 7").first("status")).toBe("offen");
 		// Die Vorbelegung (4.2) lief mit.
 		expect(await env.DB.prepare("SELECT status FROM play_status WHERE release_id = ?").bind(releaseId).first("status")).toBe("am_spielen");
 		// ... und die Pruefliste (8.1) - beides nimmt das Rueckgaengig mit.
@@ -337,12 +339,10 @@ describe("POST /api/psn/kaeufe/uebernehmen (Stufe 18t-b)", () => {
 			["release_angelegt", releaseId, "aus einem PSN-Kauf"],
 			["zugeordnet", releaseId, "Dishonored"],
 			["berechtigung_angelegt", releaseId, "psn_kauf"],
-			["liste_eintrag_erledigt", null, "besitz"],
 			["status_vorbelegt", releaseId, null],
 		]);
 
-		// Rueckgaengig nach dem Muster des Scanners (9.1): Eintraege oeffnen, Release loeschen.
-		expect((await ruf(a, "/api/plans/7", "PATCH", { status: "offen" })).status).toBe(200);
+		// Rueckgaengig nach dem Muster des Scanners (9.1): Release loeschen - zu oeffnen gibt es nichts.
 		expect((await ruf(a, `/api/releases/${releaseId}`, "DELETE")).status).toBe(200);
 		expect(await zaehlen()).toEqual(vorher);
 		expect((await ruf(a, "/api/psn/kaeufe-offen")).json.eintraege.map((e: any) => e.entitlementId)).toEqual(["E-DI"]);
@@ -567,9 +567,26 @@ describe("Kauf am vorhandenen Release vermerken (Nachtrag 18t-c)", () => {
 		expect(mitKauf.json.kandidaten[0].releaseDa).toEqual({ releaseId: 10, hatKauf: true });
 	});
 
+	// Nachtrag f1p: Kauf und Wunsch erledigt der Kauf nur bei Disc-Fassung `nein`.
+	it("laesst Kauf und Wunsch offen, wenn die Disc-Fassung nicht `nein` ist (Nachtrag f1p)", async () => {
+		await autoChess();
+		await env.DB.batch([
+			env.DB.prepare("UPDATE release SET physical_release_status = 'ja', physical_source = 'igdb' WHERE id = 10"),
+			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (7, 'wunsch', 'offen', 10)"),
+			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (9, 'backlog', 'offen', 10)"),
+		]);
+		const r = await ruf(app(), "/api/psn/kaeufe/uebernehmen", "POST", { entitlementId: "E-AC", plattform: "PS4", ziel: { art: "vermerken", releaseId: 10 } });
+		expect(r.status).toBe(200);
+		expect(r.json).toMatchObject({ schonKauf: false, markiert: true, absichtenErledigt: [], aufListe: true });
+		expect(await env.DB.prepare("SELECT status FROM plan_entry WHERE id = 7").first("status")).toBe("offen");
+		expect(await ereignisse("liste_eintrag_erledigt")).toEqual([]);
+	});
+
 	it("legt nur die Berechtigung an, erledigt Kauf und Wunsch, setzt die Marke - Rueckgaengig stellt alles her, das Release bleibt", async () => {
 		await autoChess();
 		await env.DB.batch([
+			// Sicher nur digital (Nachtrag f1p): Erst dann erfuellt der Kauf.
+			env.DB.prepare("UPDATE release SET physical_release_status = 'nein', physical_source = 'manuell' WHERE id = 10"),
 			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, game_id) VALUES (7, 'wunsch', 'offen', 1)"),
 			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (8, 'kauf', 'offen', 10)"),
 			env.DB.prepare("INSERT INTO plan_entry (id, kind, status, release_id) VALUES (9, 'backlog', 'offen', 10)"),

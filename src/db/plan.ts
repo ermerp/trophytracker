@@ -1,5 +1,6 @@
 import { quelleAusHerkunft } from "../domain/ereignis";
 import type { EventRepository, NeuesEreignis } from "./events";
+import { DIGITAL_ERFUELLT } from "./erfuellt";
 import { NICHT_GESPIELT } from "./stats";
 
 export const PLAN_ARTEN = ["wunsch", "todo", "backlog", "kauf"] as const;
@@ -573,6 +574,65 @@ export class PlanRepository {
 		return zeilen
 			.filter((z) => z.status === "offen")
 			.flatMap((z) => [this.ereignis(z, { source: "nutzer", kind: "liste_eintrag_erledigt", detail: anlass }), update.bind(z.id)]);
+	}
+
+	/**
+	 * Erfuellt der Besitz am Release, wie er JETZT ist, Kauf und Wunsch
+	 * digital (`DIGITAL_ERFUELLT`, Nachtrag f1p)? Fuer die Berechtigung von
+	 * Hand, die nach dem Anlegen fragt. Ein Primaerschluessel-Lookup mit den
+	 * Index-Lookups der Regel.
+	 */
+	async digitalErfuellt(releaseId: number): Promise<boolean> {
+		const r = await this.db
+			.prepare(`SELECT ${DIGITAL_ERFUELLT("r")} AS erfuellt FROM release r WHERE r.id = ?`)
+			.bind(releaseId)
+			.first<{ erfuellt: number }>();
+		return r?.erfuellt === 1;
+	}
+
+	/**
+	 * Offene Kauf- und Wunscheintraege an diesen Releases set-basiert
+	 * erledigen, wo `wo` gilt - eine SQL-Bedingung ueber den Release-Alias `r`
+	 * aus `src/db/erfuellt.ts` (Nachtrag f1p, Abschnitt 5). Fuer Schreiber, die
+	 * einen Release "erfuellt" machen, ohne die Eintraege vorher zu lesen: die
+	 * Kaufliste von Sony (Quelle `sync`) und die Disc-Fassung auf `nein`
+	 * (`nutzer`). Zwei Anweisungen fuer DEREN Batch, in dieser Reihenfolge:
+	 * das Protokoll (`liste_eintrag_erledigt`) mit DERSELBEN Bedingung wie das
+	 * UPDATE, davor (8.5), dann das UPDATE mit `RETURNING id, kind` - die
+	 * Zahl und die Eintraege kommen nur von ihm, nie vom Protokoll.
+	 *
+	 * Nur Eintraege AM Release: Seit 19d haengt jeder Eintrag an einem
+	 * Release (am 07.12.2026 in der Produktion keiner nur am Spiel). Die
+	 * Releases gehen als EIN JSON-Wert hinein (`json_each`), gleich wie
+	 * viele - D1 erlaubt 100 Binds je Statement. Art und Status tragen das
+	 * unaere `+`: So bleibt idx_plan_release der Indexterm und nicht
+	 * idx_plan_offen (Nachtrag 24d).
+	 */
+	erfuelltAnweisungen(
+		releaseIds: readonly number[],
+		wo: string,
+		quelle: "nutzer" | "sync",
+		anlass: string,
+	): D1PreparedStatement[] {
+		if (releaseIds.length === 0) return [];
+		const json = JSON.stringify([...new Set(releaseIds)]);
+		const auswahl = "release_id IN (SELECT value FROM json_each(?)) AND +status = 'offen' AND +kind IN ('kauf', 'wunsch')";
+		return [
+			this.events.insertSelect(
+				"SELECT ?, r.game_id, r.id, g.title || ' (' || r.platform || ')', 'liste_eintrag_erledigt', pe.kind, NULL, NULL, ? " +
+					"FROM plan_entry pe JOIN release r ON r.id = pe.release_id JOIN game g ON g.id = r.game_id " +
+					`WHERE pe.${auswahl.replace("+status", "+pe.status").replace("+kind", "+pe.kind")} AND ${wo}`,
+				quelle,
+				anlass,
+				json,
+			),
+			this.db
+				.prepare(
+					`UPDATE plan_entry SET status = 'erledigt', resolved_at = datetime('now') WHERE ${auswahl} ` +
+						`AND EXISTS (SELECT 1 FROM release r WHERE r.id = plan_entry.release_id AND ${wo}) RETURNING id, kind`,
+				)
+				.bind(json),
+		];
 	}
 
 	/**

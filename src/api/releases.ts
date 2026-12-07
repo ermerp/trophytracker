@@ -28,7 +28,9 @@ export const releaseRoutes = new Hono<AppEnv>()
 	/**
 	 * Stufe 14: Disc-Fassung von Hand (ja / nein / unbekannt, Quelle
 	 * 'manuell') und PSN-Produkt-Id; seit 20g die Grenze des Preisalarms in
-	 * Cent. Nur die genannten Felder aendern sich.
+	 * Cent. Nur die genannten Felder aendern sich. Seit f1p erledigt der
+	 * Wechsel auf `nein` Kauf und Wunsch, die ein Kauf oder gespieltes PS Plus
+	 * am Release erfuellt (`absichtenErledigt`, Abschnitt 5).
 	 */
 	.patch("/:id", async (c) => {
 		const id = Number(c.req.param("id"));
@@ -69,6 +71,9 @@ export const releaseRoutes = new Hono<AppEnv>()
 			discQuelle: r.physical_source,
 			psnProductId: r.psn_product_id,
 			preisGrenzeCents: r.preis_grenze_cents,
+			// Nachtrag f1p: Kauf- und Wunscheintraege, die die Disc-Fassung
+			// `nein` erfuellt hat (Abschnitt 5) - die Oberflaeche sagt es.
+			absichtenErledigt: r.erledigt.map((e) => ({ id: e.id, art: e.kind })),
 		});
 	})
 
