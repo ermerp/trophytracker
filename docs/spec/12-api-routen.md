@@ -14,14 +14,14 @@ PATCH  /api/games/:id
 DELETE /api/games/:id                 Trophäenlisten zurück in die Zuordnung
 
 POST   /api/releases                  Body: { spielId, plattform } – 409, wenn die Plattform belegt ist
-PATCH  /api/releases/:id              Body: Teilmenge von { discFassung: ja|nein|unbekannt, psnProductId, preisGrenzeCents } – ja/nein mit Quelle 'manuell', unbekannt nimmt die Quelle zurück (Stufe 14); preisGrenzeCents 1–1 000 000 oder null (leert), ein fehlender Schlüssel lässt sie stehen (20g)
+PATCH  /api/releases/:id              Body: Teilmenge von { discFassung: ja|nein|unbekannt, psnProductId, preisGrenzeCents } – ja/nein mit Quelle 'manuell', unbekannt nimmt die Quelle zurück (Stufe 14); preisGrenzeCents 1–1 000 000 oder null (leert), ein fehlender Schlüssel lässt sie stehen (20g); seit f1p `absichtenErledigt` [{ id, art }] – der Wechsel auf nein erledigt, was ein Kauf oder gespieltes PS Plus erfüllt (Abschnitt 5)
 DELETE /api/releases/:id              Trophäenliste zurück in die Zuordnung; leeres Spiel wird mit gelöscht
 
 GET    /api/physical-copies
 POST   /api/physical-copies            seit Stufe 15 mit absichtenErledigt[] (offene kauf/wunsch am Release und am Spiel, automatisch erledigt, Abschnitt 5) und aufListe (offener todo/backlog am Release)
 PATCH  /api/physical-copies/:id
 DELETE /api/physical-copies/:id
-POST   /api/digital-entitlements       dito absichtenErledigt, aufListe
+POST   /api/digital-entitlements       dito absichtenErledigt, aufListe – seit f1p nur bei Disc-Fassung nein mit Kauf oder gespieltem PS Plus (Abschnitt 5)
 DELETE /api/digital-entitlements/:id
 PUT    /api/digital-entitlements/:id/auch-plattform   Cross-Gen-Vermerk am Kauf (f1o, 7.7): { auchPlattform, auchPlattformNein }, beide Pflicht, Antwort mit vorher
 
@@ -61,7 +61,7 @@ PATCH  /api/plans/:id                 Teilmenge von { favorit, notiz, status, ar
                                       plattform hängt den Eintrag um (Release entsteht bei Bedarf, '' zurück ans Spiel), 409 bei Duplikat;
                                       status erledigt auf einem kauf erledigt den offenen wunsch am selben Ziel mit – Antwort wuenscheErledigt (Stufe 15)
 PUT    /api/plans/reorder             Body: { art, orderedIds } – Reihenfolge (5.4); { art, geordnet }; 400 bei fremder Id
-DELETE /api/plans/:id                 { id, geloescht, releaseGeloescht, spielGeloescht } – räumt Waisen ab (Abschnitt 5)
+DELETE /api/plans/:id                 { id, geloescht, releaseGeloescht, spielGeloescht } – räumt Waisen ab (Abschnitt 5; seit f1p hält nur ein Physisch-Status mit Quelle manuell)
 
 GET    /api/review/queue              v_review_offen, paginiert (limit, offset); ein Eintrag je Bildschirm
 POST   /api/review/:releaseId/decide  Body: { aktion } – sechs Aktionen aus 8.1; Antwort mit status, planAngelegt, nochOffen
