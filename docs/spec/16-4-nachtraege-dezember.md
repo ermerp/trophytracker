@@ -111,7 +111,7 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 
 Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattformen des Spiels, `remakes`, `remasters`, `ports`) und für die Treffer gegen eBay mit dem Abgleich des Marktlaufs (`angeboteFuer`, Plattform PS5 und PS4). Gegen den eigenen Bestand: 0 Wünsche, deren Spiel auf einem anderen Release besessen wird, 0 Spiele mit zwei Wünschen. IGDB: 21 Wünsche, deren Spiel IGDB auch auf einer höheren Plattform führt (meist Upgrade, keine eigene Disc), 7 mit Remaster oder Remake auf höherer Plattform. Der Nutzer hat in der Anwendung umgestellt oder verworfen. Eine Abfrage der IGDB-Beziehungen im Prüfbericht ist damit nicht nötig, solange keine neuen Wünsche dazukommen.
 
-- **Befund, offen:** Ein Angebotstitel „PS4/PS5" oder „Playstation 4 / PS5" besteht `plattformWiderspruch` für PS5 – zwei von sieben PS5-Belegen waren PS4-Discs. Der Marktlauf könnte so einen PS5-Release auf `ja` setzen; vor einer Änderung lesend messen, ob es geschehen ist (7.3).
+- **Befund „PS4/PS5":** Ein Angebotstitel „PS4/PS5" besteht `plattformWiderspruch` für PS5 – zwei von sieben PS5-Belegen der Durchsicht waren PS4-Discs. Gemessen am 07.12.2026: kein falsches `ja`, betroffen ist nur der Preis; Vorschlag offen ([16-4-pruefbericht.md](16-4-pruefbericht.md), Punkt 8).
 - **„Kein Angebot" ist kein „nur digital":** Drei Wünsche ohne jedes Angebot in beiden Plattformen – einer davon hat eine seltene PS4-Disc (vom Nutzer auf `ja` gesetzt), zwei führt der Store nur für PS4. Die zwei sind Kandidaten für `nein` in der Prüfphase; die Sammelaktion für Block B muss das Herausnehmen leicht machen.
 
 #### Offen, klein (aus 16.4 übernommen)

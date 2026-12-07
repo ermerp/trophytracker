@@ -163,8 +163,7 @@ Nutzers vom 06.12.2026).
 #### Befunde aus dem Aufräumen der Käufe ohne Spiel (04.12.2026)
 
 - **Titelschlüssel und Zählweise:** Mehrere Käufe fanden ihr Spiel nicht, weil Sony „2" schreibt, IGDB „II"
-  (*Knack*), oder einen deutschen Namen führt (*Die Zwerge*). Zweimal dieselbe Korrektur → **messen**, ob ein
-  Muster dahintersteht (CLAUDE.md, „jede Korrektur von Hand ist ein Befund"), bevor `titelSchluessel` sich ändert
-  – die Änderung wirkt auf alle Abgleiche.
+  (*Knack*), oder einen deutschen Namen führt (*Die Zwerge*). Gemessen im Prüfbericht am 07.12.2026: kein
+  weiterer Fall, `titelSchluessel` bleibt ([16-4-pruefbericht.md](16-4-pruefbericht.md)).
 - **Ausgeblendet, obwohl in der Sammlung:** Unter den 40 ausgeblendeten Käufen sind rund ein Dutzend echte
   Spiele (Hinweis an den Nutzer am 04.12.); ob er sie wieder einblendet, entscheidet er in der Ansicht.
