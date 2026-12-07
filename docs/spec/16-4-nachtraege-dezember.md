@@ -20,20 +20,24 @@ um – Notiz und Favorit bleiben, To-Do ans Ende –, wie es die Bewertung über
 Route prüft das selbst, nicht nur die Tafel; „Rückgängig" stellt die alte Art samt Position wieder her. Verworfen:
 sperren (der Nutzer wollte genau dieses Umhängen und musste es von Hand tun).
 
-#### f1n – Ungespielte PS-Plus-Releases nicht in der Sammlung (geplant)
+#### f1n – Ungespielte PS-Plus-Releases nicht in der Sammlung (gebaut)
 
-**Entschieden:** Ein Release zählt in der Sammlung nicht mit (wie heute ein Release, der nur einen Wunsch trägt, 12),
-wenn er **nur PS Plus** ist (keine Disc, keine Berechtigung außer `plus`) und **nicht gespielt**. **Gespielt** heißt:
-Spielzeit über 0 (`psn_played_title.play_duration_s`) **oder** eine Trophäenliste. Ohne Wunsch-Bedingung.
-Die Definition steht an **einer** Stelle und gilt auch für die Backlog-Kandidaten (5.4): Dort kommt die Spielzeit
-als Ausschluss dazu, der offene Wunsch schließt weiter aus (Regel „A", f1e-b).
+**Entschieden** (07.12.2026): Ein Release zählt in der Sammlung nicht mit (wie ein Release, der nur
+einen Wunsch trägt), wenn er **nur PS Plus** ist (keine Disc, keine Berechtigung außer `plus`) und
+**nicht gespielt** – weder Spielzeit über 0 noch eine Trophäenliste. Ohne Wunsch-Bedingung. Die
+Regel steht in Abschnitt 3 (`AUSSER_SAMMLUNG`), die Spielzeit-Bedingung einmal (`MIT_SPIELZEIT`) und
+gilt auch für die Backlog-Kandidaten (5.4), wo der offene Wunsch weiter ausschließt (Regel „A", f1e-b).
+Keine Migration: Die Spielzeit steht in `BACKLOG_KANDIDATEN`, die View bleibt.
 
-**Gemessen am 07.12.2026** (lesend): 162 Releases nur PS Plus, davon 147 gespielt nach dieser Definition, **15
-ausgeblendet** (4 PS4, 11 PS5; alle mit offenem Wunsch, jeweils der einzige Release des Spiels). Spielzeit allein
-reicht nicht: 20 gespielte Releases haben eine Trophäenliste, aber keine Spielzeit (18 PS4, 1 PS5, 1 PS3 – PS3 und
-Vita erhebt Sony gar nicht, 7.7). 3 Releases bleiben trotz offenem Wunsch, weil sie Spielzeit ohne Trophäe haben
-(einmal 3 h 24, zweimal 24 min aus dem Juni 2016 – vermutlich Demos unter dem Titel des Spiels). Backlog-Kandidaten
-am 07.12.: 2, keiner mit Spielzeit – die Regel ändert dort heute nichts.
+**Gemessen am 07.12.2026** (lesend, Bedingung aus dem Code): 162 Releases nur PS Plus, davon 147 gespielt, **15
+ausgeblendet** (4 PS4, 11 PS5; alle mit offenem Wunsch, jeweils der einzige Release des Spiels).
+Spielzeit allein reicht nicht: 20 gespielte Releases haben eine Trophäenliste, aber keine Spielzeit
+(18 PS4, 1 PS5, 1 PS3). 3 Releases bleiben trotz offenem Wunsch, weil sie Spielzeit ohne Trophäe haben
+(einmal 3 h 24, zweimal 24 min aus dem Juni 2016 – vermutlich Demos unter dem Titel des Spiels).
+Backlog-Kandidaten: 2, keiner mit Spielzeit. **Gelesene Zeilen** gegen die Produktion, vorher →
+nachher: `PLATTFORM_SQL` 4 416 → 4 380, `STATUS_SQL` 2 461 → 2 470, `SPIELE_SQL` 1 501 → 1 540,
+Zählung von `/api/games` 2 480 → 2 534, `BACKLOG_KANDIDATEN` 2 242 → 2 242. Alle Unterabfragen über
+Index-Lookups, `psn_played_title` über `idx_played_release`, der Wunsch weiter über `idx_plan_release`.
 
 #### f1o – Cross-Gen-Kauf am vorhandenen Release (geplant, „Weg 1")
 
