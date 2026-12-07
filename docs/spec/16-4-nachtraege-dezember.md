@@ -25,19 +25,22 @@ sperren (der Nutzer wollte genau dieses Umhängen und musste es von Hand tun).
 **Entschieden** (07.12.2026): Ein Release zählt in der Sammlung nicht mit (wie ein Release, der nur
 einen Wunsch trägt), wenn er **nur PS Plus** ist (keine Disc, keine Berechtigung außer `plus`) und
 **nicht gespielt** – weder Spielzeit über 0 noch eine Trophäenliste. Ohne Wunsch-Bedingung. Die
-Regel steht in Abschnitt 3 (`AUSSER_SAMMLUNG`), die Spielzeit-Bedingung einmal (`MIT_SPIELZEIT`) und
-gilt auch für die Backlog-Kandidaten (5.4), wo der offene Wunsch weiter ausschließt (Regel „A", f1e-b).
-Keine Migration: Die Spielzeit steht in `BACKLOG_KANDIDATEN`, die View bleibt.
+Regel steht in Abschnitt 3 (`AUSSER_SAMMLUNG`), „nicht gespielt" einmal (`NICHT_GESPIELT`) und gilt
+auch für die Backlog-Kandidaten (5.4): Dort schließt seither **jede** Trophäenliste aus, auch bei 0 %
+(Entscheidung des Nutzers vom 07.12.2026, „gespielt" hat genau eine Definition), und der offene Wunsch
+weiter (Regel „A", f1e-b). Keine Migration: Die Bedingung steht in `BACKLOG_KANDIDATEN`, die View
+bleibt und ist allein nicht mehr die ganze Regel.
 
 **Gemessen am 07.12.2026** (lesend, Bedingung aus dem Code): 162 Releases nur PS Plus, davon 147 gespielt, **15
 ausgeblendet** (4 PS4, 11 PS5; alle mit offenem Wunsch, jeweils der einzige Release des Spiels).
 Spielzeit allein reicht nicht: 20 gespielte Releases haben eine Trophäenliste, aber keine Spielzeit
 (18 PS4, 1 PS5, 1 PS3). 3 Releases bleiben trotz offenem Wunsch, weil sie Spielzeit ohne Trophäe haben
 (einmal 3 h 24, zweimal 24 min aus dem Juni 2016 – vermutlich Demos unter dem Titel des Spiels).
-Backlog-Kandidaten: 2, keiner mit Spielzeit. **Gelesene Zeilen** gegen die Produktion, vorher →
+Backlog-Kandidaten: 2, keiner mit Spielzeit, keiner mit Liste bei 0 %. **Gelesene Zeilen** gegen die Produktion, vorher →
 nachher: `PLATTFORM_SQL` 4 416 → 4 380, `STATUS_SQL` 2 461 → 2 470, `SPIELE_SQL` 1 501 → 1 540,
 Zählung von `/api/games` 2 480 → 2 534, `BACKLOG_KANDIDATEN` 2 242 → 2 242. Alle Unterabfragen über
-Index-Lookups, `psn_played_title` über `idx_played_release`, der Wunsch weiter über `idx_plan_release`.
+Index-Lookups, `psn_played_title` über `idx_played_release`, die Liste in `NICHT_GESPIELT` über
+`idx_trophy_release`, der Wunsch weiter über `idx_plan_release`.
 
 #### f1o – Cross-Gen-Kauf am vorhandenen Release (geplant, „Weg 1")
 

@@ -1,6 +1,6 @@
 import { quelleAusHerkunft } from "../domain/ereignis";
 import type { EventRepository, NeuesEreignis } from "./events";
-import { MIT_SPIELZEIT } from "./stats";
+import { NICHT_GESPIELT } from "./stats";
 
 export const PLAN_ARTEN = ["wunsch", "todo", "backlog", "kauf"] as const;
 export type PlanArt = (typeof PLAN_ARTEN)[number];
@@ -171,15 +171,18 @@ export const KAUF_KANDIDATEN =
  * Zeile "auf die Wunschliste" an. Kandidat heisst schon "im Besitz", also
  * bleibt bei 1 nur PS Plus. Berechnet, nicht gespeichert; zwei NOT EXISTS
  * ueber idx_physical_copy_release und idx_digital_release statt eines OR.
- * Wer laut Sony Spielzeit hat, ist kein Kandidat (Nachtrag f1n) - dieselbe
- * Bedingung wie fuer die Sammlung (MIT_SPIELZEIT), deshalb hier statt in der
- * View, die sie als SQL nur abschreiben koennte.
+ * Wer gespielt hat - Trophaeenliste auch bei 0 % oder Spielzeit laut Sony -,
+ * ist kein Kandidat (Nachtrag f1n). Dieselbe Bedingung wie fuer die Sammlung
+ * (NICHT_GESPIELT), deshalb hier statt in der View, die sie als SQL nur
+ * abschreiben koennte. Die View allein ist damit nicht die ganze Regel; ihr
+ * `progress_pct > 0` ist fuer diese Abfrage ueberholt und bleibt nur, weil
+ * eine Migration dafuer nichts aendern wuerde (5.4).
  */
 export const BACKLOG_KANDIDATEN =
 	"SELECT k.game_id, k.title, k.cover_url, k.critic_score, g.user_score, k.release_id, k.platform, " +
 	"(NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = k.release_id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = k.release_id AND d.source <> 'plus')) AS nur_plus " +
-	`FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id WHERE NOT ${MIT_SPIELZEIT("k.release_id")} ` +
+	`FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id WHERE ${NICHT_GESPIELT("k.release_id")} ` +
 	"ORDER BY k.title, k.platform";
 
 /** Die Auswahl einer Listenzeile; exportiert, damit test/lesekosten.spec.ts dieselbe Abfrage misst. */

@@ -159,6 +159,18 @@ describe("Backlog-Kandidaten mit Spielzeit (Nachtrag f1n)", () => {
 		expect(await kandidaten()).toBe(0);
 	});
 
+	it("nimmt einen Kandidaten mit Trophaeenliste bei 0 % heraus", async () => {
+		// "Gespielt" hat eine Definition (Entscheidung vom 07.12.2026): Die
+		// View schliesst nur Fortschritt ueber 0 aus, die Liste bei 0 % erst
+		// NICHT_GESPIELT. Disc statt Plus, damit die Sammlungsregel nicht greift.
+		await release(1, "PS4");
+		await env.DB.prepare("INSERT INTO physical_copy (release_id, condition) VALUES (1, 'gut')").run();
+		expect(await kandidaten()).toBe(1);
+
+		await liste(1, 0);
+		expect(await kandidaten()).toBe(0);
+	});
+
 	it("laesst einen Kandidaten mit leerer Spielzeit stehen", async () => {
 		await release(1, "PS4");
 		await env.DB.prepare("INSERT INTO physical_copy (release_id, condition) VALUES (1, 'gut')").run();

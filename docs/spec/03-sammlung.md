@@ -187,8 +187,9 @@ und ohne Disc, das eines von zwei ist –
 
 - **nur ein Wunsch** (seit Stufe 10): keine digitale Berechtigung, aber ein offener `wunsch`-Eintrag;
 - **nur PS Plus und nicht gespielt** (seit Nachtrag f1n, Entscheidung des Nutzers vom 07.12.2026):
-  keine Berechtigung außer `plus` und keine Spielzeit über 0 (`psn_played_title.play_duration_s`,
-  `MIT_SPIELZEIT`). Ohne Wunsch-Bedingung. **Gespielt** heißt Spielzeit **oder** Trophäenliste –
+  keine Berechtigung außer `plus` und **nicht gespielt** (`NICHT_GESPIELT`, dieselbe Bedingung wie
+  für die Backlog-Kandidaten, 5.4). Ohne Wunsch-Bedingung. **Gespielt** heißt Spielzeit über 0
+  (`psn_played_title.play_duration_s`) **oder** eine Trophäenliste, auch bei 0 % –
   Spielzeit allein reicht nicht, weil Sony sie für PS3 und Vita gar nicht erhebt (7.7) und auch auf
   der PS4 nicht für jeden Titel meldet.
 

@@ -26,15 +26,19 @@ import { HUELLE_SCHLUESSEL } from "./ownership";
  */
 
 /**
- * Spielzeit ueber 0 laut Sony (`psn_played_title`, 7.7) - die eine Haelfte von
- * "gespielt" (Nachtrag f1n); die andere ist eine Trophaeenliste. Ein
- * Index-Lookup ueber idx_played_release (Migration 0023). Steht EINMAL und
- * gilt fuer die Sammlung (AUSSER_SAMMLUNG) und die Backlog-Kandidaten
- * (BACKLOG_KANDIDATEN, `src/db/plan.ts`). Eine leere Spielzeit (PS3, Vita,
- * nie gemeldet) ist keine Spielzeit.
+ * "Gespielt" hat genau eine Definition (Nachtrag f1n, Entscheidung des
+ * Nutzers vom 07.12.2026): eine Trophaeenliste - auch bei 0 % - ODER
+ * Spielzeit ueber 0 laut Sony (`psn_played_title`, 7.7). Eine leere
+ * Spielzeit (PS3, Vita, nie gemeldet) ist keine Spielzeit. Gebraucht wird
+ * die Verneinung, als zwei NOT EXISTS statt eines OR (CLAUDE.md,
+ * Zeilenlesegrenze), jedes ein Index-Lookup: idx_trophy_release und
+ * idx_played_release. Steht EINMAL und gilt fuer die Sammlung
+ * (AUSSER_SAMMLUNG) und die Backlog-Kandidaten (BACKLOG_KANDIDATEN,
+ * `src/db/plan.ts`).
  */
-export const MIT_SPIELZEIT = (releaseId: string): string =>
-	`EXISTS (SELECT 1 FROM psn_played_title pp0 WHERE pp0.release_id = ${releaseId} AND pp0.play_duration_s > 0)`;
+export const NICHT_GESPIELT = (releaseId: string): string =>
+	`(NOT EXISTS (SELECT 1 FROM trophy_progress tg WHERE tg.release_id = ${releaseId}) ` +
+	`AND NOT EXISTS (SELECT 1 FROM psn_played_title pp0 WHERE pp0.release_id = ${releaseId} AND pp0.play_duration_s > 0))`;
 
 /**
  * Was NICHT zur Sammlung zaehlt (Abschnitt 3) - ein Release ohne
@@ -42,15 +46,17 @@ export const MIT_SPIELZEIT = (releaseId: string): string =>
  *
  * - **nur ein Wunsch** (Stufe 10): keine Berechtigung, aber ein offener Wunsch;
  * - **nur PS Plus und nicht gespielt** (Nachtrag f1n): keine Berechtigung
- *   ausser `plus` und keine Spielzeit (MIT_SPIELZEIT). Ohne Wunsch-Bedingung.
+ *   ausser `plus` und nicht gespielt (NICHT_GESPIELT). Ohne Wunsch-Bedingung.
  *
  * Beide Faelle teilen "keine Berechtigung ausser plus"; was sie trennt, ist,
  * ob ueberhaupt eine Berechtigung da ist - dann eine aus dem Abo. Deshalb ein
- * CASE statt eines OR ueber zwei Faelle: Jede Unterabfrage laeuft hoechstens
- * einmal, und keine liegt in einem OR (CLAUDE.md, Zeilenlesegrenze). SQLite
- * wertet nur den gewaehlten Zweig aus. Die Reihenfolge der Glieder ist die
- * der Kosten: Die meisten Releases haben eine Trophaeenliste, und das erste
- * Glied beendet die Pruefung.
+ * CASE statt eines OR ueber zwei Faelle: keine Unterabfrage liegt in einem
+ * OR (CLAUDE.md, Zeilenlesegrenze), und SQLite wertet nur den gewaehlten
+ * Zweig aus. Die Reihenfolge der Glieder ist die der Kosten: Die meisten
+ * Releases haben eine Trophaeenliste, und das erste Glied beendet die
+ * Pruefung. Der Plus-Zweig fragt die Liste in NICHT_GESPIELT noch einmal -
+ * bewusst, damit "gespielt" nur an einer Stelle definiert ist; der zweite
+ * Lookup trifft nur Releases ohne Liste, Disc und Kauf.
  *
  * Die Bedingung steht EINMAL und hat zwei Fassungen, die sich nur im ersten
  * Glied unterscheiden: `AUSSER_SAMMLUNG` fuer Abfragen ohne Join auf
@@ -80,7 +86,7 @@ const OHNE_DISC_UND_KAUF =
 	"NOT EXISTS (SELECT 1 FROM physical_copy p0 WHERE p0.release_id = r.id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id AND d0.source <> 'plus') " +
 	"AND CASE WHEN EXISTS (SELECT 1 FROM digital_entitlement d4 WHERE d4.release_id = r.id) " +
-	`THEN NOT ${MIT_SPIELZEIT("r.id")} ` +
+	`THEN ${NICHT_GESPIELT("r.id")} ` +
 	"ELSE EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id " +
 	"AND +pe0.kind = 'wunsch' AND +pe0.status = 'offen') END";
 
