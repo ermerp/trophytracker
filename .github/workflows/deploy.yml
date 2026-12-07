@@ -12,6 +12,7 @@ on:
       - "docs/**"
       - "README.md"
       - "CLAUDE.md"
+      - ".claude/**"
   pull_request:
 
 permissions:
