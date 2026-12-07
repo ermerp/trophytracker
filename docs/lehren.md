@@ -1177,3 +1177,12 @@ oder eine Lesegrenze –, und ich untersuchte die Seite des Store, bevor die Tel
 zwei Fassungen des Workers nebeneinander (`scriptVersion`), die leeren Antworten kamen von der alten. Ab 15:51 waren
 zehn Aufrufe in Folge richtig. → Eine Prüfung direkt nach dem Deploy liest die Fassung jedes Aufrufs mit, bevor ein
 abweichendes Ergebnis als Befund gilt (CLAUDE.md, „Nach jedem Deploy die Produktion selbst prüfen“).
+
+## Ein Verhalten des Codes ist erst gegen die Regel ein Fehler
+
+**07.12.2026.** In der Durchsicht der Wünsche meldete ich einen offenen Wunsch an einem Release mit digitalem Kauf als
+„wohl ein Fehler im Code" – aus dem Code geschlossen, der jeden Besitz als erfüllend behandelte. Der Nutzer fragte
+zurück, ob die Regel nicht die Disc verlange; sie tat es (Abschnitt 5, „Wann ein Wunsch erfüllt ist“), und falsch war
+der Code an anderer Stelle (PS Plus erledigte Wünsche) – daraus wurde f1p. → Bevor ein Verhalten als Fehler gemeldet
+wird, steht die Regel aus der Spezifikation daneben, nicht die Erwartung aus dem Code (CLAUDE.md, „Was berichtet …
+wird, kommt aus der Sache selbst“).

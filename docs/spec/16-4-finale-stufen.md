@@ -13,7 +13,7 @@ Deshalb trägt Stufe 1 die Usability-Arbeit an den Arbeitsansichten mit, und Stu
 
 #### 1. Die Sammlung finalisieren
 
-Nächster Schritt (07.12.2026): f1l, 20j-c, 20j-d, 20j-c-b, f1e-b und 20j-e sind deployt ([16-4-einstellungen.md](16-4-einstellungen.md)); den ersten Store-Lauf nach 20j-e lesen, dann die Nachträge **f1m, f1n, f1o** ([16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md), dort auch die kleinen offenen Punkte). Danach den Befund „2 gegen II“ und deutsche Namen lesend messen (Befunde in 16-4-einstellungen.md).
+Nächster Schritt (07.12.2026): f1m bis f1p sind deployt ([16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md), dort auch die Durchsicht der Wünsche und die kleinen offenen Punkte). Als Nächstes der **Prüfbericht**, mit dem Befund „2 gegen II“ und deutsche Namen als einem seiner Punkte (Befunde in 16-4-einstellungen.md).
 
 Alles erfassen, was fehlt – per Barcode oder von Hand (Stand 02.10.2026: 53 Discs erfasst) –, die restlichen **neun** Wunschlisten importieren (2019 bis 2026 und `Spiele.txt`, rund 274 Titelzeilen; bis 27.11.2026 stand hier „zehn von dreizehn", gezählt sind am 27.11. neun Dateien neben den drei importierten), und die Datensätze gemeinsam durchgehen.
 
