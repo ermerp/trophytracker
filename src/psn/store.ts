@@ -5,6 +5,7 @@ import {
 	BlockStrom,
 	istPreisBlock,
 	kaufpreisAus,
+	plattformenSammeln,
 	produkteAus,
 	standardProdukt,
 	FassungsSammler,
@@ -177,23 +178,50 @@ export function erstelleStoreClient(hole: FetchFn = fetch) {
 	 *
 	 * Eigene Funktion statt Methode, damit `kenntAndereRegion` sie ohne `this`
 	 * benutzen kann - der Client wird an einer Stelle destrukturiert.
+	 *
+	 * **Mit `mitPlattformen` liest sie ueber den Concept-Block hinaus**
+	 * (Nachtrag 20j-e): Der Block mit Produktliste und Namen traegt Sonys
+	 * `platforms` nicht, das steht in spaeteren Bausteinen. Gelesen wird, bis
+	 * jedes Produkt der Liste Plattformen hat, hoechstens bis
+	 * `FASSUNGEN_HOECHSTENS_BYTES` - gemessen am 07.12.2026 ueber alle
+	 * Store-Ziele: Median 164 -> 178 KB, P90 240 KB, das Maximum an der Grenze.
+	 * Endet die Seite oder die Grenze vorher, bleibt das Produkt ohne
+	 * Plattformen, und `aufPlattform` nimmt das Praefix wie bisher. Ohne
+	 * `mitPlattformen` (die Gegenprobe) genuegt der erste Concept-Block.
 	 */
-	async function conceptIn(conceptId: string, sprache: string): Promise<ConceptStand | "fehlt" | null> {
-		const aus = await ersterBlock(
-			`/concept/${encodeURIComponent(conceptId)}`,
+	async function conceptIn(
+		conceptId: string,
+		sprache: string,
+		mitPlattformen: boolean,
+	): Promise<ConceptStand | "fehlt" | null> {
+		const pfad = `/concept/${encodeURIComponent(conceptId)}`;
+		const ausBlock = (daten: unknown): ConceptStand | null => {
+			const block = istConceptBlock(daten);
+			if (!block) return null;
+			const produkte = produkteAus(block.cache, block.concept);
+			return { produkte, standardId: standardProdukt(block.concept), ohneProdukt: produkte.length === 0 };
+		};
+		if (!mitPlattformen) {
+			const aus = await ersterBlock(pfad, ausBlock, sprache);
+			return aus.art === "treffer" ? aus.wert : aus.art === "fehlt" ? "fehlt" : null;
+		}
+
+		const gefunden: { stand: ConceptStand | null } = { stand: null };
+		const plattformen = new Map<string, readonly string[]>();
+		const aus = await liesSeite(
+			pfad,
 			(daten) => {
-				const block = istConceptBlock(daten);
-				if (!block) return null;
-				const produkte = produkteAus(block.cache, block.concept);
-				return {
-					produkte,
-					standardId: standardProdukt(block.concept),
-					ohneProdukt: produkte.length === 0,
-				} satisfies ConceptStand;
+				plattformenSammeln(daten, plattformen);
+				gefunden.stand ??= ausBlock(daten);
+				return gefunden.stand !== null && gefunden.stand.produkte.every((p) => plattformen.has(p.id));
 			},
 			sprache,
+			FASSUNGEN_HOECHSTENS_BYTES,
 		);
-		return aus.art === "treffer" ? aus.wert : aus.art === "fehlt" ? "fehlt" : null;
+		if (aus === "fehlt") return "fehlt";
+		const stand = gefunden.stand;
+		if (stand === null) return null;
+		return { ...stand, produkte: stand.produkte.map((p) => ({ ...p, plattformen: plattformen.get(p.id) ?? null })) };
 	}
 
 	return {
@@ -206,9 +234,13 @@ export function erstelleStoreClient(hole: FetchFn = fetch) {
 		 * Produkten, `"fehlt"` fuer eine Seite, die es nicht gibt (302), und
 		 * `null` fuer eine, die wir nicht lesen konnten. Nur das mittlere ist
 		 * endgueltig, nur das letzte verdient einen zweiten Versuch (21e).
+		 *
+		 * Jedes Produkt traegt Sonys `platforms`, soweit die Seite sie bis zur
+		 * Lesegrenze nennt (20j-e) - davon haengt ab, ob ein Cross-Gen-Produkt
+		 * fuer PS4 in Frage kommt.
 		 */
 		async holeConcept(conceptId: string): Promise<ConceptStand | "fehlt" | null> {
-			return conceptIn(conceptId, LOKAL);
+			return conceptIn(conceptId, LOKAL, true);
 		},
 
 		/**
@@ -217,9 +249,12 @@ export function erstelleStoreClient(hole: FetchFn = fetch) {
 		 *
 		 * Beantwortet die Frage "liegt es an der Region oder am Spiel?" - bei
 		 * *Dying Light* lag es an der Region.
+		 *
+		 * Ohne `platforms` (20j-e): Hier zaehlt nur, OB Produkte da sind, nicht
+		 * fuer welche Plattform - der erste Concept-Block genuegt.
 		 */
 		async kenntAndereRegion(conceptId: string): Promise<boolean> {
-			const aus = await conceptIn(conceptId, GEGENPROBE);
+			const aus = await conceptIn(conceptId, GEGENPROBE, false);
 			return aus !== "fehlt" && aus !== null && !aus.ohneProdukt;
 		},
 

@@ -129,6 +129,34 @@ describe("Die Fassungen einer Concept-Seite", () => {
 		expect(sammler.vollstaendig()).toBe(true);
 	});
 
+	it("nimmt ein Cross-Gen-Produkt mit [PS4, PS5] in die PS4-Fassungen (20j-e)", () => {
+		// Am Praefix allein haette die PS4-Liste nur das CUSA-Produkt.
+		const crossGen = "EP9999-PPSA99003_00-ERFUNDENCROSSGEN";
+		const seite = fassungsSeite("1", [
+			{ id: PS4_GRUND, name: "Nebelwald Classic", grundCents: 1999 },
+			{ id: crossGen, name: "Nebelwald", grundCents: 3999, plattformen: ["PS4", "PS5"] },
+		]);
+		const f = fassungen(seite, "Nebelwald", "PS4");
+		expect(ids(f)).toEqual([crossGen, PS4_GRUND]);
+		expect(f?.fassungen[0]?.grundspiel).toBe(true);
+	});
+
+	it("ist nicht vollstaendig, solange einem Produkt die platforms fehlen (20j-e)", () => {
+		// Preise da, platforms fuer ein Produkt erst in einem spaeteren Block:
+		// Vorher ist nicht entschieden, welche Fassungen zur Plattform gehoeren.
+		const crossGen = "EP9999-PPSA99003_00-ERFUNDENCROSSGEN";
+		const seite = fassungsSeite("1", [
+			{ id: PS4_GRUND, name: "Nebelwald", grundCents: 1999 },
+			{ id: crossGen, name: "Nebelwald Deluxe Edition", grundCents: 3999, plattformen: null },
+		]);
+		const sammler = new FassungsSammler("Nebelwald", "PS4");
+		for (const d of bloeckeAus(seite)) sammler.aufnehmen(d);
+		expect(sammler.vollstaendig()).toBe(false);
+		sammler.aufnehmen({ cache: { [`Product:${crossGen}`]: { id: crossGen, platforms: ["PS4", "PS5"] } } });
+		expect(sammler.vollstaendig()).toBe(true);
+		expect(ids(sammler.fassungen())).toEqual([PS4_GRUND, crossGen]);
+	});
+
 	it("wartet nicht auf den Preis eines Probespiels", () => {
 		const demo = "EP9999-PPSA99001_00-ERFUNDENDEMO0000";
 		const seite = fassungsSeite("1", [

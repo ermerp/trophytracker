@@ -93,11 +93,43 @@ export function produktSeite(
 	);
 }
 
-/** Eine Concept-Seite mit ihrer Produktliste. */
+/**
+ * Sonys `platforms` eines nachgebauten Produkts (Nachtrag 20j-e): ausdruecklich
+ * angegeben, `null` fuer "die Seite nennt keine", sonst wie das Praefix sagt -
+ * so stimmen die Faelle ohne Cross-Gen mit dem Stand vor 20j-e ueberein.
+ */
+function fakePlattformen(id: string, plattformen: string[] | null | undefined): string[] | null {
+	if (plattformen !== undefined) return plattformen;
+	if (id.includes("-PPSA")) return ["PS5"];
+	if (id.includes("-CUSA")) return ["PS4"];
+	return null;
+}
+
+/**
+ * Ein Block nur mit `platforms` je Produkt, als Teilobjekte ohne Namen - so
+ * steht es auf der echten Seite NACH dem Concept-Block (gemessen am
+ * 07.12.2026). Leer, wenn kein Produkt Plattformen hat.
+ */
+function plattformBlock(conceptId: string, produkte: { id: string; plattformen?: string[] | null }[]): string {
+	const cache: Record<string, unknown> = {};
+	for (const p of produkte) {
+		const pf = fakePlattformen(p.id, p.plattformen);
+		if (pf) cache[`Product:${p.id}`] = { id: p.id, __typename: "Product", platforms: pf };
+	}
+	if (Object.keys(cache).length === 0) return "";
+	cache[`Concept:${conceptId}`] = { id: conceptId, __typename: "Concept", name: "Plattformen" };
+	return block({ conceptId }, cache);
+}
+
+/**
+ * Eine Concept-Seite mit ihrer Produktliste. Die `platforms` stehen wie auf
+ * der echten Seite in einem eigenen Block danach (20j-e); `plattformen: null`
+ * laesst sie fuer ein Produkt weg, `zwischen` legt Fuellung davor.
+ */
 export function conceptSeite(
 	conceptId: string,
-	produkte: { id: string; name: string | null }[],
-	optionen: { standard?: string | null; angekuendigt?: boolean; vorspann?: number } = {},
+	produkte: { id: string; name: string | null; plattformen?: string[] | null }[],
+	optionen: { standard?: string | null; angekuendigt?: boolean; vorspann?: number; zwischen?: number; nachher?: number } = {},
 ): string {
 	const fuellung = "<div>x</div>".repeat(Math.floor((optionen.vorspann ?? 0) / 12));
 	const cache: Record<string, unknown> = {
@@ -116,6 +148,9 @@ export function conceptSeite(
 		`<!doctype html><html><body>${fuellung}` +
 		block({ conceptId }, { [`Concept:${conceptId}`]: { id: conceptId, __typename: "Concept" } }) +
 		block({ conceptId }, cache) +
+		"<div>x</div>".repeat(Math.floor((optionen.zwischen ?? 0) / 12)) +
+		plattformBlock(conceptId, produkte) +
+		"<div>x</div>".repeat(Math.floor((optionen.nachher ?? 0) / 12)) +
 		"</body></html>"
 	);
 }
@@ -153,6 +188,8 @@ export type FakeFassung = {
 	plus?: boolean;
 	/** `edition.features`; `undefined` laesst das Feld ganz weg. */
 	inhalt?: string[];
+	/** Sonys `platforms` im Editions-Baustein (20j-e); fehlt: wie das Praefix, `null`: keine. */
+	plattformen?: string[] | null;
 };
 
 /**
@@ -160,7 +197,8 @@ export type FakeFassung = {
  * Namen, dann der Concept-Block mit Produktliste und Namen (Knoepfe dort
  * OHNE Preis), dann Fuellung, dann der Editions-Baustein mit Inhaltslisten
  * und Preisen aller Fassungen - die Produkte dort ohne Namen, damit der
- * Sammler zusammenfuehren muss -, danach der Rest der Seite.
+ * Sammler zusammenfuehren muss, dort auch `platforms` (20j-e) -, danach der
+ * Rest der Seite.
  */
 export function fassungsSeite(
 	conceptId: string,
@@ -183,9 +221,11 @@ export function fassungsSeite(
 	}
 	const editionen: Record<string, unknown> = {};
 	for (const f of fassungen) {
+		const plattformen = fakePlattformen(f.id, f.plattformen);
 		editionen[`Product:${f.id}`] = {
 			id: f.id,
 			__typename: "Product",
+			...(plattformen ? { platforms: plattformen } : {}),
 			edition: { __typename: "ProductEdition", name: "", ...(f.inhalt === undefined ? {} : { features: f.inhalt }), type: "STANDARD" },
 		};
 		const cta = f.ohneKauf

@@ -77,9 +77,11 @@ export type StoreBefund = (typeof STORE_BEFUNDE)[number];
  * Sonys Titel-Id nennt die Plattform in ihrem Praefix, und die Produkt-Id
  * traegt sie in der Mitte: EP9000-**CUSA13323_00**-GHOSTSHIP0000000.
  *
- * Das ist der einzige verlaessliche Weg, auf einer Concept-Seite das Produkt
- * der richtigen Plattform zu finden: Die Eintraege der Nebenprodukte tragen
- * nur `id` und `name`, keine Plattformangabe.
+ * Seit Nachtrag 20j-e nur noch der **Rueckfall**: Entschieden wird an Sonys
+ * `platforms` je Produkt (`aufPlattform`), das Praefix gilt nur, wo die Seite
+ * keine nennt. Es irrt bei Cross-Gen-Kaeufen - ein `PPSA`-Produkt mit
+ * `platforms: ["PS4","PS5"]` ist auch ein PS4-Produkt (Befund vom 06.12.2026:
+ * 8 von 11 Releases mit `fremd` waren deshalb falsch).
  */
 export const PLATTFORM_PRAEFIX: Record<Plattform, readonly string[]> = {
 	PS5: ["PPSA"],
@@ -250,8 +252,37 @@ export type ConceptRoh = {
 	isAnnounce?: boolean;
 };
 
-/** Ein Produkt, so wie die Concept-Seite es nennt. */
-export type ProduktRoh = { id: string; name: string | null };
+/**
+ * Ein Produkt, so wie die Concept-Seite es nennt. `plattformen` ist Sonys
+ * `platforms` (Nachtrag 20j-e); fehlt es oder ist es leer, entscheidet das
+ * Praefix der Id (`aufPlattform`).
+ */
+export type ProduktRoh = { id: string; name: string | null; plattformen?: readonly string[] | null };
+
+/**
+ * Traegt `platforms` je Produkt aus einem Block in `ziel` ein - der erste
+ * nichtleere Fund gilt (Nachtrag 20j-e). Rein, ohne Netz; fuer den
+ * Concept-Leser im Store-Client und fuer `FassungsSammler` dieselbe Regel.
+ *
+ * **Ueber mehrere Bloecke**, weil der Concept-Block mit Produktliste und
+ * Namen `platforms` NICHT traegt (gemessen am 07.12.2026): Es steht in
+ * spaeteren Bausteinen derselben Seite, teils nur als Teilobjekt
+ * `Product:<id>` mit `platforms` und ohne Namen - bei *Resident Evil 7*
+ * (Concept 220037) in einem weiteren Block mit demselben Concept.
+ */
+export function plattformenSammeln(daten: unknown, ziel: Map<string, readonly string[]>): void {
+	const cache = cacheVon(daten);
+	if (!cache) return;
+	for (const [schluessel, wert] of Object.entries(cache)) {
+		if (!schluessel.startsWith("Product:")) continue;
+		const id = schluessel.slice("Product:".length);
+		if (ziel.has(id)) continue;
+		const roh = (wert as { platforms?: unknown } | null)?.platforms;
+		if (!Array.isArray(roh)) continue;
+		const plattformen = roh.filter((x): x is string => typeof x === "string");
+		if (plattformen.length > 0) ziel.set(id, plattformen);
+	}
+}
 
 /**
  * Die Produkte eines Concepts, in der Reihenfolge, in der sie gefragt werden.
@@ -347,8 +378,24 @@ export function namensKern(name: string): string {
 		.trim();
 }
 
-/** Traegt die Produkt-Id das Praefix dieser Plattform (`PLATTFORM_PRAEFIX`)? */
-export function aufPlattform(produktId: string, plattform: Plattform): boolean {
+/**
+ * Gilt das Produkt fuer diese Plattform? (Nachtrag 20j-e)
+ *
+ * Nennt Sony `platforms`, entscheidet allein das: Ein Cross-Gen-Kauf traegt
+ * `PPSA` in der Id und gilt laut Store fuer PS4 UND PS5. Am Praefix allein
+ * bekamen 8 von 11 Releases mit Befund `fremd` diesen Befund zu Unrecht -
+ * alles PS4-Releases, deren Concept das Spiel nur als ein solches Produkt
+ * fuehrt (06.12.2026). Umgekehrt bleibt ein `CUSA`-Produkt mit `["PS4"]` fuer
+ * PS5 fremd (die 3 PS5-Releases mit `fremd` zu Recht). Gemessen am
+ * 07.12.2026 ueber alle 250 Store-Ziele: genau 7 PS4-Releases loesen sich
+ * zum Cross-Gen-Grundspiel auf, bei keinem Release mit Preis wechselt die
+ * geltende Fassung.
+ *
+ * Ohne `platforms` (leer, fehlend, nicht gelesen) gilt das Praefix der Id
+ * (`PLATTFORM_PRAEFIX`) wie vor 20j-e.
+ */
+export function aufPlattform(produktId: string, plattform: Plattform, plattformen?: readonly string[] | null): boolean {
+	if (plattformen && plattformen.length > 0) return plattformen.includes(plattform);
 	return (PLATTFORM_PRAEFIX[plattform] ?? []).some((pre) => produktId.includes(`-${pre}`));
 }
 
@@ -371,7 +418,7 @@ export function produktReihe(
 	// Probespiele raus, bevor gruppiert wird - es sei denn, der Titel traegt
 	// dasselbe Merkmal (20j-b).
 	const istProbe = probeFilter(spielTitel);
-	const kandidaten = produkte.filter((p) => aufPlattform(p.id, plattform) && !istProbe(p));
+	const kandidaten = produkte.filter((p) => aufPlattform(p.id, plattform, p.plattformen) && !istProbe(p));
 	const schluessel = vergleichsSchluessel(spielTitel);
 	const gleich = kandidaten.filter((p) => p.name !== null && vergleichsSchluessel(p.name) === schluessel);
 	const verwandt = (p: ProduktRoh) => {
@@ -573,6 +620,8 @@ export type StoreFassungen = {
 export class FassungsSammler {
 	private concept: { ids: string[]; standardId: string | null } | null = null;
 	private readonly namen = new Map<string, string>();
+	/** Sonys `platforms` je Produkt - steht nicht im Concept-Block (20j-e). */
+	private readonly plattformen = new Map<string, readonly string[]>();
 	private readonly inhalte = new Map<string, string[]>();
 	/** Nur die Kaufknoepfe aller Bloecke, als ein zusammengefuehrter Cache - fuer `ctasAus`. */
 	private readonly knoepfe: CacheRoh = {};
@@ -597,6 +646,7 @@ export class FassungsSammler {
 				};
 			}
 		}
+		plattformenSammeln(daten, this.plattformen);
 		for (const [schluessel, wert] of Object.entries(cache)) {
 			if (schluessel.startsWith("Product:")) {
 				const id = schluessel.slice("Product:".length);
@@ -614,7 +664,11 @@ export class FassungsSammler {
 	}
 
 	private produkte(): ProduktRoh[] {
-		return (this.concept?.ids ?? []).map((id) => ({ id, name: this.namen.get(id) ?? null }));
+		return (this.concept?.ids ?? []).map((id) => ({
+			id,
+			name: this.namen.get(id) ?? null,
+			plattformen: this.plattformen.get(id) ?? null,
+		}));
 	}
 
 	private kaufpreis(produktId: string): StorePreis | null {
@@ -626,11 +680,18 @@ export class FassungsSammler {
 	 * Plattform - ohne Probespiele - hat einen Kaufpreis. Eine Fassung ohne
 	 * Kaufknopf (ein reines PS-Plus-Produkt) haelt den Leser bis zum
 	 * Seitenende oder zur Lesegrenze auf; das ist der seltene Fall.
+	 *
+	 * Dazu muss jedes Produkt des Concepts seine `platforms` haben (20j-e):
+	 * Vorher ist nicht entschieden, welche Fassungen zur Plattform gehoeren -
+	 * am Praefix allein waere ein Cross-Gen-Produkt fuer PS4 schon "fertig",
+	 * bevor es gesehen ist.
 	 */
 	vollstaendig(): boolean {
 		if (this.concept === null) return false;
-		return this.produkte()
-			.filter((p) => aufPlattform(p.id, this.plattform) && !this.istProbe(p))
+		const produkte = this.produkte();
+		if (!produkte.every((p) => this.plattformen.has(p.id))) return false;
+		return produkte
+			.filter((p) => aufPlattform(p.id, this.plattform, p.plattformen) && !this.istProbe(p))
 			.every((p) => this.kaufpreis(p.id) !== null);
 	}
 
@@ -646,7 +707,7 @@ export class FassungsSammler {
 	 */
 	fassungen(): StoreFassungen | null {
 		if (this.concept === null) return null;
-		const eigene = this.produkte().filter((p) => aufPlattform(p.id, this.plattform));
+		const eigene = this.produkte().filter((p) => aufPlattform(p.id, this.plattform, p.plattformen));
 		const ohneProbe = eigene.filter((p) => !this.istProbe(p));
 		const grundId = produktReihe(this.produkte(), this.spielTitel, this.plattform, this.concept.standardId)[0]?.id ?? null;
 		const fassungen = ohneProbe.map(
