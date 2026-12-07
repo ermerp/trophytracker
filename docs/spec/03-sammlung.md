@@ -178,13 +178,31 @@ verworfener ist Historie und hält das Spiel ebenso (Abschnitt 5, Waisen).
 ein Spiel mit den IGDB-Metadaten an, **ohne Release**, solange keine Plattform gewählt ist: Ein Wunsch
 braucht weder Release noch Plattform (8.4), und eine geratene Plattform wäre eine Behauptung, die der
 Nutzer nie aufgestellt hat. Wählt er eine, entsteht das Release dieser Plattform (oder wird
-wiederverwendet) und der Wunsch hängt daran – dort, wo später Kaufliste und Preise hängen. **Ein
-Release, das nur einen Wunsch trägt, zählt nicht zur Sammlung:** keine Trophäenliste, kein Exemplar,
-keine digitale Berechtigung, aber ein offener `wunsch`-Eintrag (`GamesRepository.NUR_WUNSCH`). Es
-erscheint in der Sammlung, sobald Besitz oder Fortschritt dazukommt; Spieldetail und „Sammlung
-prüfen" zeigen es immer. Ein Wunsch ist kein Besitz, aber der Nutzer soll sagen dürfen, für welche
-Plattform er ihn hat (Entscheidung vom 15.09.2026). Gibt es bereits ein Spiel mit derselben
-`igdb_id`, wird es wiederverwendet.
+wiederverwendet) und der Wunsch hängt daran – dort, wo später Kaufliste und Preise hängen. Ein Wunsch
+ist kein Besitz, aber der Nutzer soll sagen dürfen, für welche Plattform er ihn hat (Entscheidung vom
+15.09.2026). Gibt es bereits ein Spiel mit derselben `igdb_id`, wird es wiederverwendet.
+
+**Was nicht zur Sammlung zählt** (`AUSSER_SAMMLUNG`, `src/db/stats.ts`): ein Release ohne Trophäenliste
+und ohne Disc, das eines von zwei ist –
+
+- **nur ein Wunsch** (seit Stufe 10): keine digitale Berechtigung, aber ein offener `wunsch`-Eintrag;
+- **nur PS Plus und nicht gespielt** (seit Nachtrag f1n, Entscheidung des Nutzers vom 07.12.2026):
+  keine Berechtigung außer `plus` und **nicht gespielt** (`NICHT_GESPIELT`, dieselbe Bedingung wie
+  für die Backlog-Kandidaten, 5.4). Ohne Wunsch-Bedingung. **Gespielt** heißt Spielzeit über 0
+  (`psn_played_title.play_duration_s`) **oder** eine Trophäenliste, auch bei 0 % –
+  Spielzeit allein reicht nicht, weil Sony sie für PS3 und Vita gar nicht erhebt (7.7) und auch auf
+  der PS4 nicht für jeden Titel meldet.
+
+Sammlungsansicht, Release-Liste eines Spiels und Dashboard zählen dieselbe Menge (zwei Fassungen
+einer Bedingung, `test/stats-repo.spec.ts`). Ein solches Release erscheint, sobald Besitz,
+Fortschritt oder Spielzeit dazukommt; Spieldetail und „Sammlung prüfen" zeigen es immer. Der
+CSV-Export `sammlung` filtert nicht (14.4). Bestand am 07.12.2026 (lesend gemessen): 162 Releases nur
+über PS Plus, davon **15 ausgeblendet** (4 PS4, 11 PS5 – alle mit offenem Wunsch, jeweils der einzige
+Release des Spiels); 20 gespielte haben eine Trophäenliste, aber keine Spielzeit. Mit den 271
+Wunsch-Releases stehen 286 Releases außerhalb der Sammlung. Die Prüfung ist ein `CASE` statt eines
+`OR` über die beiden Fälle, jede Unterabfrage ein Index-Lookup – Spielzeit über
+`idx_played_release`, der Wunsch über `idx_plan_release` (unäres `+`, Nachtrag 24d; `EXPLAIN QUERY
+PLAN` gegen die Produktion am 07.12.2026).
 
 ---
 

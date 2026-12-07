@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createRepositories } from "../src/db";
-import { NUR_WUNSCH } from "../src/db/stats";
+import { AUSSER_SAMMLUNG } from "../src/db/stats";
 
 /**
  * Stufe 19a: die Kennzahlen des Dashboards gegen die lokale D1, mit
@@ -96,7 +96,7 @@ describe("Kennzahlen fuers Dashboard (Stufe 19a)", () => {
 	});
 
 	/**
-	 * Die Bedingung hat zwei Fassungen (NUR_WUNSCH und NUR_WUNSCH_GEJOINT
+	 * Die Bedingung hat zwei Fassungen (AUSSER_SAMMLUNG und AUSSER_SAMMLUNG_GEJOINT
 	 * fuer GamesRepository, seit 24d aus einem gemeinsamen Rest). Laufen sie
 	 * auseinander, zaehlt das Dashboard eine andere Sammlung als die
 	 * Sammlungsansicht - dieser Test faellt dann.
@@ -171,7 +171,8 @@ describe("Kennzahlen fuers Dashboard (Stufe 19a)", () => {
 	 * dasselbe Spiel auch gekauft hat, besitzt es - das zaehlt nicht mit.
 	 */
 	it("zaehlt digital nur ueber PS Plus, nicht gekauft und Plus zugleich (Stufe 24)", async () => {
-		await spiel(1, "PS4"); // nur Plus
+		await spiel(1, "PS4"); // nur Plus - mit Trophaeenliste, sonst gehoerte es seit f1n nicht zur Sammlung
+		await liste(1);
 		await spiel(2, "PS4"); // gekauft
 		await spiel(3, "PS4"); // Plus und gekauft
 		await spiel(4, "PS4"); // nur Disc
@@ -271,6 +272,6 @@ describe("Kennzahlen fuers Dashboard (Stufe 19a)", () => {
 		await expect(env.DB.prepare(fuenf).all()).resolves.toBeTruthy();
 		await expect(env.DB.prepare(`${fuenf} UNION ALL SELECT 6`).all()).rejects.toThrow(/compound SELECT/i);
 		// Und keine der Kennzahlenabfragen benutzt eines.
-		expect(NUR_WUNSCH).not.toMatch(/UNION/i);
+		expect(AUSSER_SAMMLUNG).not.toMatch(/UNION/i);
 	});
 });

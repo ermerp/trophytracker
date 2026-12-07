@@ -140,5 +140,5 @@ GET    /api/stats                     Kennzahlen fuers Dashboard (Stufe 19a): { 
                                       status als Record ueber die sieben play_status-Werte (ein Release ohne Zeile zaehlt als nicht_gespielt);
                                       trophaeen mit listen, ohneZuordnung, erspielt, definiert, platinErspielt, platinMoeglich und stufen[] (Platin, Gold, Silber, Bronze – in dieser Reihenfolge);
                                       letztesPlatin ist das zuletzt **gespielte** Spiel mit Platin, nicht das zuletzt erspielte (7.7), oder null.
-                                      Gezaehlt wird dieselbe Sammlung wie bei /api/games: Releases, die nur einen Wunsch tragen, bleiben aussen vor
+                                      Gezaehlt wird dieselbe Sammlung wie bei /api/games: Releases ausserhalb der Sammlung (Abschnitt 3) bleiben aussen vor
 ```
