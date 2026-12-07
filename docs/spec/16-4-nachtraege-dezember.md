@@ -4,9 +4,11 @@
 
 Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Drei Nachträge aus Beobachtungen des
 Nutzers vom 07.12.2026, alle entschieden ([entscheidungen.md](../entscheidungen.md), 07.12.2026). **Reihenfolge:**
-f1m, f1n, f1o – je ein Branch, alle drei gebaut.
+f1m, f1n, f1o – je ein Branch, alle drei **deployt am 07.12.2026** und in der Produktion geprüft (Abschnitte unten).
 
-#### f1m – To-Do und Backlog: umhängen statt doppelt (gebaut)
+#### f1m – To-Do und Backlog: umhängen statt doppelt (deployt am 07.12.2026)
+
+**Deployt** mit Merge `c005ff4`: Asset-Hash geprüft, Listen antworten (To-Do 4 auf Positionen 1–4, Backlog 33), 0 Releases mit beiden offenen Einträgen. Umhängen selbst in der Produktion nicht ausgelöst (schriebe Nutzerdaten).
 
 **Befund (07.12.2026, Protokoll):** Ein Release stand zugleich auf To-Do und im Backlog – erst To-Do (`am_spielen`),
 zwei Minuten später über „Auf eine Liste" ins Backlog (`pausiert`); der To-Do-Eintrag blieb offen, bis der Nutzer ihn
@@ -19,7 +21,9 @@ Nutzer wollte genau dieses Umhängen und musste es von Hand tun). Mitgebaut: `Pl
 Ereignis im selben Batch wie das INSERT (8.5, Befund vom 06.12.2026). Offen bleibt der Status beim Rückgängig eines nie
 gestarteten Releases (5.5).
 
-#### f1n – Ungespielte PS-Plus-Releases nicht in der Sammlung (gebaut)
+#### f1n – Ungespielte PS-Plus-Releases nicht in der Sammlung (deployt am 07.12.2026)
+
+**Deployt** mit Merge `fcdfa8d`: `/api/stats` 451 Spiele, 465 Releases (PS4 267, PS5 67), `nicht_gespielt` 12; Backlog-Kandidaten 2 – wie vor dem Deploy gemessen.
 
 **Entschieden** (07.12.2026): Ein Release zählt in der Sammlung nicht mit (wie ein Release, der nur
 einen Wunsch trägt), wenn er **nur PS Plus** ist (keine Disc, keine Berechtigung außer `plus`) und
@@ -41,7 +45,9 @@ Zählung von `/api/games` 2 480 → 2 534, `BACKLOG_KANDIDATEN` 2 242 → 2 242.
 Index-Lookups, `psn_played_title` über `idx_played_release`, die Liste in `NICHT_GESPIELT` über
 `idx_trophy_release`, der Wunsch weiter über `idx_plan_release`.
 
-#### f1o – Cross-Gen-Kauf am vorhandenen Release (gebaut, „Weg 1")
+#### f1o – Cross-Gen-Kauf am vorhandenen Release (deployt am 07.12.2026, „Weg 1")
+
+**Deployt** mit Merge `d1e6a76`: Sicherung vor Migration 0049 vollständig (36 995 INSERT-Zeilen), 0049 angewendet, beide Spalten an allen 254 Berechtigungen leer. Die Releases 732 und 736 hat der Nutzer am 07.12. gelöscht; ihre Spiele haben je nur den PS5-Release mit Kauf, 0 offene PS4-Käufe mit `PPSA`. **Prüflauf:** Wochenlauf am 13.12.2026, auszuwerten am 14.12. (`auchplattform=2`, zwei Ereignisse `berechtigung_geaendert`, nichts Neues unter „Käufe ohne Spiel").
 
 **Befund (07.12.2026):** Sony meldet einen Cross-Gen-Kauf je Plattform. Hat das Spiel nur einen PS5-Release, landete
 die PS4-Meldung unter „Käufe ohne Spiel" (18t-b), und ihre Übernahme legte einen zweiten Release an. Am 07.12. zwei
