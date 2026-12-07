@@ -3,7 +3,7 @@ import type { TrophyEintrag } from "../domain/gruppen";
 import type { PlayStatus } from "../domain/play-status";
 import { SUCHE_SQL, suchbar, titelSchluessel, type Plattform } from "../domain/titel";
 import { eins, einzeln, ersteZeile, geaendert, zeilen, type Baustein } from "./baustein";
-import { NUR_WUNSCH_GEJOINT } from "./stats";
+import { AUSSER_SAMMLUNG_GEJOINT } from "./stats";
 import type { EventRepository } from "./events";
 import { nichtImStoreLoeschen } from "./store";
 
@@ -683,14 +683,14 @@ aeenliste haengt
 	}
 
 	/**
-	 * Ein Release, das nur ein Wunsch traegt, gehoert nicht zur Sammlung
-	 * (Abschnitt 3, Stufe 10): keine Trophaeenliste, kein Exemplar, keine
-	 * digitale Berechtigung, aber ein offener Wunsch. Es erscheint, sobald
-	 * Besitz oder Fortschritt dazukommt. Drei Index-Lookups je Release - auch
-	 * der auf plan_entry, ueber den Release-Index (Nachtrag 24d). Die Bedingung
-	 * steht in stats.ts, damit Dashboard und Sammlung dieselbe zaehlen.
+	 * Was nicht zur Sammlung gehoert (Abschnitt 3): ein Release ohne
+	 * Trophaeenliste und Disc, das nur einen Wunsch traegt (Stufe 10) oder nur
+	 * ueber PS Plus da ist und keine Spielzeit hat (Nachtrag f1n). Es erscheint,
+	 * sobald Besitz, Fortschritt oder Spielzeit dazukommt. Index-Lookups je
+	 * Release - auch der auf plan_entry, ueber den Release-Index (Nachtrag 24d).
+	 * Die Bedingung steht in stats.ts, damit Dashboard und Sammlung dieselbe zaehlen.
 	 */
-	private static readonly NUR_WUNSCH = NUR_WUNSCH_GEJOINT;
+	private static readonly AUSSER_SAMMLUNG = AUSSER_SAMMLUNG_GEJOINT;
 
 	/**
 	 * Gefilterte Spieleliste fuer die Sammlungsansicht.
@@ -698,14 +698,14 @@ aeenliste haengt
 	 * Die Bedingungen kommen aus festen Textbausteinen, Nutzerwerte gehen
 	 * ausschliesslich als Bindings hinein. Zwei Abfragen: erst die Seite der
 	 * Spiele, dann die Releases dieser Spiele. Kein Rechnen im Worker.
-	 * Releases nur aus Wunsch (NUR_WUNSCH) bleiben in beiden aussen vor.
+	 * Releases ausserhalb der Sammlung (AUSSER_SAMMLUNG) bleiben in beiden aussen vor.
 	 */
 	async spieleListe(filter: SpieleFilter): Promise<{
 		zeilen: SpielZeile[];
 		releases: ReleaseZeile[];
 		gesamt: number;
 	}> {
-		const bedingungen: string[] = [`NOT ${GamesRepository.NUR_WUNSCH}`];
+		const bedingungen: string[] = [`NOT ${GamesRepository.AUSSER_SAMMLUNG}`];
 		const werte: unknown[] = [];
 
 		if (filter.platform && filter.platform.length > 0) {
@@ -810,7 +810,7 @@ aeenliste haengt
 				        (SELECT GROUP_CONCAT(d.source || ':' || d.herkunft) FROM digital_entitlement d WHERE d.release_id = r.id) AS digital
 				 FROM release r LEFT JOIN trophy_progress t ON t.release_id = r.id
 				 LEFT JOIN play_status ps ON ps.release_id = r.id
-				 WHERE r.game_id IN (${ids.map(() => "?").join(",")}) AND NOT ${GamesRepository.NUR_WUNSCH}
+				 WHERE r.game_id IN (${ids.map(() => "?").join(",")}) AND NOT ${GamesRepository.AUSSER_SAMMLUNG}
 				 ORDER BY r.game_id, r.platform`,
 			)
 			.bind(...ids)
@@ -1114,7 +1114,7 @@ aeenliste haengt
 	/**
 	 * Release fuer eine Plattform - vorhanden oder neu (Stufe 10). Ein Wunsch
 	 * mit gewaehlter Plattform haengt an einem Release; fehlt es, entsteht es
-	 * hier, ohne Besitz und ohne Trophaeenliste (siehe NUR_WUNSCH). Seit
+	 * hier, ohne Besitz und ohne Trophaeenliste (siehe AUSSER_SAMMLUNG). Seit
 	 * Stufe 17 auch der Weg des Scanners, wenn die Disc eine Plattform hat,
 	 * die das Spiel noch nicht kennt.
 	 */

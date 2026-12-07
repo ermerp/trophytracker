@@ -42,7 +42,7 @@ import {
 	LETZTES_PLATIN_SQL,
 	LISTEN_SQL,
 	HUELLEN_SQL,
-	NUR_WUNSCH_GEJOINT,
+	AUSSER_SAMMLUNG_GEJOINT,
 	PLATTFORM_SQL,
 	SPIELE_SQL,
 	STATUS_SQL,
@@ -80,6 +80,8 @@ const OHNE_IGDB = SPIELE;
 const RELEASE_BASIS = 2_000;
 /** Das (erste) Release eines Spiels; die zweiten stehen dahinter. */
 const releaseVon = (spiel: number) => RELEASE_BASIS + spiel;
+/** Plattform des Releases an Stelle `i` von RELEASE_IDS - wie im Aufbau unten: rotierend, die zweiten PS3. */
+const plattformVon = (i: number) => (i < SPIELE ? ["PS3", "PS4", "PS5", "PSVITA"][(i + 1) % 4] : "PS3");
 const RELEASE_IDS = Array.from({ length: RELEASES }, (_, k) => RELEASE_BASIS + k + 1);
 /** Gleichmaessig verteilt, genau UNBEKANNT von RELEASES - die Regel gibt es in JS und SQL. */
 const istUnbekannt = (release: number) => ((release - RELEASE_BASIS) * UNBEKANNT) % RELEASES < UNBEKANNT;
@@ -863,7 +865,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			"(SELECT MAX(t2.last_played_at) FROM trophy_progress t2 JOIN release r2 ON r2.id = t2.release_id WHERE r2.game_id = g.id)";
 		// Releases nur aus Wunsch bleiben aussen vor (Stufe 10) - drei Index-Lookups je Release.
 		// Die Bedingung aus dem Code, keine Abschrift (bis 24d stand hier eine).
-		const nurWunsch = NUR_WUNSCH_GEJOINT;
+		const nurWunsch = AUSSER_SAMMLUNG_GEJOINT;
 		const seite = await zeilenGelesen(
 			`SELECT g.id, g.title, g.sort_title, g.cover_url,
 			  (SELECT t3.icon_url FROM trophy_progress t3 JOIN release r3 ON r3.id = t3.release_id
@@ -1165,6 +1167,18 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			anweisungen.push(release.bind(zusaetzlich + i, i), i <= 20 ? disc.bind(zusaetzlich + i) : plus.bind(zusaetzlich + i));
 			if (i > 30) anweisungen.push(wunsch.bind(zusaetzlich + i));
 		}
+		// Nachtrag f1n: Spielzeit an jedem PS4- und PS5-Release mit Liste (wie
+		// in der Produktion, 300 Titel am 07.12.2026) und an 5 der zusaetzlichen
+		// mit Disc - die fallen aus den Kandidaten.
+		const zeit = env.DB.prepare(
+			"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, release_id, synced_at) " +
+				"VALUES (?, 'x', ?, 3600, ?, '2026-12-01')",
+		);
+		for (let i = 0; i < LISTEN; i++) {
+			const plattform = plattformVon(i);
+			if (plattform === "PS4" || plattform === "PS5") anweisungen.push(zeit.bind(`BACKLOG${i}`, plattform, RELEASE_IDS[i]));
+		}
+		for (let i = 1; i <= 5; i++) anweisungen.push(zeit.bind(`BACKLOG-ZUSATZ${i}`, "PS5", zusaetzlich + i));
 		for (let i = 1; i <= 50; i++) anweisungen.push(todo.bind(releaseVon(i), i));
 		for (let i = 51; i <= 150; i++) anweisungen.push(backlog.bind(releaseVon(i)));
 		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
@@ -1207,7 +1221,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		}
 		const antwort = await SELF.fetch(`${B}/api/backlog-candidates`);
 		const k = (await antwort.json()) as { anzahl: number; kandidaten: Array<{ nurPlus: boolean }> };
-		expect(k.anzahl).toBe(30 + OHNE_LISTE);
+		expect(k.anzahl).toBe(30 - 5 + OHNE_LISTE);
 		expect(k.kandidaten.filter((x) => x.nurPlus)).toHaveLength(10);
 		// Die ganze Route (Kandidaten und Zahl der Abgelehnten), Nachtrag f1e-b.
 		const route = await routeGelesen("/api/backlog-candidates");
@@ -1215,7 +1229,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(route).toBeLessThan(3_200);
 
 		await env.DB.batch(
-			["plan_entry", "physical_copy", "digital_entitlement"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+			["plan_entry", "physical_copy", "digital_entitlement", "psn_played_title"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
 		);
 		await env.DB.prepare("DELETE FROM release WHERE id > ?").bind(zusaetzlich).run();
 	});
@@ -1857,7 +1871,33 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Abo, 07.11.2026) - sonst messen die beiden Plus-Unterabfragen nichts.
 		const plus = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'plus')");
 		for (let i = 2; i < RELEASES; i += 3) anweisungen.push(plus.bind(RELEASE_IDS[i]));
+		// Nachtrag f1n: Spielzeit wie in der Produktion (300 Titel, 07.12.2026) -
+		// an jedem zweiten Plus-Release auf PS4 und PS5, sonst misst die
+		// Spielzeit-Unterabfrage nichts. Ein Plus-Release ohne Liste, Disc, Kauf
+		// und Spielzeit faellt aus der Sammlung (`ausserSammlung`).
+		const zeit = env.DB.prepare(
+			"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, release_id, synced_at) " +
+				"VALUES (?, 'x', ?, 3600, ?, '2026-12-01')",
+		);
+		for (let i = 2; i < RELEASES; i += 3) {
+			const plattform = plattformVon(i);
+			if (i % 2 === 0 && (plattform === "PS4" || plattform === "PS5")) {
+				anweisungen.push(zeit.bind(`DASHBOARD${i}`, plattform, RELEASE_IDS[i]));
+			}
+		}
 		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
+		// Die Regel gibt es hier in JS und im Code in SQL, wie bei istUnbekannt:
+		// ohne Liste (Index ab LISTEN), keine Disc (i % 3 = 0), kein Kauf
+		// (i % 7 = 1), Plus (i % 3 = 2) und keine Spielzeit.
+		const ausserSammlung = Array.from({ length: RELEASES }, (_, i) => i).filter(
+			(i) =>
+				i >= LISTEN && i % 3 === 2 && i % 7 !== 1 &&
+				!(i % 2 === 0 && ["PS4", "PS5"].includes(plattformVon(i))),
+		).length;
+		// Liegt die Probe am falschen Pfad, bliebe alles gruen: Es muss
+		// ausgeblendete und gespielte Plus-Releases ohne Liste geben.
+		expect(ausserSammlung).toBeGreaterThan(0);
+		expect(ausserSammlung).toBeLessThan(20);
 		await env.DB.batch([
 			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (9001, 'Wunschspiel', 'wunschspiel')"),
 			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (9001, 9001, 'PS5')"),
@@ -1895,9 +1935,10 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(antwort.status).toBe(200);
 		const d = (await antwort.json()) as any;
 		// Die Releases rotieren ueber vier Plattformen; das Wunschrelease
-		// zaehlt nicht mit, obwohl es in der Tabelle steht.
-		expect(d.releases).toBe(RELEASES);
-		expect(d.plattformen.reduce((s: number, p: any) => s + p.releases, 0)).toBe(RELEASES);
+		// zaehlt nicht mit, obwohl es in der Tabelle steht, und die
+		// ungespielten Plus-Releases auch nicht (f1n).
+		expect(d.releases).toBe(RELEASES - ausserSammlung);
+		expect(d.plattformen.reduce((s: number, p: any) => s + p.releases, 0)).toBe(RELEASES - ausserSammlung);
 		// Jede fuenfte Liste traegt ein erspieltes Platin, alle kennen eines.
 		expect(d.trophaeen.platinErspielt).toBe(Math.floor(LISTEN / 5));
 		expect(d.trophaeen.platinMoeglich).toBe(LISTEN);
@@ -1906,6 +1947,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM physical_copy"),
 			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare("DELETE FROM psn_played_title"),
 			env.DB.prepare("DELETE FROM plan_entry"),
 			env.DB.prepare("DELETE FROM release WHERE id = 9001"),
 			env.DB.prepare("DELETE FROM game WHERE id = 9001"),
@@ -1968,7 +2010,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 	});
 
 	/**
-	 * Nachtrag 24d: die Wunsch-Pruefung in NUR_WUNSCH ueber den Release-Index.
+	 * Nachtrag 24d: die Wunsch-Pruefung in AUSSER_SAMMLUNG ueber den Release-Index.
 	 *
 	 * Bis 24d hatte dieser Bestand keine offenen Wuensche in Produktionsgroesse,
 	 * und SQLite nahm fuer `pe0.kind = 'wunsch' AND pe0.status = 'offen'`
@@ -2019,7 +2061,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			};
 			const sammlungZaehlung =
 				"SELECT COUNT(*) AS n FROM release r LEFT JOIN trophy_progress t ON t.release_id = r.id " +
-				`WHERE NOT ${NUR_WUNSCH_GEJOINT}`;
+				`WHERE NOT ${AUSSER_SAMMLUNG_GEJOINT}`;
 			for (const sql of [PLATTFORM_SQL, STATUS_SQL, SPIELE_SQL, sammlungZaehlung]) {
 				const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${erzwungen(sql)}`).all<{ detail: string }>();
 				const details = plan.results.map((z) => z.detail);

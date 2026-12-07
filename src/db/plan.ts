@@ -1,5 +1,6 @@
 import { quelleAusHerkunft } from "../domain/ereignis";
 import type { EventRepository, NeuesEreignis } from "./events";
+import { MIT_SPIELZEIT } from "./stats";
 
 export const PLAN_ARTEN = ["wunsch", "todo", "backlog", "kauf"] as const;
 export type PlanArt = (typeof PLAN_ARTEN)[number];
@@ -170,12 +171,16 @@ export const KAUF_KANDIDATEN =
  * Zeile "auf die Wunschliste" an. Kandidat heisst schon "im Besitz", also
  * bleibt bei 1 nur PS Plus. Berechnet, nicht gespeichert; zwei NOT EXISTS
  * ueber idx_physical_copy_release und idx_digital_release statt eines OR.
+ * Wer laut Sony Spielzeit hat, ist kein Kandidat (Nachtrag f1n) - dieselbe
+ * Bedingung wie fuer die Sammlung (MIT_SPIELZEIT), deshalb hier statt in der
+ * View, die sie als SQL nur abschreiben koennte.
  */
 export const BACKLOG_KANDIDATEN =
 	"SELECT k.game_id, k.title, k.cover_url, k.critic_score, g.user_score, k.release_id, k.platform, " +
 	"(NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = k.release_id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = k.release_id AND d.source <> 'plus')) AS nur_plus " +
-	"FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id ORDER BY k.title, k.platform";
+	`FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id WHERE NOT ${MIT_SPIELZEIT("k.release_id")} ` +
+	"ORDER BY k.title, k.platform";
 
 /** Die Auswahl einer Listenzeile; exportiert, damit test/lesekosten.spec.ts dieselbe Abfrage misst. */
 export const PLAN_AUSWAHL =

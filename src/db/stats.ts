@@ -26,11 +26,35 @@ import { HUELLE_SCHLUESSEL } from "./ownership";
  */
 
 /**
- * Ein Release, das nur einen Wunsch traegt, gehoert nicht zur Sammlung
- * (Abschnitt 3): keine Trophaeenliste, keine Disc, keine Berechtigung, aber
- * ein offener Wunsch. Die Bedingung steht EINMAL und hat zwei Fassungen, die
- * sich nur im ersten Glied unterscheiden: `NUR_WUNSCH` fuer Abfragen ohne
- * Join auf trophy_progress (Dashboard), `NUR_WUNSCH_GEJOINT` fuer die
+ * Spielzeit ueber 0 laut Sony (`psn_played_title`, 7.7) - die eine Haelfte von
+ * "gespielt" (Nachtrag f1n); die andere ist eine Trophaeenliste. Ein
+ * Index-Lookup ueber idx_played_release (Migration 0023). Steht EINMAL und
+ * gilt fuer die Sammlung (AUSSER_SAMMLUNG) und die Backlog-Kandidaten
+ * (BACKLOG_KANDIDATEN, `src/db/plan.ts`). Eine leere Spielzeit (PS3, Vita,
+ * nie gemeldet) ist keine Spielzeit.
+ */
+export const MIT_SPIELZEIT = (releaseId: string): string =>
+	`EXISTS (SELECT 1 FROM psn_played_title pp0 WHERE pp0.release_id = ${releaseId} AND pp0.play_duration_s > 0)`;
+
+/**
+ * Was NICHT zur Sammlung zaehlt (Abschnitt 3) - ein Release ohne
+ * Trophaeenliste und ohne Disc, das zudem eines von zwei ist:
+ *
+ * - **nur ein Wunsch** (Stufe 10): keine Berechtigung, aber ein offener Wunsch;
+ * - **nur PS Plus und nicht gespielt** (Nachtrag f1n): keine Berechtigung
+ *   ausser `plus` und keine Spielzeit (MIT_SPIELZEIT). Ohne Wunsch-Bedingung.
+ *
+ * Beide Faelle teilen "keine Berechtigung ausser plus"; was sie trennt, ist,
+ * ob ueberhaupt eine Berechtigung da ist - dann eine aus dem Abo. Deshalb ein
+ * CASE statt eines OR ueber zwei Faelle: Jede Unterabfrage laeuft hoechstens
+ * einmal, und keine liegt in einem OR (CLAUDE.md, Zeilenlesegrenze). SQLite
+ * wertet nur den gewaehlten Zweig aus. Die Reihenfolge der Glieder ist die
+ * der Kosten: Die meisten Releases haben eine Trophaeenliste, und das erste
+ * Glied beendet die Pruefung.
+ *
+ * Die Bedingung steht EINMAL und hat zwei Fassungen, die sich nur im ersten
+ * Glied unterscheiden: `AUSSER_SAMMLUNG` fuer Abfragen ohne Join auf
+ * trophy_progress (Dashboard), `AUSSER_SAMMLUNG_GEJOINT` fuer die
  * Sammlungsansicht, die trophy_progress schon als `t` joint. Sonst zaehlte das
  * Dashboard eine andere Sammlung als die Sammlungsansicht;
  * `test/stats-repo.spec.ts` haelt fest, dass beide dieselbe Menge ergeben.
@@ -52,23 +76,25 @@ import { HUELLE_SCHLUESSEL } from "./ownership";
  * des Tests sehen den Ausweg nicht. `test/lesekosten.spec.ts` prueft deshalb
  * den Plan mit erzwungenem idx_plan_offen (Nachtrag 24d).
  */
-const OHNE_BESITZ_MIT_WUNSCH =
+const OHNE_DISC_UND_KAUF =
 	"NOT EXISTS (SELECT 1 FROM physical_copy p0 WHERE p0.release_id = r.id) " +
-	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id) " +
-	"AND EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id " +
-	"AND +pe0.kind = 'wunsch' AND +pe0.status = 'offen')";
+	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d0 WHERE d0.release_id = r.id AND d0.source <> 'plus') " +
+	"AND CASE WHEN EXISTS (SELECT 1 FROM digital_entitlement d4 WHERE d4.release_id = r.id) " +
+	`THEN NOT ${MIT_SPIELZEIT("r.id")} ` +
+	"ELSE EXISTS (SELECT 1 FROM plan_entry pe0 WHERE pe0.release_id = r.id " +
+	"AND +pe0.kind = 'wunsch' AND +pe0.status = 'offen') END";
 
-export const NUR_WUNSCH =
-	`(NOT EXISTS (SELECT 1 FROM trophy_progress t0 WHERE t0.release_id = r.id) AND ${OHNE_BESITZ_MIT_WUNSCH})`;
+export const AUSSER_SAMMLUNG =
+	`(NOT EXISTS (SELECT 1 FROM trophy_progress t0 WHERE t0.release_id = r.id) AND ${OHNE_DISC_UND_KAUF})`;
 
 /** Dieselbe Bedingung fuer Abfragen mit `LEFT JOIN trophy_progress t` (GamesRepository). */
-export const NUR_WUNSCH_GEJOINT = `(t.release_id IS NULL AND ${OHNE_BESITZ_MIT_WUNSCH})`;
+export const AUSSER_SAMMLUNG_GEJOINT = `(t.release_id IS NULL AND ${OHNE_DISC_UND_KAUF})`;
 
 /**
  * Je Plattform. Jede Unterabfrage ist ein Index-Lookup ueber einen
  * Fremdschluessel (Migration 0008), kein Tabellenscan - und keine benutzt ein
  * OR ueber zwei Spalten, das SQLite auf idx_plan_offen ausweichen liesse
- * (gemessen in Stufe 15). Die Wunsch-Pruefung in NUR_WUNSCH tat es trotzdem,
+ * (gemessen in Stufe 15). Die Wunsch-Pruefung in AUSSER_SAMMLUNG tat es trotzdem,
  * ohne OR (Nachtrag 24d, siehe dort).
  */
 export const PLATTFORM_SQL =
@@ -84,14 +110,14 @@ export const PLATTFORM_SQL =
 	// den Fremdschluesselindex. Am 07.11.2026 waren das 159 der 215.
 	"SUM(EXISTS (SELECT 1 FROM digital_entitlement d2 WHERE d2.release_id = r.id AND d2.source = 'plus') " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d3 WHERE d3.release_id = r.id AND d3.source <> 'plus')) AS nur_plus " +
-	`FROM release r WHERE NOT ${NUR_WUNSCH} GROUP BY r.platform`;
+	`FROM release r WHERE NOT ${AUSSER_SAMMLUNG} GROUP BY r.platform`;
 
 /**
  * Discs je Plattform, als HUELLEN gezaehlt (Nachtrag f1h): Eine
  * Collection-Disc traegt an jedem ihrer Spiele ein Exemplar mit demselben
  * Code und ist trotzdem eine Disc im Regal (`HUELLE_SCHLUESSEL`). Bis f1h
  * stand hier "Releases mit Disc" in PLATTFORM_SQL - bei je Release genau einer
- * Disc dieselbe Zahl. Ein Release mit Disc gehoert nie zu NUR_WUNSCH, die
+ * Disc dieselbe Zahl. Ein Release mit Disc gehoert nie zu AUSSER_SAMMLUNG, die
  * Bedingung entfaellt deshalb. Ein Lauf ueber physical_copy, je Zeile ein
  * Primaerschluessel-Lookup auf release.
  */
@@ -103,7 +129,7 @@ export const HUELLEN_SQL =
 export const STATUS_SQL =
 	"SELECT COALESCE(ps.status, 'nicht_gespielt') AS status, COUNT(*) AS n " +
 	"FROM release r LEFT JOIN play_status ps ON ps.release_id = r.id " +
-	`WHERE NOT ${NUR_WUNSCH} GROUP BY 1`;
+	`WHERE NOT ${AUSSER_SAMMLUNG} GROUP BY 1`;
 
 /**
  * Trophaeen je Stufe - ueber ALLE Listen, ohne JOIN.
@@ -139,7 +165,7 @@ export const LISTEN_SQL =
  * gelesene Zeilen weniger). Ein Spiel ohne jedes Release zaehlt damit nicht
  * mit - das ist richtig, es hat nichts in der Sammlung.
  */
-export const SPIELE_SQL = `SELECT COUNT(DISTINCT r.game_id) AS n FROM release r WHERE NOT ${NUR_WUNSCH}`;
+export const SPIELE_SQL = `SELECT COUNT(DISTINCT r.game_id) AS n FROM release r WHERE NOT ${AUSSER_SAMMLUNG}`;
 
 /**
  * Das zuletzt GESPIELTE Spiel mit Platin - nicht das zuletzt erspielte.
