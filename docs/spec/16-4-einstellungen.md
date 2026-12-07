@@ -1,6 +1,6 @@
 ## 16. Umsetzungsreihenfolge – Einstellungen aufräumen (f1l), Store-Version wählen (20j-c) und höhere Fassung (20j-d)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d deployt am 06.12.2026** (Merge `8682017`; Produktion geprüft: Migration 0046 angewendet, Asset-Hash, Demo-Punkt an Resident Evil 2 ausgeblendet). Der erste Store-Lauf danach ist noch zu lesen – angesetzt 13:47/15:47 UTC, bis 17:18 nicht gestartet; GitHub startete am 04. und 05.12. erst um 21:30–22:45 UTC. **20j-e gebaut am 07.12.2026** (unten).
+Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Stand 06.12.2026: **f1l deployt am 05.12.2026** (Merge `98f461e`), **20j-c deployt am 06.12.2026** (Merge `a84a8d6`; Produktion geprüft: Far Cry 6 PS5 mit vier Fassungen in 0,9 s, Bild bei 360 px ohne Überstand; CPU der Route am 06.12.2026 an fünf Aufrufen 6, 6, 7, 8 und 12 ms, Standort DUS). **20j-d deployt am 06.12.2026** (Merge `8682017`; Produktion geprüft: Migration 0046 angewendet, Asset-Hash, Demo-Punkt an Resident Evil 2 ausgeblendet). Erster Store-Lauf danach am 06.12. um 21:29 UTC gelesen: 45 von 46 Wechseln wie vorhergesagt, 285 s ([Nacht zum 07.12.](16-2-naechte-5.md)). **20j-e deployt am 07.12.2026** (Merge `abaeb85`, unten).
 
 #### f1l – Einstellungen nach Prototyp (gebaut und deployt am 05.12.2026)
 
@@ -112,16 +112,18 @@ Ausblenden: genau ein Punkt (Resident Evil 2, PS4, 0,25 €).
 **Einzelabruf und erste Auflösung** lesen weiter nur die Produktseite (CPU: die Concept-Seite kostete die
 Fassungs-Route 6–12 ms, oben); eine höhere Fassung gilt dort erst ab dem nächsten Lauf der Action.
 
-#### 20j-e – Plattform aus `platforms` statt aus dem Präfix (gebaut am 07.12.2026, Entscheidung vom 06.12.2026)
+#### 20j-e – Plattform aus `platforms` statt aus dem Präfix (deployt am 07.12.2026, Merge `abaeb85`; Entscheidung vom 06.12.2026)
 
 Anlass: 8 von 11 `fremd` waren Cross-Gen-Käufe (gesehen an Resident Evil 2 PS4, vom Nutzer selbst so zugeordnet);
 Regel, Zahlen und Lesemenge in [7.4](07-4-store-produktwahl.md). `aufPlattform` nimmt `platforms`, Präfix nur als
 Rückfall; `plattformenSammeln` liest sie aus jedem Block – in `holeConcept` bis jedes Produkt welche hat (höchstens
 384 KB), in `FassungsSammler` als Bedingung von `vollstaendig()`. Die Gegenprobe der Region liest nur den
 Concept-Block. **Altbestand:** Die 7 PS4-Releases haben keine Produkt-Id und lösen sich im nächsten Store-Lauf neu
-auf – die Liste des ersten Laufs wird vorgelegt. **Nach dem Deploy messen:** Die erste Auflösung im Einzelabruf liest
-die Concept-Seite jetzt über den Concept-Block hinaus (vorher nur bis zu ihm, höchstens 256 KB); ihre CPU wird an der
-Telemetrie gemessen, nicht geschätzt (Fassungsroute bei 384 KB: 6–12 ms, oben).
+auf – die vorgelegte Liste (07.12.: je das Cross-Gen-Grundspiel) gegen den Lauf lesen. **Produktion (07.12.):**
+Fassungsroute *Resident Evil 7* (PS4) zeigt Grundspiel und Gold Edition statt nur der Demo; CPU der Route an 10 Aufrufen
+5–7 ms, je einmal 12 und 14, **ein Ausreißer 46 ms** (vorher 6–12 ms). **Offen:** die CPU der ersten Auflösung im
+Einzelabruf (liest jetzt über den Concept-Block hinaus, vorher höchstens 256 KB) – nicht nachstellbar ohne
+Nutzerdaten zu schreiben; gemessen wird am ersten Einzelabruf des Nutzers.
 
 #### 20j-c-b – Im Store suchen und Nicht im Store (deployt am 06.12.2026, Merge `0e50f7e`)
 

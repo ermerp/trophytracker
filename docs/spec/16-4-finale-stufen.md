@@ -13,7 +13,7 @@ Deshalb trägt Stufe 1 die Usability-Arbeit an den Arbeitsansichten mit, und Stu
 
 #### 1. Die Sammlung finalisieren
 
-Nächster Schritt (06.12.2026): f1l, 20j-c, 20j-d, 20j-c-b und f1e-b sind deployt; zuerst den ersten Store-Lauf nach 20j-d lesen, dann 20j-e bauen ([16-4-einstellungen.md](16-4-einstellungen.md)). Weiter mit dem Bestand: den Befund „2 gegen II“ und deutsche Namen lesend messen (Befunde in 16-4-einstellungen.md). Glocke am 06.12. bis auf die Backlog-Kandidaten leer; die arbeitet der Nutzer in der Anwendung ab. **Offen, klein:** `PlanRepository.anlegen` schreibt das Ereignis in einem zweiten Aufruf nach dem INSERT statt im selben Batch (gegen 8.5, Befund vom 06.12.2026, betrifft jeden Weg über `POST /api/plans`); diese Datei liegt über 15 KB und ist aufzuteilen.
+Nächster Schritt (07.12.2026): f1l, 20j-c, 20j-d, 20j-c-b, f1e-b und 20j-e sind deployt ([16-4-einstellungen.md](16-4-einstellungen.md)); den ersten Store-Lauf nach 20j-e lesen, dann die Nachträge **f1m, f1n, f1o** ([16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md), dort auch die kleinen offenen Punkte). Danach den Befund „2 gegen II“ und deutsche Namen lesend messen (Befunde in 16-4-einstellungen.md).
 
 Alles erfassen, was fehlt – per Barcode oder von Hand (Stand 02.10.2026: 53 Discs erfasst) –, die restlichen **neun** Wunschlisten importieren (2019 bis 2026 und `Spiele.txt`, rund 274 Titelzeilen; bis 27.11.2026 stand hier „zehn von dreizehn", gezählt sind am 27.11. neun Dateien neben den drei importierten), und die Datensätze gemeinsam durchgehen.
 
