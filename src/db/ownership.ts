@@ -33,6 +33,10 @@ export type DigitalEntitlementZeile = {
 	source: DigitaleQuelle;
 	acquired_at: string | null;
 	herkunft: "nutzer" | "psn";
+	/** Plattform, die derselbe Kauf zusaetzlich abdeckt (Nachtrag f1o, Migration 0049); null: keine erkannt. */
+	auch_plattform: string | null;
+	/** Plattform, fuer die der Nutzer den Vermerk abgelehnt hat (f1o); der Lauf setzt sie nicht wieder. */
+	auch_plattform_nein: string | null;
 };
 
 /** Spaltenname je Feld - die einzige Stelle, an der Feldnamen zu SQL werden. */
@@ -185,7 +189,7 @@ export class OwnershipRepository {
 				.bind(gameId),
 			this.db
 				.prepare(
-					"SELECT id, release_id, source, acquired_at, herkunft FROM digital_entitlement " +
+					"SELECT id, release_id, source, acquired_at, herkunft, auch_plattform, auch_plattform_nein FROM digital_entitlement " +
 						"WHERE release_id IN (SELECT id FROM release WHERE game_id = ?) ORDER BY id",
 				)
 				.bind(gameId),

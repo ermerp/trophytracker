@@ -24,7 +24,7 @@ import { ListenTafel } from './ListenTafel'
 import { ReleaseKarte } from './ReleaseKarte'
 import { SpielMenue } from './SpielMenue'
 import { TitelFeld } from './TitelFeld'
-import type { Release, Spiel } from './typen'
+import type { Digital, Release, Spiel, VermerkStand } from './typen'
 
 /**
  * Spieldetail (Use Cases 1, 2, 7), neu gebaut in Stufe 19c.
@@ -70,6 +70,8 @@ export function Spieldetail() {
   const [listen, setListen] = useState(false)
   // Nach dem Umhängen (f1m): der Eintrag und seine alte Art samt Stelle, für „Rückgängig".
   const [zurueck, setZurueck] = useState<{ planId: number; u: Umgehaengt } | null>(null)
+  // Nach „gilt nicht für …" (f1o): der Kauf und beide Werte von vorher, für „Rückgängig".
+  const [vermerkZurueck, setVermerkZurueck] = useState<{ id: number; vorher: VermerkStand } | null>(null)
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -101,6 +103,7 @@ export function Spieldetail() {
     setLaeuft(true)
     setMeldung(null)
     setZurueck(null)
+    setVermerkZurueck(null)
     try {
       await aktion()
       if (erfolg) setMeldung(erfolg)
@@ -168,6 +171,34 @@ export function Spieldetail() {
       }
       setMeldung(`Auf ${PLAN_ARTTEXT[art]} gesetzt.`)
     })
+  }
+
+  /**
+   * Cross-Gen-Vermerk ablehnen (Nachtrag f1o, 7.7): Der Worker merkt sich
+   * die Ablehnung, der Wochenlauf setzt den Vermerk nicht wieder. „Rückgängig"
+   * schickt beide Werte von vorher zurück – auch eine Ablehnung, die diese
+   * Aktion überschrieben hat.
+   */
+  function vermerkAblehnen(kauf: Digital) {
+    if (!kauf.auchPlattform) return
+    const plattform = kauf.auchPlattform
+    return tue(async () => {
+      const a = await anfrage<{ vorher: VermerkStand }>(`/api/digital-entitlements/${kauf.id}/auch-plattform`, {
+        methode: 'PUT',
+        koerper: { auchPlattform: null, auchPlattformNein: plattform },
+      })
+      setVermerkZurueck({ id: kauf.id, vorher: a.vorher })
+      setMeldung(`Der Kauf gilt nicht für ${plattform}.`)
+    })
+  }
+
+  function vermerkRueckgaengig() {
+    if (!vermerkZurueck) return
+    const z = vermerkZurueck
+    return tue(
+      () => anfrage(`/api/digital-entitlements/${z.id}/auch-plattform`, { methode: 'PUT', koerper: z.vorher }),
+      'Vermerk wiederhergestellt.',
+    )
   }
 
   function umhaengenRueckgaengig() {
@@ -386,6 +417,12 @@ export function Spieldetail() {
                 <button type="button" disabled={laeuft} onClick={() => void umhaengenRueckgaengig()}>Rückgängig</button>
               </>
             )}
+            {vermerkZurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void vermerkRueckgaengig()}>Rückgängig</button>
+              </>
+            )}
           </p>
         )}
 
@@ -419,6 +456,7 @@ export function Spieldetail() {
               erfassen={erfassen}
               onLoeschen={() => releaseLoeschen(r)}
               onGeaendert={() => void laden()}
+              onVermerkAblehnen={(kauf) => void vermerkAblehnen(kauf)}
             />
           ))}
 

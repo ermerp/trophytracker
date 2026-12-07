@@ -32,7 +32,19 @@ export type Exemplar = {
   gleicheHuelle?: Array<{ spielId: number; titel: string; plattform: string }>
 }
 
-export type Digital = { id: number; quelle: Quelle; erworbenAm: string | null; herkunft: 'nutzer' | 'psn' }
+export type Digital = {
+  id: number
+  quelle: Quelle
+  erworbenAm: string | null
+  herkunft: 'nutzer' | 'psn'
+  /** Plattform, die derselbe Kauf zusätzlich abdeckt (Nachtrag f1o); null: keine erkannt. */
+  auchPlattform: string | null
+  /** Vom Nutzer abgelehnt („gilt nicht für …"); der Wochenlauf setzt sie nicht wieder. */
+  auchPlattformNein: string | null
+}
+
+/** Beide Werte eines Cross-Gen-Vermerks (f1o) – so schickt „Rückgängig" den Stand von vorher zurück. */
+export type VermerkStand = { auchPlattform: string | null; auchPlattformNein: string | null }
 
 /** Spielzeit aus PSN (7.7); alle Felder können fehlen – PS3 und Vita liefern keine. */
 export type Spielzeit = {

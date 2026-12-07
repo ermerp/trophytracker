@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	absteigendNachLetztemSpiel,
 	dauerInSekunden,
+	plattformDesProdukts,
 	plattformAusKategorie,
 	spielzeitText,
 	spitzeReichtWeiter,
@@ -12,6 +13,34 @@ import { spielzeitAnlass, spielzeitRundeAus, VOLLLAUF_FRIST_TAGE, zuordnungFaell
  * Spielzeit und Plattform aus der PSN-Antwort (7.7, Stufe 18c). Die Formen
  * stammen aus der Messung gegen das echte Konto am 21.09.2026.
  */
+
+describe("plattformDesProdukts (Nachtrag f1o)", () => {
+	// Erfundene Ids in der Form, die Sony liefert.
+	it("liest die gemessenen Praefixe im zweiten Segment", () => {
+		expect(plattformDesProdukts("EP0000-PPSA00001_00-ERFUNDENBETA0000")).toBe("PS5");
+		expect(plattformDesProdukts("EP0000-CUSA00001_00-ERFUNDEN")).toBe("PS4");
+		expect(plattformDesProdukts("UP0000-ppsa00002_00-ERFUNDEN")).toBe("PS5");
+		expect(plattformDesProdukts("  EP0000-cusa00003_00-ERFUNDEN  ")).toBe("PS4");
+	});
+
+	it("ungemessene Praefixe sind keine Aussage - auch nicht fuer PS3 und Vita", () => {
+		expect(plattformDesProdukts("EP0000-NPEB00001_00-ERFUNDEN")).toBeNull();
+		expect(plattformDesProdukts("EP0000-PCSB00001_00-ERFUNDEN")).toBeNull();
+		expect(plattformDesProdukts("EP0000-XPPSA0001_00-ERFUNDEN")).toBeNull();
+	});
+
+	it("sucht nur im zweiten Segment", () => {
+		expect(plattformDesProdukts("PPSA00001_00-NPEB00001_00-ERFUNDEN")).toBeNull();
+		expect(plattformDesProdukts("EP0000-NPEB00001_00-PPSA00001")).toBeNull();
+	});
+
+	it("ohne Id oder ohne zweites Segment: keine Aussage", () => {
+		expect(plattformDesProdukts(null)).toBeNull();
+		expect(plattformDesProdukts(undefined)).toBeNull();
+		expect(plattformDesProdukts("")).toBeNull();
+		expect(plattformDesProdukts("PPSA00001_00")).toBeNull();
+	});
+});
 
 describe("dauerInSekunden", () => {
 	it("liest die gemessenen Formen", () => {

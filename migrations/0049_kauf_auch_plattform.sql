@@ -1,0 +1,53 @@
+-- Migration 0049: Cross-Gen-Kauf am vorhandenen Release (Nachtrag f1o, Abschnitt 7.7)
+--
+-- Sony meldet einen Cross-Gen-Kauf je Plattform. Seit f1o gilt eine
+-- Kaufmeldung fuer Plattform X als erfasst, wenn ihr Produkt laut Praefix zu
+-- einer anderen Plattform Y gehoert, es auf X kein eindeutiges Release gibt
+-- und das eine Release auf Y den Kauf schon hat (Entscheidungen des Nutzers
+-- vom 07.12.2026) - kein Eintrag unter "Kaeufe ohne Spiel", kein zweites
+-- Release. Was der Lauf dabei erkannt hat, merkt er sich HIER: am Kauf von Y
+-- steht X (`auch_plattform`). NULL heisst: keine erkannt.
+--
+-- `auch_plattform_nein` ist die Ruecknahme des Nutzers ("gilt nicht fuer X"
+-- im Spieldetail): Der Lauf liest sie im selben Lookup, mit dem er den Kauf
+-- findet (`releasesNachSchluesseln` mit `mitKauf`), und setzt den Vermerk fuer
+-- X dann nicht wieder - die Meldung bleibt ein Kauf ohne Spiel und laesst sich
+-- dort als eigenes Release uebernehmen. Eine eigene Spalte statt eines
+-- dritten Werts in `auch_plattform`, weil beides zugleich gelten kann
+-- (abgelehnt fuer PS4, erkannt fuer eine andere) und das Rueckgaengig beide
+-- Werte genau wiederherstellen muss.
+--
+-- **Warum an `digital_entitlement` und nicht anderswo:**
+-- - Die Aussage gilt dem Kauf, nicht dem Release: An `release` stuende sie
+--   auch ohne Kauf da, und eine Disc deckt keine zweite Plattform ab.
+-- - `psn_purchase_open` faellt aus: abgeleitet, nicht in der Sicherung
+--   (NICHT_EXPORTIERT), und ihre Zeilen verschwinden, wenn Sony den Kauf
+--   nicht mehr nennt. `digital_entitlement` steht in EXPORT_TABELLEN, und ein
+--   `kauf` verfaellt nicht (7.7) - die Angabe lebt so lange wie der Kauf.
+-- - Eine eigene Tabelle waere fuer eine Angabe je Kauf ein Join mehr.
+--
+-- Die Kaufliste fragt je Kandidat "Kauf da, und welche Plattform abgelehnt?"
+-- in EINEM Lookup ueber UNIQUE(release_id, source) (`releasesNachSchluesseln`
+-- mit `mitKauf`); ein eigener Index ist nicht noetig. Gemessen 07.12.2026 an
+-- der Kaufliste-Seite aus test/lesekosten.spec.ts: gelesen wie auf `main`
+-- (650 und 520); ein deckender Index haette nur Schreibungen gekostet, ein
+-- Teilindex als zweiter Lookup +75.
+--
+-- **Keine der beiden Spalten traegt einen CHECK** - gemessen, nicht
+-- vermutet: Mit einem CHECK an einer per ADD COLUMN angefuegten Spalte las
+-- die Kaufliste-Seite aus test/lesekosten.spec.ts lokal je Lauf rund 50
+-- Zeilen mehr (650 -> 702 und 520 -> 572 gegen `main`, je CHECK-Spalte
+-- wieder +50), ohne CHECK genau so viele wie vorher. Die erlaubten Werte
+-- haelt der Code: Der Lauf schreibt nur eine der vier Plattformen
+-- (`PLATTFORMEN` in src/sync/besitz.ts), die Route PUT
+-- /api/digital-entitlements/:id/auch-plattform nur diese oder null. Die
+-- Regel gilt fuer jede Kombination; gemessen sind heute nur die Praefixe von
+-- PS4 und PS5 (`PRODUKT_PRAEFIXE` in src/domain/psn-besitz.ts).
+--
+-- Nur ADD COLUMN, keine Daten: abwaertskompatibel, der
+-- alte Worker liest und schreibt die Spalte nicht. Die Views auf
+-- digital_entitlement nennen ihre Spalten (v_backlog_kandidaten fragt nur
+-- EXISTS), und der Export nimmt neue Spalten bestehender Tabellen von selbst
+-- mit (`SELECT *` in src/db/export.ts).
+ALTER TABLE digital_entitlement ADD COLUMN auch_plattform TEXT;
+ALTER TABLE digital_entitlement ADD COLUMN auch_plattform_nein TEXT;

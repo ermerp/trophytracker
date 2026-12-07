@@ -23,6 +23,7 @@ PATCH  /api/physical-copies/:id
 DELETE /api/physical-copies/:id
 POST   /api/digital-entitlements       dito absichtenErledigt, aufListe
 DELETE /api/digital-entitlements/:id
+PUT    /api/digital-entitlements/:id/auch-plattform   Cross-Gen-Vermerk am Kauf (f1o, 7.7): { auchPlattform, auchPlattformNein }, beide Pflicht, Antwort mit vorher
 
 PUT    /api/releases/:id/play-status  Use Case 2: Body { status, begonnenAm?, beendetAm?, bewertung?, notiz? }; gilt als Durchsicht (8.1); koppelt To-Do/Backlog (5.5), Antwort mit eintragAngelegt, eintraegeErledigt
 PATCH  /api/releases/:id/play-status  Body { status } – nur der Status, Datum/Bewertung/Notiz bleiben; koppelt und stempelt wie PUT

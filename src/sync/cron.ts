@@ -1018,6 +1018,8 @@ export function cronLogzeile(e: CronErgebnis): string {
 		// Warum die Kaufliste lief: `woche` oder `neu` (Stufe 18t).
 		if (e.besitz.lauf) teile.push(`lauf=${e.besitz.lauf}`);
 		if (e.besitz.erledigt) teile.push(`erledigt=${e.besitz.erledigt}`);
+		// Cross-Gen-Kaeufe der Seite (Nachtrag f1o) - der Pruefstein der Vermutung.
+		if (e.besitz.auchPlattform) teile.push(`auchplattform=${e.besitz.auchPlattform}`);
 		if (e.besitz.meldung) teile.push(`meldung="${e.besitz.meldung}"`);
 	}
 	if (e.auffrischen) {

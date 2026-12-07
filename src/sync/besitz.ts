@@ -1,6 +1,6 @@
 import type { Repositories } from "../db";
 import type { GespielterTitel, OffenerKauf } from "../db/besitz";
-import { absteigendNachLetztemSpiel, dauerInSekunden, plattformAusKategorie, spitzeReichtWeiter } from "../domain/psn-besitz";
+import { absteigendNachLetztemSpiel, dauerInSekunden, plattformAusKategorie, plattformDesProdukts, spitzeReichtWeiter } from "../domain/psn-besitz";
 import { titelSchluessel } from "../domain/titel";
 import { PsnAbrufError, PsnAuthError, type PsnClient } from "../psn/client";
 
@@ -93,6 +93,12 @@ export type BesitzErgebnis = {
 	 */
 	gemerkt: number;
 	mitKonzept: number;
+	/**
+	 * Kaufmeldungen der Seite, die als Cross-Gen-Kauf am Release der
+	 * Produktplattform gelten (Nachtrag f1o) - gleich, ob der Vermerk dort
+	 * neu ist.
+	 */
+	auchPlattform: number;
 	weiter: boolean;
 	meldung?: string;
 	/** Warum der Lauf laeuft (Stufe 18t) - nur aus `besitzLauf`. */
@@ -287,20 +293,27 @@ export async function besitzSchritt(
 		// Platz in der Sammlung: beides bleibt liegen wie bisher.
 		const merken: OffenerKauf[] = [];
 		const treffer: Array<{ entitlementId: string; platform: string }> = [];
+		// Kaeufe, deren Produkt zu einer ANDEREN Plattform gehoert, ohne
+		// eindeutiges Release auf der eigenen (Nachtrag f1o) - entschieden wird
+		// erst nach der Schleife, wenn alle Kaeufe der Seite bekannt sind.
+		const crossGen: Array<{ kauf: OffenerKauf; schluessel: string; produkt: string }> = [];
 		for (const { e, plattform, schluessel } of gueltig) {
 			const passend = (kandidaten.get(schluessel) ?? []).filter((k) => k.platform === plattform);
 			const entitlementId = kennung(e.entitlementId);
 			if (e.subscriptionService === "NONE" && entitlementId !== null && PLATTFORMEN.has(plattform)) {
+				const kauf: OffenerKauf = {
+					entitlementId,
+					platform: plattform,
+					titel: e.name!,
+					productId: kennung(e.productId),
+					conceptId: kennung(e.conceptId),
+					titleId: kennung(e.titleId),
+				};
+				// Ein ungemessenes Praefix ist keine Aussage (`null`): wie bis f1o.
+				const produkt = plattformDesProdukts(kauf.productId);
 				if (passend.length === 1) treffer.push({ entitlementId, platform: plattform });
-				else
-					merken.push({
-						entitlementId,
-						platform: plattform,
-						titel: e.name!,
-						productId: kennung(e.productId),
-						conceptId: kennung(e.conceptId),
-						titleId: kennung(e.titleId),
-					});
+				else if (produkt !== null && produkt !== plattform) crossGen.push({ kauf, schluessel, produkt });
+				else merken.push(kauf);
 			}
 			if (passend.length !== 1) continue;
 			const { id, hatKauf } = passend[0];
@@ -316,6 +329,28 @@ export async function besitzSchritt(
 		// Kauf auf DERSELBEN Seite zaehlt; bis 18k-b hing das an der
 		// Reihenfolge der Eintraege.
 		const gekauft = new Set(kaufNeu);
+		// Cross-Gen-Kauf (Nachtrag f1o, Entscheidungen des Nutzers vom
+		// 07.12.2026): Sony meldet ihn je Plattform. Eine Meldung fuer X mit
+		// einem Produkt von Y gilt als erfasst, wenn der Schluessel GENAU EIN
+		// Release auf Y hat und das den Kauf traegt - aus der Datenbank
+		// (`hatKauf`, auch von frueheren Seiten des Laufs) oder von dieser
+		// Seite (`gekauft`) - und der Nutzer "gilt nicht fuer X" dort nicht
+		// gesagt hat (`kaufNicht`, gelesen im selben Lookup). Dann: kein
+		// offener Kauf, kein neues Release, am Kauf von Y der Vermerk X. Ein
+		// Kauf auf einer SPAETEREN Seite zaehlt nicht - das kostete einen
+		// D1-Aufruf; der naechste Lauf holt es nach. Sonst bleibt die Meldung
+		// gemerkt wie bis f1o. Kein Ausweg fuer Betas.
+		const vermerke: Array<{ releaseId: number; plattform: string }> = [];
+		for (const { kauf, schluessel, produkt } of crossGen) {
+			const ziel = (kandidaten.get(schluessel) ?? []).filter((k) => k.platform === produkt);
+			const z = ziel.length === 1 ? ziel[0] : null;
+			if (z !== null && (z.hatKauf === true || gekauft.has(z.id)) && z.kaufNicht !== kauf.platform) {
+				treffer.push({ entitlementId: kauf.entitlementId, platform: kauf.platform });
+				vermerke.push({ releaseId: z.id, plattform: kauf.platform });
+			} else {
+				merken.push(kauf);
+			}
+		}
 		// Aufgeraeumt wird nur am Ende eines vollstaendigen Laufs: alle Seiten
 		// bis zur Gesamtzahl geholt, und die ist nicht null. Eine leere oder
 		// vorzeitig endende Antwort ist kein Beweis, dass Kaeufe fort sind -
@@ -327,12 +362,16 @@ export async function besitzSchritt(
 				kauf: kaufNeu,
 				plus: plusNeu.filter((p) => !p.hatKauf && !gekauft.has(p.id)).map((p) => p.id),
 			},
-			repos.besitz.offeneKaeufeAnweisungen({
-				merken,
-				treffer,
-				jetzt: optionen.jetzt ?? zeitpunkt(),
-				...(aufraeumen ? { ungesehenVor: optionen.begonnen } : {}),
-			}),
+			[
+				// Hinter den Berechtigungen: Ein Kauf derselben Seite steht dann.
+				...repos.besitz.auchPlattformAnweisungen(vermerke),
+				...repos.besitz.offeneKaeufeAnweisungen({
+					merken,
+					treffer,
+					jetzt: optionen.jetzt ?? zeitpunkt(),
+					...(aufraeumen ? { ungesehenVor: optionen.begonnen } : {}),
+				}),
+			],
 		);
 
 		// Ein erkannter Kauf erledigt offene Kauf- und Wunscheintraege NUR,
@@ -357,7 +396,18 @@ export async function besitzSchritt(
 
 		const gemerkt = new Set(merken.map((k) => `${k.entitlementId} ${k.platform}`)).size;
 		const mitKonzept = new Set(merken.filter((k) => k.conceptId !== null).map((k) => `${k.entitlementId} ${k.platform}`)).size;
-		return { status: "erfolg", geholt: eintraege.length, kauf, plus, erledigt, entfallen, gemerkt, mitKonzept, weiter };
+		return {
+			status: "erfolg",
+			geholt: eintraege.length,
+			kauf,
+			plus,
+			erledigt,
+			entfallen,
+			gemerkt,
+			mitKonzept,
+			auchPlattform: vermerke.length,
+			weiter,
+		};
 	} catch (fehler) {
 		return {
 			status: "fehler",
@@ -368,6 +418,7 @@ export async function besitzSchritt(
 			entfallen: 0,
 			gemerkt: 0,
 			mitKonzept: 0,
+			auchPlattform: 0,
 			weiter: false,
 			meldung: meldungFuer(fehler),
 		};

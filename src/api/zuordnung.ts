@@ -596,7 +596,17 @@ export const gameRoutes = new Hono<AppEnv>()
 					})),
 				digital: besitz.digital
 					.filter((d) => d.release_id === r.id)
-					.map((d) => ({ id: d.id, quelle: d.source, erworbenAm: d.acquired_at, herkunft: d.herkunft })),
+					// `auchPlattform` (Nachtrag f1o): Plattform, die derselbe Kauf
+					// zusaetzlich abdeckt, null heisst keine erkannt;
+					// `auchPlattformNein`: vom Nutzer abgelehnt.
+					.map((d) => ({
+						id: d.id,
+						quelle: d.source,
+						erworbenAm: d.acquired_at,
+						herkunft: d.herkunft,
+						auchPlattform: d.auch_plattform,
+						auchPlattformNein: d.auch_plattform_nein,
+					})),
 				// Spielzeit aus PSN (7.7, Stufe 18c). null heisst "unbekannt" -
 				// PS3 und Vita liefern grundsaetzlich keine.
 				spielzeit: spielzeiten.get(r.id) ?? null,

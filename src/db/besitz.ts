@@ -277,6 +277,100 @@ export class BesitzRepository {
 	}
 
 	/**
+	 * Cross-Gen-Kauf (Nachtrag f1o, 7.7): am Kauf dieser Releases vermerken,
+	 * welche Plattform er zusaetzlich abdeckt - als Anweisungen fuer den
+	 * Schreib-Batch der Kaufliste-Seite, kein eigener D1-Aufruf.
+	 *
+	 * Die Vermerke gehen als EIN JSON-Wert hinein (`json_each`, wie
+	 * `spielzeitZuordnen`): zwei Anweisungen, gleich wie viele Vermerke und
+	 * Plattformen - D1 erlaubt 100 Binds je Statement. In dieser Reihenfolge:
+	 * das Protokoll (`berechtigung_geaendert`, Quelle 'sync', Anlass 'psn') mit
+	 * DERSELBEN Bedingung wie das UPDATE, davor (8.5), dann das UPDATE.
+	 *
+	 * Die Bedingung: `kauf`-Zeile, `auch_plattform IS NULL` (ein gesetzter
+	 * Vermerk schreibt kein zweites Ereignis, ein anderer Wert wird nie
+	 * ueberschrieben) und `auch_plattform_nein` nicht diese Plattform - die
+	 * Ablehnung des Nutzers haelt, auch wenn sie zwischen Lese- und
+	 * Schreib-Batch kam. Gesetzt wird an jeder `kauf`-Zeile, gleich welcher
+	 * Herkunft; Quelle, Herkunft und Datum der Zeile bleiben unberuehrt.
+	 *
+	 * Der Aufrufer haengt sie HINTER die Berechtigungen: Ein Kauf, den
+	 * dieselbe Seite erst anlegt, steht dann schon da. Je Release zaehlt der
+	 * erste Vermerk.
+	 */
+	auchPlattformAnweisungen(vermerke: ReadonlyArray<{ releaseId: number; plattform: string }>): D1PreparedStatement[] {
+		if (vermerke.length === 0) return [];
+		const je = new Map<number, string>();
+		for (const v of vermerke) if (!je.has(v.releaseId)) je.set(v.releaseId, v.plattform);
+		const json = JSON.stringify([...je].map(([r, p]) => ({ r, p })));
+		const bedingung =
+			"d.release_id = json_extract(j.value, '$.r') AND d.source = 'kauf' AND d.auch_plattform IS NULL " +
+			"AND d.auch_plattform_nein IS NOT json_extract(j.value, '$.p')";
+		return [
+			this.events.insertSelect(
+				"SELECT 'sync', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_geaendert', 'auch_plattform', NULL, " +
+					"json_extract(j.value, '$.p'), 'psn' " +
+					`FROM json_each(?) j JOIN digital_entitlement d ON ${bedingung} ` +
+					"JOIN release r ON r.id = d.release_id JOIN game g ON g.id = r.game_id",
+				json,
+			),
+			this.db
+				.prepare(
+					"UPDATE digital_entitlement AS d SET auch_plattform = json_extract(j.value, '$.p') FROM json_each(?) j " +
+						`WHERE ${bedingung}`,
+				)
+				.bind(json),
+		];
+	}
+
+	/**
+	 * Den Cross-Gen-Vermerk eines Kaufs von Hand setzen (Nachtrag f1o):
+	 * "gilt nicht fuer X" und sein Rueckgaengig. Beide Spalten auf einmal,
+	 * damit das Rueckgaengig den Stand VOR der Aktion vollstaendig herstellt -
+	 * auch eine Ablehnung, die die Aktion ueberschrieben hat.
+	 *
+	 * Ein Batch, in dieser Reihenfolge: je Spalte das Protokoll
+	 * (`berechtigung_geaendert`, Quelle 'nutzer') per `INSERT … SELECT` mit
+	 * dem alten Wert aus der Zeile und der Bedingung "aendert sich", davor -
+	 * bei Gleichheit kein Ereignis (8.5); `auch_plattform_nein` nur, wenn
+	 * `auch_plattform` gleich bleibt, sonst stuenden fuer einen Handgriff zwei
+	 * Saetze da. Dann das UPDATE. Scheitert eine Anweisung, steht nichts.
+	 * Nur an einer `kauf`-Zeile; Rueckgabe `null`, wenn es die nicht gibt.
+	 */
+	async auchPlattformSetzen(
+		berechtigungId: number,
+		neu: { auchPlattform: string | null; auchPlattformNein: string | null },
+	): Promise<{ vorher: { auchPlattform: string | null; auchPlattformNein: string | null } } | null> {
+		const zeile = "FROM digital_entitlement d JOIN release r ON r.id = d.release_id JOIN game g ON g.id = r.game_id WHERE d.id = ? AND d.source = 'kauf'";
+		const [vorher, , , geaendert] = await this.db.batch([
+			this.db
+				.prepare("SELECT auch_plattform, auch_plattform_nein FROM digital_entitlement WHERE id = ? AND source = 'kauf'")
+				.bind(berechtigungId),
+			this.events.insertSelect(
+				"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_geaendert', 'auch_plattform', " +
+					`d.auch_plattform, ?, NULL ${zeile} AND d.auch_plattform IS NOT ?`,
+				neu.auchPlattform,
+				berechtigungId,
+				neu.auchPlattform,
+			),
+			this.events.insertSelect(
+				"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'berechtigung_geaendert', 'auch_plattform_nein', " +
+					`d.auch_plattform_nein, ?, NULL ${zeile} AND d.auch_plattform IS ? AND d.auch_plattform_nein IS NOT ?`,
+				neu.auchPlattformNein,
+				berechtigungId,
+				neu.auchPlattform,
+				neu.auchPlattformNein,
+			),
+			this.db
+				.prepare("UPDATE digital_entitlement SET auch_plattform = ?, auch_plattform_nein = ? WHERE id = ? AND source = 'kauf'")
+				.bind(neu.auchPlattform, neu.auchPlattformNein, berechtigungId),
+		]);
+		const alt = zeilen<{ auch_plattform: string | null; auch_plattform_nein: string | null }>(vorher)[0];
+		if (!alt || (geaendert.meta.changes ?? 0) === 0) return null;
+		return { vorher: { auchPlattform: alt.auch_plattform, auchPlattformNein: alt.auch_plattform_nein } };
+	}
+
+	/**
 	 * Die offenen Kaeufe einer Kaufliste-Seite als Anweisungen fuer deren
 	 * Schreib-Batch (Stufe 18t, 7.7). Kein Ereignis im Protokoll: Hier aendert
 	 * sich keine Bewertung, keine Liste und kein Besitz, nur was Sony gerade

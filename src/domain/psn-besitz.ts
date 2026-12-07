@@ -102,3 +102,43 @@ export function spitzeReichtWeiter(titel: ReadonlyArray<{ lastPlayedDateTime?: s
 	});
 	return zeiten.length > 0 && Math.min(...zeiten) >= Date.parse(bis);
 }
+
+/**
+ * Die Titel-Id-Praefixe, deren Plattform gegen echte Daten gemessen ist
+ * (Nachtrag f1o, 7.7). Gemessen am 07.12.2026 in `release.psn_product_id`:
+ * PS4 105-mal `CUSA` (dazu 4-mal `PPSA`, Cross-Gen-Kaeufe und Store-Fassungen),
+ * PS5 165-mal `PPSA`.
+ *
+ * **PS3 und Vita fehlen mit Absicht** - dort gab es 0 Produkt-Ids, also
+ * nichts zu messen. Ihre Praefixe kommen erst dazu, wenn eine echte
+ * Kaufmeldung sie zeigt; nicht aus allgemeinem Wissen (offen, 7.7).
+ */
+export const PRODUKT_PRAEFIXE: Readonly<Record<string, "PS4" | "PS5">> = {
+	CUSA: "PS4",
+	PPSA: "PS5",
+};
+
+/**
+ * Zu welcher Plattform gehoert dieses Produkt? (Nachtrag f1o, 7.7)
+ *
+ * Sonys Produkt-Id hat die Form `EP0002-PPSA05264_00-RENEGDBETAPS5000`:
+ * Anbieter, dann die Titel-Id, dann eine freie Kennung. Entscheidend sind die
+ * ersten vier Zeichen der Titel-Id, nachgeschlagen in PRODUKT_PRAEFIXE.
+ *
+ * `null` heisst **keine Aussage**: ohne Id, ohne zweites Segment oder ein
+ * Praefix, das nicht gemessen ist. Der Aufrufer behandelt die Meldung dann
+ * wie vor f1o - ein unbekanntes Praefix ist nie "eine andere Plattform".
+ *
+ * Dass ein fremdes Praefix einen Cross-Gen-Kauf bedeutet, ist **eine
+ * Vermutung, gestuetzt auf zwei Faelle** (07.12.2026: zwei PS4-Meldungen mit
+ * PS5-Produkt, alle 47 uebrigen gemerkten PS4-Kaeufe mit `CUSA`). Der
+ * Wochenlauf vom 13./14.12.2026 ist der erste Pruefstein.
+ *
+ * Gross- und Kleinschreibung zaehlen nicht, Leerraum am Rand auch nicht.
+ */
+export function plattformDesProdukts(productId: string | null | undefined): "PS4" | "PS5" | null {
+	if (typeof productId !== "string") return null;
+	const teile = productId.trim().split("-");
+	if (teile.length < 2) return null;
+	return PRODUKT_PRAEFIXE[teile[1].slice(0, 4).toUpperCase()] ?? null;
+}
