@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 257 | 09.12.2026 | **Abschluss 09.12. (zweite Session):** f1r deployt (Merge `2405030`) und geprüft (Migration 0050, Route, Plan über den Primärschlüssel, Bilder mit Saira); Einlesen erst nach der Nachprüfung der 59 schwachen Fälle (16.4) |
 | 256 | 09.12.2026 | **Nachtrag f1r:** Blindmessung (0–1 von 20 belegten Discs als „keine Disc“), Recherche-Hinweise zur Disc-Fassung einlesbar unter „Disc unklar“ (Migration 0050 `disc_hinweis`, Variante A, Rückgängig, nicht in der Sicherung); Recherche der 141 vorläufig, 59 schwache Fälle zur Nachprüfung (13.1, 16.4) |
 | 255 | 09.12.2026 | **Abschluss 09.12.:** Nächte zum 08. und 09.12. ausgewertet (fünf Aufrufe über 15 ms, vier in DEN, einer HKG; Preisläufe 10–13 h verspätet), Titel aus der Nachtliste entfernt; Store-Lauf nach 20j-e gelesen (4 von 7 PS4-Releases aufgelöst, 3 verworfen); Block B: Recherche-Hinweis statt Sammelaktion entschieden; Abweichung Backlog/To-Do als Store-Ziel offen (7.4, 16.2, 16.4) |
 | 254 | 07.12.2026 | **Abschluss 07.12. (vierte Session):** Prüfbericht (Merge `f02503a`) und f1q (`3d66ab8`) deployt und geprüft; Reihenfolge danach entschieden (Block B, gespielt ohne Besitz, Befund 8); zwei Lehren, CLAUDE.md: Fehler an Gerät **und Stelle** belegen (16.4) |
