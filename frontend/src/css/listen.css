@@ -206,6 +206,12 @@
   color: var(--text-still);
 }
 
+/* Das Dateifeld steht hinter dem Knopf; `input` ist in elemente.css ein
+   Block und hebt `hidden` sonst auf (wie `.scanner[hidden]`). */
+.hinweise-einstieg input[hidden] {
+  display: none;
+}
+
 .recherche {
   display: flex;
   flex-direction: column;
