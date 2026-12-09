@@ -30,12 +30,71 @@
 - **239 neue Store-Punkte, alle mit `product_id`**, 45 davon mit dem Namen einer höheren Fassung. 0 Preisalarme –
   keine Allzeittief-Meldung zu einer höheren Fassung (das Abfangen aus [16-2-preisalarm.md](16-2-preisalarm.md) griff).
 - **45 von 46 Wechseln** stimmen mit der Liste vom 06.12. in Fassung und Preis genau überein.
-- **Die eine Abweichung, Ursache nicht belegt:** *Legacy of Kain: Defiance Remastered* (PS5) – der Lauf nahm den
+- **Die eine Abweichung, Ursache nicht belegt:** Release 673 (PS5) – der Lauf nahm den
   Preis der eigenen Fassung (24,99 €) statt der Deluxe (8,99 €), fiel also für diesen Release auf die Produktseite
   zurück (`store_eigen_grundspiel` leer). Am 07.12. liefert `holeFassungen` dieselbe Seite richtig. Die Seite ist
   685 KB groß, die Preisblöcke liegen heute bei höchstens 203 KB, also unter der Lesegrenze von 384 KB. Nicht
   nachstellbar; **zu prüfen im nächsten Lauf**, ob der Release wechselt.
-- **Bild aus der Produktion:** Spieldetail *Death Stranding 2* (PS5) in drei Breiten, Saira geladen, kein Überstand:
+- **Bild aus der Produktion:** Spieldetail von Release 434 (PS5) in drei Breiten, Saira geladen, kein Überstand:
   „Digital Deluxe Edition 59,39 € statt 89,99 €, günstiger als Grundversion 79,99 €".
 - Die übrigen 42 Releases mit `psn_product_id` ohne Vermerk zum Grundspiel: 39 ohne Concept-Id (Produktseite wie
   vorgesehen), 2 in diesem Lauf nicht fällig, 1 zuletzt über den Einzelabruf geprüft (der liest die Concept-Seite nicht).
+
+#### Nacht zum 08.12.2026
+
+60 Cron-Aufrufe, alle ok, 13 Standorte, kein Leerlauf über 10 ms, **kein Aufruf über 15 ms**. Ausgewertet am
+09.12.2026 um 16:00 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 08.12. | 8 (4–15), 4 / 0 (n = 11) | 10 (ORD), `spitze`, 25 Spiele | 4 / 4 | 20 898 / 57 548 |
+
+- **Sync:** fertig 00:50, 432 Titel. Der erste Aufruf mit Anmeldung lief in ORD (11 ms), nicht in DEN; DEN 12, 15, 7.
+  Level 13 (DEN), keine Trophäenliste.
+- **Wartung:** `jahre` 5, `spielzeit_zuordnen` 5 (60 geprüft, 0 zugeordnet), `igdb_physisch` 8 (14 angefragt,
+  0 gesetzt), `igdb_auffrischen` 3 × 7 ms (CDG, 150 Spiele).
+- **Anmeldung:** zwei `refresh` (00:00, 00:55). Frist unverändert **16.12. 01:45 UTC**.
+- **Zeilen vom 07.12. 15–21 UTC: 2 717 568, nicht die Preisläufe** (die liefen erst in dieser Nacht, unten). Die
+  Stichprobe `d1QueriesAdaptiveGroups` nennt als größte Posten zwei einmalige lesende Abfragen aus der Sitzung
+  (Durchsicht der Wünsche und Prüfbericht gegen die Produktion, 969 702 und 186 697 Zeilen) und die Nutzung der
+  Anwendung nach den Deploys von f1p und f1q. Die Stunde 17 UTC allein 1 448 046.
+- **Preisläufe vom 07.12. erst in dieser Nacht:** Gebrauchtpreise 02:59 (11:45 min) und 04:26 (27 s), Store 03:11
+  (7:09 min) und 04:37 – **Verspätung 12 h 50 bis 13 h 42**, fast doppelt so viel wie an den Vortagen (6 h 41 bis
+  7 h 59). Ihre Zeilen zählen im Wartungsfenster mit (Stunde 03: 52 266).
+
+**Store-Lauf vom 07.12.** (Start 08.12. 03:11 UTC, der erste nach 20j-e):
+
+- **409 s** für 324 Ziele in 33 Portionen, 302 Anfragen (285 s für 299 am Vortag) – 22 Releases neu zugeordnet, die
+  erste Auflösung liest die Concept-Seite. 268 mit Preis, 0 Preisalarme.
+- **Die 7 PS4-Releases aus 20j-e:** 4 (215, 445, 471, 535) sind jetzt auf ein `PPSA`-Produkt zugeordnet, Befund
+  `preis`, `store_eigen_grundspiel = 1`, je ein Ereignis `release_geaendert` (`psn_product_id`, detail `store`) –
+  wie vorgelegt. **Die übrigen 3 (518, 538, 546) sind keine Store-Ziele mehr:** Ihre Wünsche wurden am 07.12.
+  zwischen 19:23 und 19:36 UTC verworfen, ihr Befund bleibt `fremd` vom 06.12. Das ist kein Fehler: Der Store prüft
+  nur offene Absichten und `nein`-Releases ([7.4](07-4-store-produktwahl.md)).
+- **Release 673** (die eine Abweichung vom 06.12.) gilt jetzt in der höheren Fassung: Store-Punkt 08.12. 03:16 mit
+  8,99 € statt 24,99 €, `store_hoeher_id` gesetzt. Die Ursache der Abweichung vom 06.12. bleibt unbelegt.
+
+#### Nacht zum 09.12.2026
+
+60 Cron-Aufrufe, alle ok, 15 Standorte, ein Leerlauf über 10 ms. Ausgewertet am 09.12.2026 um 16:00 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 09.12. | 11 (6–20), 6 / 3 (n = 11) | **21 (DEN)**, `spitze`, 25 Spiele | 6 / 4,5 | 49 917 / 27 868 |
+
+- **Fünf Aufrufe über 15 ms, vier davon in DEN:** Sync 00:00 (20, mit Anmeldung), 00:35 (16) und 00:40 (17,
+  Normalisierung); Spielzeit 00:55 (21, mit Anmeldung). Am selben Standort am Vortag 12 und 15, am 07.12. 19 –
+  dasselbe DEN-Muster wie in den Vornächten ([Nächte bis 06.12.](16-2-naechte-4.md)); die Spielzeit lag dort bisher
+  bei 17 (04.12.). Dazu `igdb_auffrischen` 03:15 in **HKG mit 20 ms** (49 Spiele; dieselbe Portion 8 in LHR, 12 in
+  DFW). Kein Deploy seit dem 07.12. abends, also keine Codeänderung. **Keine Optimierung** (Entscheidung des Nutzers
+  vom 06.12.: erst nach der Disc-Messung um den 16.12.).
+- **Leerlauf über 10 ms:** 01:50 HKG 11 (PSN). Der höhere PSN-Median (6 gegen 4) kommt aus dem Standort: HKG
+  (7–11) und DEN (9–10) statt AMS; in DEN 9–10 gegen 7–9 am Vortag.
+- **Sync:** fertig 00:50, 432 Titel. Trophäen 11 (ORD, eine Liste, 55 Trophäen), Level 9 (OTP).
+- **Wartung:** `jahre` 6, `igdb_auffrischen` 8–20 (3 Aufrufe, 143 Spiele, 1 ohne Antwort); `spielzeit_zuordnen` und
+  `igdb_physisch` hatten nichts zu tun.
+- **Anmeldung:** zwei `refresh` (00:00, 00:55). Frist **16.12. 01:45 UTC**.
+- **Preisläufe vom 08.12.:** Gebrauchtpreise 00:06 (12:14 min) und 01:20 (28 s), Store 00:19 (5:32 min) und
+  01:27 – Verspätung 9 h 40 bis 10 h 49. Alle im PSN-Fenster, daher dessen Zeilen (Stunde 00: 38 499).
+  Store: 325 geprüft in **308 s**, 281 Anfragen, 0 neu zugeordnet, 0 Preisalarme.
+- `rows_read_24h` am 09.12. um 15:50 UTC **77 785**, `rows_written_24h` 4 622.
