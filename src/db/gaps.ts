@@ -11,6 +11,8 @@
  * braucht das Sortieren keine Migration.
  */
 
+import type { DiscHinweis, Sonderfall, Tendenz } from "../domain/disc-hinweis";
+
 export type LueckeZeile = {
 	game_id: number;
 	title: string;
@@ -45,7 +47,38 @@ export type LueckeZeile = {
 	critic_score: number | null;
 	user_score: number | null;
 	release_date: string | null;
+	/**
+	 * Der juengste Recherche-Hinweis (Nachtrag f1r) - nur bei
+	 * `disc_fassung = 'unbekannt'`, sonst null; null auch, wenn keiner
+	 * eingelesen ist.
+	 */
+	hinweis_tendenz: Tendenz | null;
+	hinweis_grund: string | null;
+	hinweis_quelle: string | null;
+	hinweis_sonderfall: Sonderfall | null;
 };
+
+/** Was ein Einlesen geschrieben hat: je Hinweis, ob er steht (1) oder uebersprungen ist (0). */
+export type EinleseErgebnis = { releaseId: number; eingelesen: boolean }[];
+
+/**
+ * Der juengste Recherche-Hinweis je Zeile (Nachtrag f1r): nur bei
+ * unbekannter Disc-Fassung, und je Release EIN Lookup ueber den
+ * Primaerschluessel (release_id, einlesung) - die Unterabfrage liest den
+ * groessten Schluessel, der Join holt seine Zeile. Exportiert fuer die
+ * Lesekosten-Messung und den Plan-Test, keine Abschrift.
+ */
+export const HINWEIS_JOIN = `LEFT JOIN disc_hinweis h ON l.disc_fassung = 'unbekannt' AND h.release_id = l.release_id
+				   AND h.einlesung = (SELECT h2.einlesung FROM disc_hinweis h2 WHERE h2.release_id = l.release_id
+				                        ORDER BY h2.einlesung DESC LIMIT 1)`;
+
+/**
+ * Ein Hinweis wird nur geschrieben, wenn es das Release gibt und seine
+ * Disc-Fassung `unbekannt` ist - Bedingung und Schreiben in EINER Anweisung,
+ * damit `meta.changes` je Hinweis sagt, ob er steht.
+ */
+const HINWEIS_EINFUEGEN = `INSERT OR REPLACE INTO disc_hinweis (release_id, einlesung, tendenz, grund, quelle, sonderfall)
+	SELECT r.id, ?, ?, ?, ?, ? FROM release r WHERE r.id = ? AND r.physical_release_status = 'unbekannt'`;
 
 export class GapsRepository {
 	constructor(private readonly db: D1Database) {}
@@ -59,14 +92,45 @@ export class GapsRepository {
 				        l.gebrauchtpreis_anbieter, l.gebrauchtpreis_url, l.gebrauchtpreis_item_id,
 				        l.gebrauchtpreis_verworfen, l.markt_geprueft_am, l.markt_rohangebote,
 				        g.critic_score, g.user_score, g.release_date,
+				        h.tendenz AS hinweis_tendenz, h.grund AS hinweis_grund,
+				        h.quelle AS hinweis_quelle, h.sonderfall AS hinweis_sonderfall,
 				        (SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id
 				           AND pe.kind = 'kauf' AND pe.status = 'verworfen' ORDER BY pe.id LIMIT 1) AS plan_id
 				 FROM v_luecken l
 				 JOIN game g ON g.id = l.game_id
+				 ${HINWEIS_JOIN}
 				 ORDER BY l.title, l.platform`,
 			)
 			.all<LueckeZeile>();
 		return results;
+	}
+
+	/**
+	 * Recherche-Hinweise einer Portion einlesen (Nachtrag f1r): je Hinweis
+	 * eine Anweisung, alle in EINEM Batch (hoechstens `HINWEISE_JE_PORTION`,
+	 * unter den 50 Abfragen je Aufruf). Uebersprungen - `changes = 0` - wird
+	 * ein Release, das es nicht gibt oder dessen Disc-Fassung schon
+	 * entschieden ist. Gleiche (release_id, einlesung) ersetzt.
+	 *
+	 * Kein Ereignis (8.5): Ein Hinweis ist keine Bewertung, kein Besitz, keine
+	 * Zuordnung und kein Release-Wert. Scheitert eine Anweisung (CHECK), rollt
+	 * der Batch die ganze Portion zurueck - die Pruefung in
+	 * `src/domain/disc-hinweis.ts` laesst das nicht zu; nichts sonst haengt
+	 * daran.
+	 */
+	async hinweiseEinlesen(einlesung: string, hinweise: readonly DiscHinweis[]): Promise<EinleseErgebnis> {
+		if (hinweise.length === 0) return [];
+		const anweisung = this.db.prepare(HINWEIS_EINFUEGEN);
+		const ergebnisse = await this.db.batch(
+			hinweise.map((h) => anweisung.bind(einlesung, h.tendenz, h.grund, h.quelle, h.sonderfall, h.releaseId)),
+		);
+		return hinweise.map((h, i) => ({ releaseId: h.releaseId, eingelesen: (ergebnisse[i]?.meta.changes ?? 0) > 0 }));
+	}
+
+	/** "Rueckgaengig" eines Einlesens: genau die Zeilen dieser Einlesung. Liefert ihre Zahl. */
+	async hinweiseZuruecknehmen(einlesung: string): Promise<number> {
+		const r = await this.db.prepare("DELETE FROM disc_hinweis WHERE einlesung = ?").bind(einlesung).run();
+		return r.meta.changes ?? 0;
 	}
 
 	/** Der Kaufeintrag am Release, gleich welchen Status - fuer die Duplikatpruefung beim Verwerfen. */

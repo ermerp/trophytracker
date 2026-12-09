@@ -188,6 +188,90 @@
   color: var(--text-still);
 }
 
+/* --- Recherche-Hinweis unter "Disc unklar" (Nachtrag f1r) ----------------
+   Variante A des Prototyps vom 09.12.2026: ausgeschrieben, kein Aufklappen.
+   Einstieg in einer eigenen Zeile unter dem Erklaertext; der Hinweis in der
+   Zeile unter dem eBay-Befund, gleich gross wie `.preisbefund`. Die Toene
+   folgen dem Besitzzeichen: vorhanden hell, fehlt `--aus`, offen still. */
+
+.hinweise-einstieg {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--a1) var(--a2);
+  margin: var(--a2) 0;
+}
+
+.hinweise-einstieg .klein {
+  color: var(--text-still);
+}
+
+.recherche {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 1px;
+  font-size: 0.72rem;
+  color: var(--text-still);
+}
+
+.recherche-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--a3);
+}
+
+.recherche-kopf > span,
+.recherche-kopf > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.recherche .tendenz {
+  font-weight: 600;
+}
+
+.recherche.disc .tendenz {
+  color: var(--text);
+}
+
+.recherche.disc .zeichen {
+  color: var(--text-leise);
+}
+
+.recherche.keine_disc .tendenz {
+  color: var(--text-leise);
+}
+
+.recherche.keine_disc .zeichen {
+  color: var(--aus);
+}
+
+.recherche.unklar .tendenz,
+.recherche.unklar .zeichen {
+  color: var(--text-still);
+}
+
+.recherche .sonderfall {
+  color: var(--text-leise);
+}
+
+.recherche a {
+  color: var(--text-leise);
+  text-decoration: underline;
+}
+
+/* Zwei Zeilen, ohne Aufklappen - die ganze Begruendung steht hinter der Quelle. */
+.recherche-grund {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* --- Preise: rechtsbuendig, tabellarische Ziffern ----------------------- */
 
 .preisspalten {

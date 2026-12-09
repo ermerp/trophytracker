@@ -444,6 +444,18 @@ describe("Dichtheitsprüfung", () => {
 			await ruf(app, "/api/stats"),
 			await ruf(app, "/api/gaps?verworfene=1&unbekannte=1"),
 			await ruf(app, "/api/gaps/1/verwerfen", { method: "POST" }),
+			// Nachtrag f1r: Recherche-Hinweise einlesen und zuruecknehmen, auch der Fehlerpfad.
+			await ruf(app, "/api/gaps/hinweise", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					format: "trophytracker-disc-hinweise",
+					version: 1,
+					hinweise: [{ releaseId: 1, tendenz: "unklar", grund: "erfunden", quelle: "https://example.org/" }],
+				}),
+			}),
+			await ruf(app, "/api/gaps/hinweise", { method: "POST", headers: { "content-type": "application/json" }, body: "{" }),
+			await ruf(app, "/api/gaps/hinweise/2026-12-09T00%3A00%3A00.000Z", { method: "DELETE" }),
 			await ruf(app, "/api/releases/1", {
 				method: "PATCH",
 				headers: { "content-type": "application/json" },

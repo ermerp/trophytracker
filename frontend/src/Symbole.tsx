@@ -29,6 +29,9 @@ export const ZEICHEN = {
 		'L2.45 13.68L2.45 10.32L4.97 10.05L5.65 8.41L4.05 6.44L6.44 4.05L8.41 5.65L10.05 4.97L10.32 2.45L13.68 2.45' +
 		'L13.95 4.97L15.59 5.65L17.56 4.05L19.95 6.44L18.35 8.41Z"/><circle cx="12" cy="12" r="3.1"/>',
 	disc: '<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="2.5"/>',
+	// Die Disc mit gestricheltem Ring: eine Recherche, die keine Tendenz hat
+	// (Nachtrag f1r, Prototyp vom 09.12.2026).
+	discOffen: '<circle cx="12" cy="12" r="8.4" pathLength="40" stroke-dasharray="3 2.2"/><circle cx="12" cy="12" r="2.5"/>',
 	wolke:
 		'<path d="M7.4 17.2a3.9 3.9 0 0 1 .3-7.7 5.1 5.1 0 0 1 9.8 1.1 3.4 3.4 0 0 1 .2 6.6"/>' +
 		'<path d="M12 10.8v7.4m0 0-2.5-2.5M12 18.2l2.5-2.5"/>',

@@ -1456,6 +1456,54 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		await env.DB.batch([env.DB.prepare("DELETE FROM plan_entry"), ...grundzustand()]);
 	});
 
+	/**
+	 * Recherche-Hinweise (Nachtrag f1r): `/api/gaps` traegt je Zeile mit
+	 * unbekannter Disc-Fassung einen Lookup ueber den Primaerschluessel von
+	 * `disc_hinweis` (`HINWEIS_JOIN`, aus dem Code). Bestand wie am 09.12.2026:
+	 * 141 Hinweise, dazu fuer 30 davon ein aelterer aus einer frueheren
+	 * Einlesung. Dazu der Schreibweg mit einer vollen Portion und das
+	 * Rueckgaengig.
+	 */
+	it("misst die Lueckenliste mit Recherche-Hinweisen und ihren Schreibweg (Nachtrag f1r)", async () => {
+		await env.DB.prepare("DELETE FROM disc_hinweis").run();
+		const ohne = await routeGelesen("/api/gaps?unbekannte=1");
+
+		const offen = RELEASE_IDS.slice(0, LISTEN).filter(istUnbekannt).slice(0, 141);
+		expect(offen).toHaveLength(141);
+		const hinweis = env.DB.prepare(
+			"INSERT INTO disc_hinweis (release_id, einlesung, tendenz, grund, quelle, sonderfall) VALUES (?, ?, 'keine_disc', ?, 'https://example.org/q', NULL)",
+		);
+		await env.DB.batch([
+			...offen.map((id) => hinweis.bind(id, "2026-12-09T10:00:00.000Z", `Erfundener Grund ${id}`.padEnd(300, "."))),
+			...offen.slice(0, 30).map((id) => hinweis.bind(id, "2026-12-01T10:00:00.000Z", "aelter")),
+		]);
+		const mit = await routeGelesen("/api/gaps?unbekannte=1");
+		const antwort = (await (await SELF.fetch(`${B}/api/gaps?unbekannte=1`)).json()) as { mitHinweis: number; moeglich: Array<{ hinweis: { grund: string } | null }> };
+		expect(antwort.mitHinweis).toBe(141);
+		expect(antwort.moeglich.filter((l) => l.hinweis?.grund === "aelter")).toEqual([]);
+
+		// Eine volle Portion: 40 Anweisungen in EINEM Batch.
+		await env.DB.prepare("DELETE FROM disc_hinweis").run();
+		const portion = {
+			format: "trophytracker-disc-hinweise",
+			version: 1,
+			hinweise: offen.slice(0, 40).map((releaseId) => ({ releaseId, tendenz: "disc", grund: "Erfunden.", quelle: "https://example.org/q" })),
+		};
+		const einlesen = await routeGemessen("/api/gaps/hinweise", { method: "POST", body: portion });
+		const { results } = await env.DB.prepare("SELECT DISTINCT einlesung FROM disc_hinweis").all<{ einlesung: string }>();
+		const zuruecknehmen = await routeGemessen(`/api/gaps/hinweise/${encodeURIComponent(results[0].einlesung)}`, { method: "DELETE" });
+		console.info({ hinweiseOhne: ohne, hinweiseMit: mit, einlesen, zuruecknehmen });
+
+		// Je Zeile mit Hinweis zwei Index-Lookups; ohne Hinweis ein leerer.
+		expect(mit - ohne).toBeLessThan(2 * 141 + 50);
+		expect(einlesen).toMatchObject({ aufrufe: 1, anweisungen: 40 });
+		expect(einlesen.gelesen).toBeLessThan(200);
+		expect(zuruecknehmen).toMatchObject({ aufrufe: 1, anweisungen: 1 });
+		expect(zuruecknehmen.gelesen).toBeLessThan(100);
+
+		await env.DB.prepare("DELETE FROM disc_hinweis").run();
+	});
+
 	it("misst den Schreibschritt der Disc-Pruefung mit einer vollen Portion (Nachtrag 18p-b)", async () => {
 		// Der Grundzustand, alle 'unbekannt' ungeprueft - nach Ablauf der Frist. Die
 		// Portion kommt wie nachts aus der Lage (hier ungezaehlt), IGDB nennt 49

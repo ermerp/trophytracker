@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { LueckeZeile } from "../db/gaps";
+import { istEinlesung, pruefePortion } from "../domain/disc-hinweis";
 import type { AppEnv } from "../types";
 
 /**
@@ -51,6 +52,14 @@ function lueckeAntwort(z: LueckeZeile) {
 		erscheinungsdatum: z.release_date,
 		verworfen: z.verworfen === 1,
 		planId: z.plan_id,
+		/**
+		 * Der juengste Recherche-Hinweis (Nachtrag f1r), nur bei unbekannter
+		 * Disc-Fassung; null heisst: keiner eingelesen.
+		 */
+		hinweis:
+			z.hinweis_tendenz === null
+				? null
+				: { tendenz: z.hinweis_tendenz, grund: z.hinweis_grund, quelle: z.hinweis_quelle, sonderfall: z.hinweis_sonderfall },
 	};
 }
 
@@ -73,9 +82,46 @@ export const gapRoutes = new Hono<AppEnv>()
 			anzahl: belegt.filter((z) => z.verworfen === 0).length,
 			verworfen: zeilen.filter((z) => z.verworfen === 1).length,
 			unbekannt: unbekannt.filter((z) => z.verworfen === 0).length,
+			/** Wie viele davon einen Recherche-Hinweis tragen - "N von M mit Hinweis" (f1r). */
+			mitHinweis: unbekannt.filter((z) => z.verworfen === 0 && z.hinweis_tendenz !== null).length,
 			luecken: sichtbar(belegt).map(lueckeAntwort),
 			moeglich: mitUnbekannten ? sichtbar(unbekannt).map(lueckeAntwort) : [],
 		});
+	})
+
+	/**
+	 * Recherche-Hinweise einlesen (Nachtrag f1r): eine Portion der Datei,
+	 * hoechstens 40 Eintraege, im Format der Datei. Die erste Portion kommt
+	 * ohne `einlesung`, der Worker vergibt sie (UTC-Zeitstempel) und nennt sie
+	 * in der Antwort; Folgeportionen schicken sie mit. Uebersprungen wird, was
+	 * die Pruefung abweist, und ein Release, das es nicht gibt oder dessen
+	 * Disc-Fassung nicht `unbekannt` ist.
+	 */
+	.post("/hinweise", async (c) => {
+		const koerper = await c.req.json().catch(() => undefined);
+		if (koerper === undefined) return c.json({ fehler: "Die Datei ist kein gültiges JSON." }, 400);
+		const portion = pruefePortion(koerper);
+		if ("fehler" in portion) return c.json({ fehler: portion.fehler }, 400);
+
+		const einlesung = portion.einlesung ?? new Date().toISOString();
+		const ergebnis = await c.var.repos.gaps.hinweiseEinlesen(einlesung, portion.hinweise);
+		const nichtOffen = ergebnis
+			.filter((e) => !e.eingelesen)
+			.map((e) => ({ releaseId: e.releaseId, grund: "Release unbekannt oder Disc-Fassung schon entschieden." }));
+		return c.json({
+			einlesung,
+			eingelesen: ergebnis.filter((e) => e.eingelesen).length,
+			uebersprungen: portion.abgewiesen.length + nichtOffen.length,
+			gruende: [...portion.abgewiesen, ...nichtOffen],
+		});
+	})
+
+	/** "Rueckgaengig" eines Einlesens: loescht genau die Hinweise dieser Einlesung. */
+	.delete("/hinweise/:einlesung", async (c) => {
+		const einlesung = c.req.param("einlesung");
+		if (!istEinlesung(einlesung)) return c.json({ fehler: "Ungültige Kennung der Einlesung." }, 400);
+		const geloescht = await c.var.repos.gaps.hinweiseZuruecknehmen(einlesung);
+		return c.json({ einlesung, geloescht });
 	})
 
 	/** "Physisch nicht gewuenscht": plan_entry kauf/luecke/verworfen (5.3). */
