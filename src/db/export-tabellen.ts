@@ -41,6 +41,10 @@
  *   Nutzers, und der naechste Lauf der Kaufliste stellt sie vollstaendig
  *   wieder her. Verloren ginge nur `first_seen_at` - und seit Migration 0043
  *   die Marke `release_id` eines uebernommenen Kaufs.
+ * - `disc_hinweis` - Recherche-Hinweise zur Disc-Fassung (Migration 0050,
+ *   Nachtrag f1r). Kein Wert und keine Entscheidung des Nutzers, sondern
+ *   eingelesene Recherche; die Datei liegt beim Nutzer und laesst sich
+ *   erneut einlesen.
  */
 export const EXPORT_TABELLEN = [
 	"game",
@@ -95,6 +99,7 @@ export const NICHT_EXPORTIERT = [
 	"wishlist_import_line",
 	"wishlist_import_candidate",
 	"psn_purchase_open",
+	"disc_hinweis",
 ] as const;
 
 export type Exporttabelle = (typeof EXPORT_TABELLEN)[number];

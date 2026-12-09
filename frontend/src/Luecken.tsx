@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { stateNachFilter } from './filterverlauf'
 import { STATUSTEXT, anfrage, gebrauchtpreisText, marktBefund, type DiscFassung, type PlayStatus } from './api'
@@ -12,6 +12,7 @@ import { Zeichen } from './Symbole'
 import { Cover, PlattformChip, zustandsFarbe } from './SpielTeile'
 import { Gebraucht, PreisZeile, RueckwegZeile, SortierwertText, Spaltenkopf, besitzErfassen, useRueckweg, type RueckwegZustand } from './PreisZeile'
 import { WUNSCH_REITER } from './Wunschliste'
+import { hinweisdateiTeilen } from './hinweisdatei'
 
 /**
  * Lücken (Use Case 3, Stufe 14): digital gespielt, Disc-Fassung belegt,
@@ -72,7 +73,26 @@ type Luecke = {
   marktRohangebote: number | null
   verworfen: boolean
   planId: number | null
+  /** Der jüngste Recherche-Hinweis (f1r), nur bei unbekannter Disc-Fassung; null heißt: keiner eingelesen. */
+  hinweis: Hinweis | null
 }
+
+/**
+ * Ein Recherche-Hinweis des Assistenten (Nachtrag f1r, Block B). Er ist kein
+ * Wert: Die Disc-Fassung bleibt „unbekannt", bis der Nutzer antwortet, und
+ * danach steht er nicht mehr da (Abschnitt 3).
+ */
+type Hinweis = {
+  tendenz: 'disc' | 'keine_disc' | 'unklar'
+  grund: string
+  quelle: string
+  sonderfall: 'code_in_box' | null
+}
+
+const TENDENZTEXT: Record<Hinweis['tendenz'], string> = { disc: 'Disc', keine_disc: 'keine Disc', unklar: 'unklar' }
+const SONDERFALLTEXT: Record<NonNullable<Hinweis['sonderfall']>, string> = { code_in_box: 'Code in der Box' }
+
+type EinleseAntwort = { einlesung: string; eingelesen: number; uebersprungen: number }
 
 /** Nur noch „auch verworfene" – „Disc unklar" ist seit f2e der Umschalter oben. */
 const LUECKEN_CHIPS: readonly ChipGruppe[] = [{ param: 'verworfene', titel: 'Verworfene', werte: [['1', 'auch verworfene']] }]
@@ -89,7 +109,7 @@ const LUECKEN_CHIPS_BELEGT: readonly ChipGruppe[] = [
   { param: 'preis', titel: 'Auswahl', mehrfach: true, werte: [['gebraucht', PREIS_FILTER_TEXT.gebraucht]] },
 ]
 
-type Antwort = { anzahl: number; verworfen: number; unbekannt: number; luecken: Luecke[]; moeglich: Luecke[] }
+type Antwort = { anzahl: number; verworfen: number; unbekannt: number; mitHinweis: number; luecken: Luecke[]; moeglich: Luecke[] }
 
 export function Luecken() {
   const [params, setParams] = useSearchParams()
@@ -136,6 +156,39 @@ export function Luecken() {
         text: `„${l.titel}": Disc-Fassung auf „${fassung}" gesetzt.`,
         schritte: [{ methode: 'PATCH', pfad: `/api/releases/${l.releaseId}`, koerper: { discFassung: 'unbekannt' } }],
       }
+    })
+
+  /**
+   * „Hinweise einlesen" (f1r): die Datei in Portionen an den Worker, alle mit
+   * derselben Einlesung – die erste Antwort nennt sie. „Rückgängig" löscht
+   * genau diese Einlesung; bricht das Einlesen nach der ersten Portion ab,
+   * bleibt der Rückweg für das bis dahin Eingelesene.
+   */
+  const dateiwahl = useRef<HTMLInputElement>(null)
+  const hinweiseEinlesen = (datei: File) =>
+    weg.tue(async () => {
+      const teilung = hinweisdateiTeilen(await datei.text())
+      if ('fehler' in teilung) throw new Error(teilung.fehler)
+      let einlesung: string | null = null
+      let eingelesen = 0
+      let uebersprungen = teilung.doppelt
+      const satz = () => `${eingelesen} ${eingelesen === 1 ? 'Hinweis' : 'Hinweise'} eingelesen, ${uebersprungen} übersprungen.`
+      const zurueck = (e: string) => [{ methode: 'DELETE' as const, pfad: `/api/gaps/hinweise/${encodeURIComponent(e)}` }]
+      try {
+        for (const portion of teilung.portionen) {
+          const a: EinleseAntwort = await anfrage<EinleseAntwort>('/api/gaps/hinweise', {
+            methode: 'POST',
+            koerper: einlesung === null ? portion : { ...portion, einlesung },
+          })
+          einlesung = a.einlesung
+          eingelesen += a.eingelesen
+          uebersprungen += a.uebersprungen
+        }
+      } catch (f) {
+        if (einlesung === null) throw f
+        return { text: `Einlesen abgebrochen (${f instanceof Error ? f.message : 'Fehler'}). Bis dahin ${satz()}`, schritte: zurueck(einlesung) }
+      }
+      return einlesung === null ? null : { text: satz(), schritte: zurueck(einlesung) }
     })
 
   const wiederZeigen = (l: Luecke) => {
@@ -196,6 +249,30 @@ export function Luecken() {
               }`
             : 'Digital gespielt, als Disc erschienen, nicht im Regal.'}
         </p>
+        {unklar && (
+          <div className="hinweise-einstieg">
+            <button type="button" className="knopf" disabled={weg.laeuft} onClick={() => dateiwahl.current?.click()}>
+              Hinweise einlesen
+            </button>
+            <span className="klein">
+              {daten && daten.mitHinweis > 0
+                ? `${daten.mitHinweis} von ${daten.unbekannt} mit Hinweis`
+                : 'Recherche des Assistenten, als Datei'}
+            </span>
+            <input
+              ref={dateiwahl}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => {
+                const datei = e.target.files?.[0]
+                // Leeren, damit dieselbe Datei ein zweites Mal gewählt werden kann.
+                e.target.value = ''
+                if (datei) void hinweiseEinlesen(datei)
+              }}
+            />
+          </div>
+        )}
 
         {meldung && <p role="alert" className="auffaellig">{meldung}</p>}
         <RueckwegZeile weg={weg} />
@@ -361,8 +438,45 @@ function FrageZeile({ l, children }: { l: Luecke; children: ReactNode }) {
           {l.verworfen && <span>verworfen</span>}
         </span>
         {befund && <span className="preisbefund">{befund}</span>}
+        {l.hinweis && l.discFassung === 'unbekannt' && <Recherche h={l.hinweis} />}
       </div>
       <div className="entscheid">{children}</div>
     </li>
+  )
+}
+
+/** „Quelle: gamespark.jp" – der Host ohne „www."; eine kaputte Adresse lässt der Worker nicht herein. */
+function quellHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+/**
+ * Der Recherche-Hinweis unter dem eBay-Befund (f1r, Variante A des
+ * Prototyps vom 09.12.2026): Tendenz mit Disc-Zeichen, Sonderfall, Quelle
+ * als Link, der Grund auf zwei Zeilen gekürzt – kein Aufklappen. Die Töne
+ * folgen dem Besitzzeichen: Disc hell, keine Disc gedämpft, unklar still
+ * mit gestricheltem Ring.
+ */
+function Recherche({ h }: { h: Hinweis }) {
+  return (
+    <div className={`recherche ${h.tendenz}`}>
+      <span className="recherche-kopf">
+        <span>
+          <span className="zeichen">
+            <Zeichen name={h.tendenz === 'unklar' ? 'discOffen' : 'disc'} groesse={13} strich={1.6} />
+          </span>
+          Recherche: <span className="tendenz">{TENDENZTEXT[h.tendenz]}</span>
+        </span>
+        {h.sonderfall && <span className="sonderfall">{SONDERFALLTEXT[h.sonderfall]}</span>}
+        <a href={h.quelle} target="_blank" rel="noopener noreferrer">
+          Quelle: {quellHost(h.quelle)}
+        </a>
+      </span>
+      <span className="recherche-grund">{h.grund}</span>
+    </div>
   )
 }

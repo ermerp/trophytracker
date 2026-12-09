@@ -321,7 +321,7 @@ describe("GET /api/gaps und verwerfen", () => {
 		expect((await post("/api/gaps/999/verwerfen")).status).toBe(404);
 
 		const standard = await json(await SELF.fetch(`${B}/api/gaps`));
-		expect(standard.body).toMatchObject({ anzahl: 1, verworfen: 1, unbekannt: 1, moeglich: [] });
+		expect(standard.body).toMatchObject({ anzahl: 1, verworfen: 1, unbekannt: 1, mitHinweis: 0, moeglich: [] });
 		expect(standard.body.luecken).toEqual([
 			{
 				releaseId: ids[0]!.id,
@@ -346,6 +346,8 @@ describe("GET /api/gaps und verwerfen", () => {
 				erscheinungsdatum: null,
 				verworfen: false,
 				planId: null,
+				// Eine belegte Luecke traegt nie einen Recherche-Hinweis (f1r).
+				hinweis: null,
 			},
 		]);
 
