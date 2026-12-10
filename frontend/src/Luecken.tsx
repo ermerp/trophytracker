@@ -123,16 +123,22 @@ export function Luecken() {
   const richtung: Richtung = params.get('richtung') === 'ab' || params.get('richtung') === 'auf'
     ? (params.get('richtung') as Richtung)
     : LUECKEN_NATUERLICH[sortierung]
+  // Die Suche filtert im Worker Listen und Zähler mit (Nachtrag f1s) – die
+  // Umschalter zählen dann nur Treffer, wie Wunsch- und Kaufliste.
+  const suche = (params.get('suche') ?? '').trim()
   const [daten, setDaten] = useState<Antwort | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
 
   const laden = useCallback(async () => {
     try {
-      setDaten(await anfrage<Antwort>(`/api/gaps?unbekannte=1${mitVerworfenen ? '&verworfene=1' : ''}`))
+      const abfrage = new URLSearchParams({ unbekannte: '1' })
+      if (mitVerworfenen) abfrage.set('verworfene', '1')
+      if (suche) abfrage.set('suche', suche)
+      setDaten(await anfrage<Antwort>(`/api/gaps?${abfrage}`))
     } catch (f) {
       setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
     }
-  }, [mitVerworfenen])
+  }, [mitVerworfenen, suche])
 
   useEffect(() => {
     void laden()
@@ -206,7 +212,7 @@ export function Luecken() {
 
   return (
     <>
-      <Kopfzeile titel="Lücken" />
+      <Kopfzeile titel="Lücken" sucheParam="suche" />
       <Reiter eintraege={WUNSCH_REITER} />
       <Chips
         gruppen={unklar ? LUECKEN_CHIPS : LUECKEN_CHIPS_BELEGT}
@@ -281,7 +287,7 @@ export function Luecken() {
           <p className="ruhig">wird geladen …</p>
         ) : unklar ? (
           daten.moeglich.length === 0 ? (
-            <p className="ruhig">Nichts offen.</p>
+            <p className="ruhig">{suche ? 'Nichts passt zum Filter.' : 'Nichts offen.'}</p>
           ) : (
             <ul className="preisliste">
               {nachBefund(daten.moeglich).map((l) => (
@@ -300,10 +306,12 @@ export function Luecken() {
           )
         ) : belegt && belegt.length === 0 ? (
           <p className="ruhig">
-            {nurGebraucht && daten.luecken.length > 0
+            {(nurGebraucht && daten.luecken.length > 0) || (suche && daten.anzahl === 0 && daten.verworfen === 0)
               ? 'Nichts passt zum Filter.'
               : daten.anzahl === 0 && daten.verworfen === 0
               ? 'Keine Lücken. Lücke ist ein digital gespieltes Release, dessen Disc-Fassung belegt ist und das nicht im Regal steht.'
+              : suche
+              ? 'Alle Treffer sind verworfen – „auch verworfene" holt sie zurück.'
               : 'Alle Lücken sind verworfen – „auch verworfene" holt sie zurück.'}
           </p>
         ) : (

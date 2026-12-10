@@ -404,6 +404,81 @@ describe("GET /api/gaps und verwerfen", () => {
 	});
 });
 
+describe("GET /api/gaps?suche= (Nachtrag f1s)", () => {
+	// Drei Treffer fuer "assassins" - je einer in Luecken, "Disc unklar" und
+	// verworfen -, daneben je einer, der nicht trifft. Die Hinweise liegen auf
+	// einem Treffer und einem Nichttreffer, damit mitHinweis mitfiltern muss.
+	const TITEL: Array<[number, string, "ja" | "unbekannt", "PS3" | "PS4" | "PSVITA"]> = [
+		[1, "Assassin's Creed Unity", "ja", "PS4"],
+		[2, "Assassin\u2019s Creed Rogue", "unbekannt", "PS3"],
+		[3, "Assassins Creed Syndicate", "ja", "PS4"],
+		[4, "Bloodborne", "ja", "PS4"],
+		[5, "Gravity Rush", "unbekannt", "PSVITA"],
+		[6, "Tearaway", "ja", "PSVITA"],
+	];
+
+	beforeEach(async () => {
+		await env.DB.prepare("DELETE FROM disc_hinweis").run();
+		for (const [id, titel, fassung, plattform] of TITEL) {
+			await spiel(id, null, [[plattform, fassung, fassung === "ja" ? "igdb" : undefined]]);
+			await env.DB.prepare("UPDATE game SET title = ? WHERE id = ?").bind(titel, id).run();
+		}
+		const ids = (await env.DB.prepare("SELECT id, game_id FROM release ORDER BY game_id").all<{ id: number; game_id: number }>())
+			.results;
+		for (const r of ids) await trophaeen(r.id, 50);
+		const rel = (spielId: number) => ids.find((r) => r.game_id === spielId)!.id;
+		expect((await post(`/api/gaps/${rel(3)}/verwerfen`)).status).toBe(201);
+		expect((await post(`/api/gaps/${rel(6)}/verwerfen`)).status).toBe(201);
+		await repos().gaps.hinweiseEinlesen(
+			"2026-12-10T00:00:00.000Z",
+			[2, 5].map((s) => ({ releaseId: rel(s), tendenz: "disc" as const, grund: "g", quelle: "https://example.org/q", sonderfall: null })),
+		);
+	});
+
+	const holen = async (abfrage: string) => (await json(await SELF.fetch(`${B}/api/gaps?${abfrage}`))).body;
+	const titel = (liste: any[]) => liste.map((l) => l.titel).sort();
+
+	it("findet den Begriff in Luecken, 'Disc unklar' und verworfenen - auch ohne Apostroph", async () => {
+		const b = await holen("unbekannte=1&verworfene=1&suche=assassins");
+		expect(titel(b.luecken)).toEqual(["Assassin's Creed Unity", "Assassins Creed Syndicate"]);
+		expect(titel(b.moeglich)).toEqual(["Assassin\u2019s Creed Rogue"]);
+
+		// Typografischer und gerader Apostroph im Begriff, Grossschreibung egal.
+		for (const begriff of ["Assassin\u2019s", "ASSASSIN'S"]) {
+			const c = await holen(`unbekannte=1&verworfene=1&suche=${encodeURIComponent(begriff)}`);
+			expect([titel(c.luecken), titel(c.moeglich)]).toEqual([titel(b.luecken), titel(b.moeglich)]);
+		}
+	});
+
+	it("zaehlt bei gesetzter Suche nur Treffer", async () => {
+		expect(await holen("unbekannte=1")).toMatchObject({ anzahl: 2, verworfen: 2, unbekannt: 2, mitHinweis: 2 });
+		const b = await holen("unbekannte=1&suche=assassins");
+		expect(b).toMatchObject({ anzahl: 1, verworfen: 1, unbekannt: 1, mitHinweis: 1 });
+		// Ohne verworfene=1 bleibt der verworfene Treffer verborgen, gezaehlt wird er.
+		expect(titel(b.luecken)).toEqual(["Assassin's Creed Unity"]);
+	});
+
+	it("filtert ohne Parameter, mit leerem und mit Leerzeichen-Begriff nichts", async () => {
+		const ohne = await holen("unbekannte=1&verworfene=1");
+		expect(ohne.luecken).toHaveLength(4);
+		expect(ohne.moeglich).toHaveLength(2);
+		for (const leer of ["suche=", "suche=%20%20"]) {
+			expect(await holen(`unbekannte=1&verworfene=1&${leer}`)).toEqual(ohne);
+		}
+	});
+
+	it("liefert ohne Treffer leere Listen und Zaehler 0", async () => {
+		expect(await holen("unbekannte=1&verworfene=1&suche=zzz")).toEqual({
+			anzahl: 0,
+			verworfen: 0,
+			unbekannt: 0,
+			mitHinweis: 0,
+			luecken: [],
+			moeglich: [],
+		});
+	});
+});
+
 describe("luecken.csv", () => {
 	it("liest Verworfen aus der View und laesst unbekannte Disc-Fassungen weg", async () => {
 		await spiel(1, null, [["PS4", "ja", "igdb"]]);

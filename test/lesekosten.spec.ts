@@ -1482,6 +1482,15 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(antwort.mitHinweis).toBe(141);
 		expect(antwort.moeglich.filter((l) => l.hinweis?.grund === "aelter")).toEqual([]);
 
+		// Die Suche (Nachtrag f1s) filtert nach dem Lesen: dieselben Zeilen mit
+		// Treffern ("Spiel 1…") wie ohne einen.
+		const mitSuche = await routeGelesen("/api/gaps?unbekannte=1&suche=spiel%201");
+		const ohneTreffer = await routeGelesen("/api/gaps?unbekannte=1&suche=zzz");
+		const gefiltert = (await (await SELF.fetch(`${B}/api/gaps?unbekannte=1&suche=spiel%201`)).json()) as { moeglich: unknown[] };
+		expect(gefiltert.moeglich.length).toBeGreaterThan(0);
+		expect(gefiltert.moeglich.length).toBeLessThan(antwort.moeglich.length);
+		expect([mitSuche, ohneTreffer]).toEqual([mit, mit]);
+
 		// Eine volle Portion: 40 Anweisungen in EINEM Batch.
 		await env.DB.prepare("DELETE FROM disc_hinweis").run();
 		const portion = {
@@ -1492,7 +1501,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		const einlesen = await routeGemessen("/api/gaps/hinweise", { method: "POST", body: portion });
 		const { results } = await env.DB.prepare("SELECT DISTINCT einlesung FROM disc_hinweis").all<{ einlesung: string }>();
 		const zuruecknehmen = await routeGemessen(`/api/gaps/hinweise/${encodeURIComponent(results[0].einlesung)}`, { method: "DELETE" });
-		console.info({ hinweiseOhne: ohne, hinweiseMit: mit, einlesen, zuruecknehmen });
+		console.info({ hinweiseOhne: ohne, hinweiseMit: mit, hinweiseMitSuche: mitSuche, hinweiseOhneTreffer: ohneTreffer, einlesen, zuruecknehmen });
 
 		// Je Zeile mit Hinweis zwei Index-Lookups; ohne Hinweis ein leerer.
 		expect(mit - ohne).toBeLessThan(2 * 141 + 50);
