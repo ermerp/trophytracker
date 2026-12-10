@@ -89,12 +89,16 @@ jobs:
       # das waere genau das Risiko "Backup landet im oeffentlichen Repo" aus
       # Abschnitt 17. Er sichert diesen einen Lauf ab und wird mit ihm
       # verworfen. Die dauerhafte Sicherung ins private Repo ist Stufe 8.
+      #
+      # Nicht ueber wrangler-action (Nachtrag f1v): `d1 export` nennt einen
+      # eine Stunde gueltigen Download-Link zum ganzen Dump, und die Action
+      # schrieb ihn ins oeffentliche Log. scripts/d1-export.sh leitet die
+      # Ausgabe von Wrangler in eine Datei im Runner-Temp um.
       - name: Datenbank sichern
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: d1 export trophytracker --remote --output=backup.sql
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: scripts/d1-export.sh backup.sql trophytracker
 
       # Ein Export, den niemand prueft, ist eine Sicherung nur dem Namen nach.
       # Die Pruefschleife steht in scripts/sicherung-pruefen.sh, damit Deploy-

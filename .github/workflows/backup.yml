@@ -46,12 +46,15 @@ jobs:
 
       - run: mkdir -p export
 
+      # Nicht ueber wrangler-action (Nachtrag f1v): `d1 export` nennt einen
+      # eine Stunde gueltigen Download-Link zum ganzen Dump, und das Log
+      # dieses Repositories ist oeffentlich. Das Skript leitet die Ausgabe von
+      # Wrangler in eine Datei im Runner-Temp um; ins Log kommen nur Zahlen.
       - name: SQL-Dump erzeugen
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: d1 export trophytracker --remote --output=export/backup.sql
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: scripts/d1-export.sh export/backup.sql trophytracker
 
       # Aus dem Dump gebaut, nicht ueber den Worker (Nachtrag vom 02.11.2026):
       # GET /api/export/backup.json kostete 212 bis 321 ms CPU gegen die
