@@ -29,7 +29,7 @@ eBays Relevanzsortierung ist **keine** Zuordnung. Gemessen am 02.10.2026 über a
 Ein Angebot zählt nur, wenn alle sechs Bedingungen zusammenkommen (`guenstigstesGeprueft`, `src/domain/markt.ts`). **Davor steht seit Stufe 20h die Sperrliste des Releases** — als erste Prüfung, weil sie die billigste ist: ein Lookup in einer Menge. Das nächste gültige Angebot wird damit von selbst das günstigste, es braucht keine Sonderlogik; ein Angebot **ohne** Kennung bleibt wählbar.
 
 1. `sammlungstreffer` aus 17c findet **genau dieses** Spiel und ist eindeutig — der Abgleich läuft von der Sammlung aus, nicht vom Angebotstext.
-2. Kein Plattform-Widerspruch im Titel — weder eine der eigenen vier noch eine **fremde** wie PS2, Xbox oder Switch.
+2. Kein Plattform-Widerspruch im Titel — weder eine der eigenen vier noch eine **fremde** wie PS2, Xbox oder Switch. Eine Mehrfachangabe („PS4 / PS5“) enthält die gesuchte Fassung und gilt – mit **einer Ausnahme** (Nachtrag f1t, Entscheidung des Nutzers vom 10.12.2026): Für ein **PS5**-Release ist ein Titel, der auch PS4 nennt, ein Widerspruch; meist ist das eine PS4-Disc mit PS5-Upgrade. Er zählt dann weder als Preis noch als Beleg. Für PS4, PS3 und Vita bleibt die Mehrfachangabe gültig – „PS3 PS4“ ist umgekehrt gelagert (PS3 nur als Code in der Box, die Disc ist die neuere). Am 10.12.2026 nannte keiner der 201 PS5-Gebrauchtpreise PS4, die Regel ist vorbeugend ([Befund 8](16-4-pruefbericht.md)).
 3. Das Angebot ist überhaupt ein **Datenträger**, kein Konto und keine Dienstleistung.
 4. Bei ein- und zweiwortigen Titeln steht unser Wort **vorn**.
 5. Kein fremdes Wort ist eine **blanke Ziffer**, solange unser Titel keine trägt.

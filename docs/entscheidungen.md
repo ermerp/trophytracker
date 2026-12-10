@@ -489,3 +489,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 10.12.2026 | Store-Ziele: **Backlog und To-Do nur ohne eigene Disc** (Plus zählt nicht als eigenes Exemplar) – die Regel wird erweitert, der Code folgt ihr (Nachtrag 20j-f) | [7.4](spec/07-4-store-preise.md) |
 | 10.12.2026 | Vorauswahl bei geteilten Listen **bleibt PS5 → PS4 → PS3 → Vita**: künftig kommen PS3-Spiele dazu, keine für die Vita | [7.2](spec/07-2-matching.md) |
 | 10.12.2026 | Suche in Lücken: **Zähler filtern mit** wie in Wunsch- und Kaufliste (nur Treffer gezählt) | [13.1](spec/13-1-ansichten.md) |
+| 10.12.2026 | **Befund 8 vor „gespielt ohne Besitz“** – Reihenfolge vom 07.12.2026 umgekehrt | [16.4](spec/16-4-pruefbericht.md) |
+| 10.12.2026 | Befund 8: Doppelangabe **nur bei PS5** neben PS4 kein Preis und kein Beleg; „nie Beleg“ und „nie gültig“ für alle Plattformen verworfen | [7.3](spec/07-3-ebay.md) |

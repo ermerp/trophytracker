@@ -76,7 +76,16 @@ describe("plattformWiderspruch", () => {
 
 	it("laesst eine Mehrfachangabe stehen - sie enthaelt die gesuchte Fassung", () => {
 		expect(plattformWiderspruch("Hogwarts Legacy PS4 / PS5", "PS4")).toBe(false);
-		expect(plattformWiderspruch("Hogwarts Legacy PS4 / PS5", "PS5")).toBe(false);
+	});
+
+	it("verwirft fuer PS5 ein Angebot, das auch PS4 nennt (Nachtrag f1t)", () => {
+		// Entscheidung des Nutzers vom 10.12.2026: "PS4 / PS5" ist meist eine
+		// PS4-Disc mit PS5-Upgrade - fuer PS4 eine Mehrfachangabe, fuer PS5
+		// keine eigene Disc.
+		expect(plattformWiderspruch("Hogwarts Legacy PS4 / PS5", "PS5")).toBe(true);
+		expect(plattformWiderspruch("Hogwarts Legacy PlayStation 4 & PlayStation 5", "PS5")).toBe(true);
+		// Ohne PS4 im Titel bleibt PS5 unberuehrt.
+		expect(plattformWiderspruch("Hogwarts Legacy PS5", "PS5")).toBe(false);
 	});
 
 	it("verwirft auch Plattformen, die wir gar nicht fuehren", () => {
@@ -352,6 +361,21 @@ describe("guenstigstesGeprueft", () => {
 			SAMMLUNG,
 		);
 		expect(treffer?.angebot.preisCents).toBe(1219);
+	});
+
+	/**
+	 * Nachtrag f1t: Ein "PS4 / PS5"-Angebot ist fuer das PS5-Release weder
+	 * Preis noch Disc-Beleg - fuer das PS4-Release beides. Sonst passt das
+	 * Angebot in jeder Pruefung; nur die PS5-Regel trennt die beiden Faelle.
+	 */
+	it("nimmt ein PS4/PS5-Angebot fuer PS5 weder als Preis noch als Beleg", () => {
+		const a = [angebot("Bloodborne PS4 / PS5", 1299)];
+		const ps5 = guenstigstesGeprueft(a, ziel(10, "Bloodborne", "PS5"), SAMMLUNG);
+		expect(ps5.preis).toBeNull();
+		expect(ps5.beleg).toBeNull();
+		const ps4 = guenstigstesGeprueft(a, ziel(10, "Bloodborne", "PS4"), SAMMLUNG);
+		expect(ps4.preis?.angebot.preisCents).toBe(1299);
+		expect(ps4.beleg?.angebot.preisCents).toBe(1299);
 	});
 
 	it("gibt null, wenn eBay nichts kennt - das ist der Hinweis, kein Fehler", () => {
