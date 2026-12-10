@@ -339,7 +339,9 @@ for (let i = 1; i <= ANZAHL; i++) {
 const STORE_BEFUNDE = ["ohne_id", "delistet", "ohne_kauf", "fremd"];
 
 /**
- * Welche Releases ueberhaupt gefragt wuerden: die mit einer offenen Absicht.
+ * Welche Releases ueberhaupt gefragt wuerden: die mit einer offenen Absicht,
+ * To-Do und Backlog nur ohne Disc (Nachtrag 20j-f, `ZIELE_CTE` in
+ * src/db/store.ts - hier nur angenaehert, ohne die 'nein'-Releases).
  * Set-basiert und am Ende des Skripts, weil die Wunsch-Releases (9001+) erst
  * weiter oben entstehen - erst danach steht fest, was im Zuschnitt liegt.
  */
@@ -359,7 +361,9 @@ s(
 		"store_is_sale = CASE WHEN id % 7 IN (1, 3) THEN 1 ELSE 0 END, " +
 		"store_plus = CASE WHEN id % 7 = 4 THEN 1 ELSE 0 END, " +
 		"store_geprueft_am = datetime('now', '-' || (id % 3) || ' days') " +
-		"WHERE EXISTS (SELECT 1 FROM plan_entry pe WHERE pe.release_id = release.id AND pe.status = 'offen');",
+		"WHERE EXISTS (SELECT 1 FROM plan_entry pe WHERE pe.release_id = release.id AND pe.kind IN ('wunsch','kauf') AND pe.status = 'offen') " +
+		"OR (EXISTS (SELECT 1 FROM plan_entry pe WHERE pe.release_id = release.id AND pe.kind IN ('todo','backlog') AND pe.status = 'offen') " +
+		"AND NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = release.id));",
 );
 
 // Der Store-Verlauf (`kanal` bleibt leer, `channel` trennt ihn). Drei Punkte

@@ -46,14 +46,54 @@ export const STORE_LAGE_HOECHSTENS = 2000;
  * Welche Releases JETZT gefragt werden - die eine Bedingung fuer Auswahl und
  * Zaehlung, wie `FAELLIG_IN_AUSWAHL` beim Markt. Begruendung der Form an
  * `zuPruefen`. Die CTE steht vorn, Spalten und Reihenfolge setzt der Aufrufer.
+ *
+ * Drei Teile, je ein Index-Lookup (Nachtrag 20j-f, Entscheidung des Nutzers
+ * vom 10.12.2026):
+ *
+ * 1. Offene Wunsch- und Kaufeintraege - jede Art ausser To-Do und Backlog.
+ *    Als `IN ('wunsch','kauf')` geschrieben, nicht als `NOT IN`: Mehr Arten
+ *    laesst das CHECK an `plan_entry.kind` nicht zu, und nur die Gleichheit
+ *    nimmt `idx_plan_offen (kind, status)`.
+ * 2. Offene To-Do- und Backlog-Eintraege, aber nur ohne eigene Disc. Wer die
+ *    Disc hat, braucht den Neupreis der digitalen Fassung nicht; vorher war
+ *    jeder offene Listeneintrag ein Ziel (am 10.12.2026 in der Produktion 21
+ *    Releases nur deshalb, alle mit Disc). Der digitale Kauf ist ueber
+ *    `FAELLIG_VON` ohnehin ausgenommen, `plus` zaehlt nicht als eigenes
+ *    Exemplar - geliehen ist nicht gekauft.
+ * 3. Die rein digitalen Releases ueber den Teilindex `idx_release_nur_digital`.
+ *
+ * Eigene Teile statt eines `OR` in einem Teil (CLAUDE.md, 7.4): Die Arten
+ * stehen jeweils INNERHALB ihres Teils. Drei Terme, unter den fuenf, die D1
+ * in einem zusammengesetzten SELECT erlaubt. Ein Release in mehreren Teilen
+ * (Backlog ohne Disc und ein Wunsch) zaehlt einmal - `UNION`, nicht
+ * `UNION ALL`.
+ *
+ * Wie jede Aenderung an einer Auswahlregel erreicht auch diese nur, was danach
+ * frisch ausgewaehlt wird: Preise, die vorher an einem Backlog-Release mit
+ * Disc geholt wurden, bleiben stehen und veralten, sie werden nicht geloescht.
  */
 const ZIELE_CTE =
-	"WITH ziele(id) AS (SELECT pe.release_id FROM plan_entry pe WHERE pe.status = 'offen' AND pe.release_id IS NOT NULL " +
+	"WITH ziele(id) AS (" +
+	"SELECT pe.release_id FROM plan_entry pe WHERE pe.kind IN ('wunsch','kauf') AND pe.status = 'offen' AND pe.release_id IS NOT NULL " +
+	"UNION SELECT pe.release_id FROM plan_entry pe WHERE pe.kind IN ('todo','backlog') AND pe.status = 'offen' AND pe.release_id IS NOT NULL " +
+	"AND NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = pe.release_id) " +
 	"UNION SELECT id FROM release WHERE physical_release_status = 'nein') ";
 const FAELLIG_VON =
 	"FROM ziele z JOIN release r ON r.id = z.id JOIN game g ON g.id = r.game_id " +
 	`WHERE (r.store_geprueft_am IS NULL OR r.store_geprueft_am < datetime('now', '-${STORE_FRIST_STUNDEN} hours')) ` +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') ";
+
+/**
+ * Die Auswahl der Lage (`zuPruefenBaustein`) als Text, ohne `LIMIT`-Wert:
+ * exportiert, damit test/lesekosten.spec.ts genau sie misst, statt einer
+ * Abschrift, die still auseinanderlaeuft. Gebunden wird nur das Limit.
+ */
+export const ZU_PRUEFEN_SQL =
+	ZIELE_CTE +
+	"SELECT r.id AS releaseId, r.game_id AS gameId, g.igdb_id AS igdbId, g.title AS titel, r.platform AS plattform, " +
+	"g.store_concept_id AS conceptId, g.store_concept_am AS conceptAm, r.psn_product_id AS produktId " +
+	FAELLIG_VON +
+	"ORDER BY r.store_geprueft_am, r.id LIMIT ?";
 
 /**
  * Seit wann das am laengsten ungepruefte Ziel auf dem Stand ist - fuer
@@ -65,14 +105,27 @@ const FAELLIG_VON =
  * Zaehlung im Ausgang (`ausgangLage`) ebenso - und der leere Lauf gaelte als "auf
  * dem Stand". Diese Abfrage teilt keinen Text mit der Auswahl; sie nimmt
  * die offenen Absichten ohne gekaufte Berechtigung, also den Kern des
- * Zuschnitts. Ein Ziel ohne Stempel zaehlt ab dem Anlegen der Absicht,
- * sonst warnte jeder neue Wunsch bis zum naechsten Lauf. Die
- * `nein`-Releases ohne Absicht deckt das Netz nicht ab (heute keine, 7.4).
+ * Zuschnitts, mit derselben fachlichen Grenze (Nachtrag 20j-f): Wunsch und
+ * Kauf immer, To-Do und Backlog nur ohne Disc. Die Grenze steht hier ein
+ * zweites Mal, von Hand und in anderer Form (Join und `UNION ALL` unter
+ * `MIN` statt CTE) - wer die Auswahl aendert, aendert sie hier ausdruecklich
+ * mit; ein gemeinsamer Text hiesse, dass ein Fehler in ihm beide stumm
+ * macht. Ohne die Grenze warnte das Netz dauerhaft: Ein Backlog-Release mit
+ * Disc ist kein Ziel mehr, bekommt also keinen Stempel und wuerde ab dem
+ * Anlegen des Eintrags immer aelter. Ein Ziel ohne Stempel zaehlt ab dem
+ * Anlegen der Absicht, sonst warnte jeder neue Wunsch bis zum naechsten
+ * Lauf. Die `nein`-Releases ohne Absicht deckt das Netz nicht ab (7.4).
  */
 const AELTESTER_STEMPEL =
+	"SELECT MIN(am) AS am FROM (" +
 	"SELECT MIN(COALESCE(r.store_geprueft_am, pe.created_at)) AS am FROM plan_entry pe " +
-	"JOIN release r ON r.id = pe.release_id WHERE pe.status = 'offen' " +
-	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf')";
+	"JOIN release r ON r.id = pe.release_id WHERE pe.kind IN ('wunsch','kauf') AND pe.status = 'offen' " +
+	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') " +
+	"UNION ALL " +
+	"SELECT MIN(COALESCE(r.store_geprueft_am, pe.created_at)) AS am FROM plan_entry pe " +
+	"JOIN release r ON r.id = pe.release_id WHERE pe.kind IN ('todo','backlog') AND pe.status = 'offen' " +
+	"AND NOT EXISTS (SELECT 1 FROM physical_copy c WHERE c.release_id = r.id) " +
+	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf'))";
 
 /**
  * Was die Action je Release zurueckmeldet (Stufe 20j): ein Preis oder ein
@@ -205,7 +258,8 @@ export class StoreRepository {
 	 * Welche Releases gefragt werden - und ausdruecklich nicht alle.
 	 *
 	 * Der Zuschnitt aus 7.4, geschaerft durch eine Entscheidung des Nutzers
-	 * vom 02.10.2026: offene Absichten und "nur digital"-Titel, **ohne** die
+	 * vom 02.10.2026: offene Absichten (To-Do und Backlog seit 20j-f nur
+	 * ohne Disc, `ZIELE_CTE`) und "nur digital"-Titel, **ohne** die
 	 * Releases, zu denen eine digitale Berechtigung mit `source = 'kauf'`
 	 * steht. Die besitzt er dauerhaft - der Neupreis hilft dort so wenig wie
 	 * bei einer Luecke, wo der Titel ohnehin schon gespielt ist. `plus`
@@ -227,9 +281,11 @@ export class StoreRepository {
 	 * etwas offen?" beantwortet die kleine Menge, nicht die grosse.
 	 *
 	 * Jetzt bildet eine CTE die Zielmenge - `plan_entry` liefert seine
-	 * offenen Eintraege, der Teilindex `idx_release_nur_digital` die rein
-	 * digitalen Releases -, und der Rest sind Lookups ueber den
-	 * Primaerschluessel.
+	 * offenen Eintraege (seit 20j-f in zwei Teilen nach Art, To-Do und
+	 * Backlog mit einem Lookup in `physical_copy`), der Teilindex
+	 * `idx_release_nur_digital` die rein digitalen Releases -, und der Rest
+	 * sind Lookups ueber den Primaerschluessel. Die Tabelle unten ist der
+	 * Stand von 21b, vor dieser Teilung.
 	 *
 	 * Gemessen gegen 430 Releases mit 90 offenen Absichten:
 	 *
@@ -250,15 +306,7 @@ export class StoreRepository {
 
 	/** Dieselbe Auswahl als Baustein - fuer den Lage-Batch des Cron (Stufe 18j). */
 	zuPruefenBaustein(limit: number): Baustein<ZuPruefen[]> {
-		const statement = this.db
-			.prepare(
-				ZIELE_CTE +
-					"SELECT r.id AS releaseId, r.game_id AS gameId, g.igdb_id AS igdbId, g.title AS titel, r.platform AS plattform, " +
-					"g.store_concept_id AS conceptId, g.store_concept_am AS conceptAm, r.psn_product_id AS produktId " +
-					FAELLIG_VON +
-					"ORDER BY r.store_geprueft_am, r.id LIMIT ?",
-			)
-			.bind(limit);
+		const statement = this.db.prepare(ZU_PRUEFEN_SQL).bind(limit);
 		return eins(statement, (e) => zeilen<ZuPruefen>(e));
 	}
 

@@ -118,7 +118,7 @@ export class MarktRepository {
 	/**
 	 * Welche Releases gefragt werden - und ausdruecklich nicht alle.
 	 *
-	 * Derselbe Zuschnitt, den Abschnitt 7.4 fuer die Store-Preise festlegt:
+	 * Aehnlich, aber nicht derselbe Zuschnitt wie die Store-Preise (7.4):
 	 * nur was in der Lueckenansicht auftaucht oder auf einer offenen Absicht
 	 * steht. Fuer die ganze Sammlung waere es unnoetiger Verkehr gegen eine
 	 * fremde Schnittstelle.
