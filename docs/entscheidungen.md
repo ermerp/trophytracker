@@ -486,3 +486,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 09.12.2026 | Hinweis-Zeile: **Variante A** – ausgeschrieben, Grund auf zwei Zeilen, kein Aufklappen, kein hervorgehobener Knopf; Hinweise nicht in der Sicherung, kein Ereignis | [16.4](spec/16-4-pruefbericht.md) |
 | 09.12.2026 | Hinweise erst **nach der Nachprüfung der 59 schwachen Fälle** einlesen, nicht die vorläufige Datei | [16.4](spec/16-4-pruefbericht.md) |
 | 10.12.2026 | **Einmalige Ausnahme von „Nutzerdaten ändert nur der Nutzer“:** Der Assistent stellt zwei Releases mit geteilter Trophäenliste von PS3 auf Vita um (Status und Verlauf bleiben, Ereignis `release_geaendert` mit Quelle `nutzer`); die Regel selbst bleibt | [16.4](spec/16-4-pruefbericht.md) |
+| 10.12.2026 | Store-Ziele: **Backlog und To-Do nur ohne eigene Disc** (Plus zählt nicht als eigenes Exemplar) – die Regel wird erweitert, der Code folgt ihr (Nachtrag 20j-f) | [7.4](spec/07-4-store-preise.md) |
+| 10.12.2026 | Vorauswahl bei geteilten Listen **bleibt PS5 → PS4 → PS3 → Vita**: künftig kommen PS3-Spiele dazu, keine für die Vita | [7.2](spec/07-2-matching.md) |

@@ -26,9 +26,8 @@ verschiedene Spiele. In den echten Daten trifft es „Call of Duty Modern Warfar
 **Geteilte Listen.** 33 der 431 Listen gelten für mehrere Plattformen (`PS3,PSVITA,PS4`). Sony
 teilt dort den Fortschritt: Es gibt einen Wert und ein mögliches Platin, und die Antwort verrät
 nicht, wo gespielt wurde. Daraus entsteht **ein** Release, dessen Plattform der Nutzer wählt –
-vorausgewählt ist die neueste in der Rangfolge PS5, PS4, PS3, Vita (`neuestePlattform`). **Offen (Befund vom
-10.12.2026):** Die Rangfolge stellt PS3 vor die jüngere Vita; von den drei `PS3,PSVITA`-Listen standen alle auf PS3,
-zwei waren auf der Vita gespielt. Ob Vita vor PS3 rückt, entscheidet der Nutzer – es träfe nur neue Zuordnungen.
+vorausgewählt ist die neueste in der Rangfolge PS5, PS4, PS3, Vita (`neuestePlattform`). **Befund vom 10.12.2026:** Die Rangfolge stellt PS3 vor die jüngere Vita; von den drei `PS3,PSVITA`-Listen standen alle auf PS3,
+zwei waren auf der Vita gespielt. **Die Rangfolge bleibt** (Entscheidung des Nutzers vom 10.12.2026): Künftig kommen PS3-Spiele dazu, keine für die Vita.
 Eine Plattform nachträglich umzustellen, ohne Status und Verlauf zu verlieren, geht in der Oberfläche noch nicht. Ein Release steht für das eigene Exemplar, die Trophäenliste für
 Sonys Zählung; beide Releases anzulegen würde Besitz behaupten, den es vielleicht nicht gibt.
 

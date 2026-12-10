@@ -30,7 +30,7 @@ import { MARKT_JE_POST } from "../src/sync/markt";
 import { ZEILEN_JE_AUFRUF } from "../src/sync/wunschliste";
 import { spieleNachIgdbSql, spieleNachSchluesselnSql, spieleNachTitelSql } from "../src/db/games";
 import { STORE_JE_POST } from "../src/sync/store";
-import { NACHPFLEGE_OFFEN_SQL, NACHPFLEGE_VERMERKT_SQL } from "../src/db/store";
+import { NACHPFLEGE_OFFEN_SQL, NACHPFLEGE_VERMERKT_SQL, ZU_PRUEFEN_SQL } from "../src/db/store";
 import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
 
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
@@ -1766,37 +1766,43 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		]);
 	});
 
+	/**
+	 * Der Zuschnitt der Store-Messungen. Rund 90 offene Wuensche, ein Teil
+	 * davon schon dauerhaft gekauft und deshalb ausgenommen. Dazu To-Do und
+	 * Backlog (Nachtrag 20j-f), damit der Teil "nur ohne Disc" mitgelesen
+	 * wird: 30 Backlog-Releases, 20 davon mit Disc (kein Ziel), fuenf To-Do
+	 * ohne Disc, und zehn Backlog-Eintraege mit Disc auf Releases, die schon
+	 * ein Wunsch zum Ziel macht. Ziele: 70 Wuensche + 10 Backlog + 5 To-Do.
+	 */
+	const STORE_ZIELE = 85;
+	const storeZuschnitt = (): D1PreparedStatement[] => {
+		const eintrag = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES (?, ?, 'manuell', 'offen')");
+		const gekauft = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')");
+		const disc = env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)");
+		const anweisungen: D1PreparedStatement[] = [
+			env.DB.prepare("DELETE FROM plan_entry"),
+			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare("DELETE FROM physical_copy"),
+			env.DB.prepare("UPDATE release SET store_geprueft_am = NULL, psn_product_id = NULL"),
+		];
+		for (let i = 1; i <= 90; i++) anweisungen.push(eintrag.bind("wunsch", releaseVon(i)));
+		for (let i = 1; i <= 20; i++) anweisungen.push(gekauft.bind(releaseVon(i)));
+		for (let i = 91; i <= 120; i++) anweisungen.push(eintrag.bind("backlog", releaseVon(i)));
+		for (let i = 91; i <= 110; i++) anweisungen.push(disc.bind(releaseVon(i)));
+		for (let i = 121; i <= 125; i++) anweisungen.push(eintrag.bind("todo", releaseVon(i)));
+		for (let i = 21; i <= 30; i++) anweisungen.push(eintrag.bind("backlog", releaseVon(i)), disc.bind(releaseVon(i)));
+		return anweisungen;
+	};
+
 	it("misst Auswahl, Schreibpfad und Preisspalte der Store-Preise (Stufe 21)", async () => {
 		// Gemessen wird die ROUTE, nicht die Abfrage: alles, was ein Aufruf
 		// tut, auch den Zaehler fuer die Verlaufszeile (die Lehre vom
 		// 01.10.2026, als der Feed mit 183 Zeilen in der Messung stand und
 		// 18 500 las).
-		await env.DB.batch([
-			env.DB.prepare("DELETE FROM plan_entry"),
-			env.DB.prepare("DELETE FROM digital_entitlement"),
-			env.DB.prepare("UPDATE release SET store_geprueft_am = NULL, psn_product_id = NULL"),
-		]);
-		// So sieht der Zuschnitt aus: rund 90 offene Absichten, ein Teil davon
-		// schon dauerhaft gekauft und deshalb ausgenommen.
-		const wunsch = env.DB.prepare(
-			"INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', ?, 'manuell', 'offen')",
-		);
-		const gekauft = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')");
-		const vorbereitung: D1PreparedStatement[] = [];
-		for (let i = 1; i <= 90; i++) vorbereitung.push(wunsch.bind(releaseVon(i)));
-		for (let i = 1; i <= 20; i++) vorbereitung.push(gekauft.bind(releaseVon(i)));
-		await env.DB.batch(vorbereitung);
+		await env.DB.batch(storeZuschnitt());
 
-		const auswahl = await zeilenGelesen(
-			"WITH ziele(id) AS (SELECT pe.release_id FROM plan_entry pe WHERE pe.status = 'offen' AND pe.release_id IS NOT NULL " +
-				"UNION SELECT id FROM release WHERE physical_release_status = 'nein') " +
-				"SELECT r.id AS releaseId, r.game_id AS gameId, g.igdb_id AS igdbId, g.title AS titel, r.platform AS plattform, " +
-				"g.store_concept_id AS conceptId, g.store_concept_am AS conceptAm, r.psn_product_id AS produktId " +
-				"FROM ziele z JOIN release r ON r.id = z.id JOIN game g ON g.id = r.game_id " +
-				"WHERE (r.store_geprueft_am IS NULL OR r.store_geprueft_am < datetime('now', '-1 days')) " +
-				"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = r.id AND d.source = 'kauf') " +
-				"ORDER BY r.store_geprueft_am, r.id LIMIT 10",
-		);
+		// Die Auswahl aus dem Code (seit 20j-f), keine Abschrift mehr.
+		const auswahl = await zeilenGelesen(ZU_PRUEFEN_SQL, 10);
 
 		// Der Schreibpfad eines Releases: Protokollzeile, Preis, Verlauf.
 		const protokoll = await zeilenGelesen(
@@ -1843,8 +1849,14 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		console.info({ auswahl, protokoll, verlaufsschreiben, offen, nachpflege, standVoll, jeAufruf, absichten });
 
 		// Die Zielmenge kommt aus plan_entry und dem Teilindex (0032), nicht
-		// aus einem Scan ueber release - gemessen 341 statt 431 mit `IN`.
-		expect(auswahl).toBeLessThan(400);
+		// aus einem Scan ueber release - gemessen 341 statt 431 mit `IN`
+		// (90 Wuensche). Seit 20j-f mit To-Do und Backlog im Bestand und dem
+		// Teil "nur ohne Disc": 572 fuer 85 Ziele (die alte Auswahl las im
+		// selben Bestand 491 fuer 105). Der Zuwachs sind die Disc-Lookups und
+		// das Sortieren fuer die `UNION` - mit `UNION ALL` waren es im Bestand
+		// ohne To-Do und Backlog rund 90 Zeilen weniger (345 statt 436), aber ein Release mit Wunsch und Backlog ohne Disc
+		// stuende doppelt in der Lage. Zweimal am Tag, nicht im Cron.
+		expect(auswahl).toBeLessThan(700);
 		// Je Release zwei Index-Lookups - nichts, was mit dem Bestand waechst.
 		expect(protokoll).toBeLessThan(20);
 		expect(verlaufsschreiben).toBeLessThan(20);
@@ -1861,6 +1873,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM plan_entry"),
 			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare("DELETE FROM physical_copy"),
 			env.DB.prepare("DELETE FROM price_snapshot"),
 			env.DB.prepare("UPDATE release SET store_geprueft_am = NULL, psn_product_id = NULL"),
 		]);
@@ -1870,17 +1883,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Die Lage holt die Action zweimal je Tag (Lauf und Rueckfall), den
 		// Ausgang ebenso; die Schreibroute laeuft je Portion - bei 79 Faelligen
 		// acht Mal. Der Rueckfall findet nichts: Er ist der Leerlauf.
-		await env.DB.batch([
-			env.DB.prepare("DELETE FROM plan_entry"),
-			env.DB.prepare("DELETE FROM digital_entitlement"),
-			env.DB.prepare("UPDATE release SET store_geprueft_am = NULL, psn_product_id = NULL"),
-		]);
-		const wunsch = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', ?, 'manuell', 'offen')");
-		const gekauft = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')");
-		await env.DB.batch([
-			...Array.from({ length: 90 }, (_, i) => wunsch.bind(releaseVon(i + 1))),
-			...Array.from({ length: 20 }, (_, i) => gekauft.bind(releaseVon(i + 1))),
-		]);
+		await env.DB.batch(storeZuschnitt());
 		const app = createApp(
 			() => erstellePsnClient(fakeFetch([]).fetch),
 			() => fakeIgdb([[]], { zugang: null }).client,
@@ -1921,7 +1924,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			storeAusgangLeer: ohne(ausgangLeer),
 		});
 
-		expect(ziele.length).toBe(70);
+		expect(ziele.length).toBe(STORE_ZIELE);
 		expect(lage.aufrufe).toBe(1);
 		expect(lage.anweisungen).toBe(1);
 		expect(lage.gelesen).toBeLessThan(1_000);
@@ -1937,6 +1940,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM plan_entry"),
 			env.DB.prepare("DELETE FROM digital_entitlement"),
+			env.DB.prepare("DELETE FROM physical_copy"),
 			env.DB.prepare("DELETE FROM price_snapshot"),
 			env.DB.prepare("DELETE FROM game_event"),
 			env.DB.prepare("DELETE FROM app_setting WHERE key = 'cron_stand' OR key = 'cron_verlauf'"),

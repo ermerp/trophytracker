@@ -160,6 +160,155 @@ describe("Der Zuschnitt", () => {
 });
 
 /**
+ * To-Do und Backlog nur ohne Disc (Nachtrag 20j-f, Entscheidung des Nutzers
+ * vom 10.12.2026). Je Fall genau ein Release, an dem nur diese Regel
+ * entscheidet: ungestempelt, ohne Berechtigung `kauf`, Disc-Fassung
+ * `unbekannt` - sonst nimmt ihn schon ein anderer Teil des Zuschnitts.
+ */
+describe("Der Zuschnitt: To-Do und Backlog nur ohne Disc", () => {
+	beforeEach(async () => {
+		for (const t of ["price_snapshot", "digital_entitlement", "physical_copy", "plan_entry", "game_event", "release", "game"]) {
+			await env.DB.prepare(`DELETE FROM ${t}`).run();
+		}
+	});
+
+	const disc = async (releaseId: number) =>
+		await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)").bind(releaseId).run();
+	const ziele = async () => (await repos().store.zuPruefen(10)).map((z) => z.releaseId);
+	const faellig = async () => (await repos().store.ausgangLage()).faellig;
+
+	it("laesst ein Backlog-Release mit Disc aus", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "backlog");
+		await disc(1);
+		expect(await ziele()).toEqual([]);
+		expect(await faellig()).toBe(0);
+	});
+
+	it("laesst ein To-Do-Release mit Disc aus", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "todo");
+		await disc(1);
+		expect(await ziele()).toEqual([]);
+	});
+
+	it("nimmt ein Backlog-Release ohne Disc", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "backlog");
+		expect(await ziele()).toEqual([1]);
+		expect(await faellig()).toBe(1);
+	});
+
+	it("nimmt ein To-Do-Release ohne Disc", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "todo");
+		expect(await ziele()).toEqual([1]);
+	});
+
+	it("nimmt ein Backlog-Release, das nur im PS-Plus-Katalog steht - Plus ist kein eigenes Exemplar", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "backlog");
+		await berechtigung(1, "plus");
+		expect(await ziele()).toEqual([1]);
+	});
+
+	it("nimmt einen Wunsch trotz Disc - die Grenze gilt nur fuer To-Do und Backlog", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "wunsch");
+		await disc(1);
+		expect(await ziele()).toEqual([1]);
+	});
+
+	it("nimmt einen Kaufeintrag trotz Disc", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "kauf");
+		await disc(1);
+		expect(await ziele()).toEqual([1]);
+	});
+
+	it("nimmt ein Backlog-Release mit Disc ueber einen offenen Wunsch", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "backlog");
+		await absicht(1, "wunsch");
+		await disc(1);
+		expect(await ziele()).toEqual([1]);
+		expect(await faellig()).toBe(1);
+	});
+
+	it("zaehlt ein Backlog-Release ohne Disc und mit Wunsch einmal", async () => {
+		await spiel(1, "Bloodborne");
+		await absicht(1, "backlog");
+		await absicht(1, "wunsch");
+		expect(await ziele()).toEqual([1]);
+		expect(await faellig()).toBe(1);
+	});
+});
+
+/**
+ * Das Sicherheitsnetz der Warnung `store_leer` (`AELTESTER_STEMPEL`) traegt
+ * dieselbe Grenze in eigenem Text (Nachtrag 20j-f): Ein Backlog-Release mit
+ * Disc ist kein Ziel, bekommt keinen Stempel - und zaehlte es hier mit,
+ * waere der aelteste Stempel bald dauerhaft alt.
+ */
+describe("Aeltester Stempel: To-Do und Backlog nur ohne Disc", () => {
+	beforeEach(async () => {
+		for (const t of ["price_snapshot", "digital_entitlement", "physical_copy", "plan_entry", "game_event", "release", "game"]) {
+			await env.DB.prepare(`DELETE FROM ${t}`).run();
+		}
+	});
+
+	const ALT = "2026-01-01 00:00:00";
+	const NEU = "2026-12-01 00:00:00";
+	const eintrag = async (releaseId: number, art: string, angelegt: string) =>
+		await env.DB.prepare(
+			"INSERT INTO plan_entry (release_id, kind, status, origin, created_at) VALUES (?, ?, 'offen', 'manuell', ?)",
+		)
+			.bind(releaseId, art, angelegt)
+			.run();
+	const disc = async (releaseId: number) =>
+		await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)").bind(releaseId).run();
+	const aeltester = async () => (await repos().store.ausgangLage()).aeltester;
+
+	it("zaehlt ein Backlog-Release mit Disc nicht", async () => {
+		await spiel(1, "Bloodborne");
+		await eintrag(1, "backlog", ALT);
+		await disc(1);
+		await spiel(2, "Journey");
+		await eintrag(2, "wunsch", NEU);
+		expect(await aeltester()).toBe(NEU);
+	});
+
+	it("zaehlt ein To-Do-Release mit Disc nicht", async () => {
+		await spiel(1, "Bloodborne");
+		await eintrag(1, "todo", ALT);
+		await disc(1);
+		expect(await aeltester()).toBeNull();
+	});
+
+	it("zaehlt ein Backlog-Release ohne Disc", async () => {
+		await spiel(1, "Bloodborne");
+		await eintrag(1, "backlog", ALT);
+		await spiel(2, "Journey");
+		await eintrag(2, "wunsch", NEU);
+		expect(await aeltester()).toBe(ALT);
+	});
+
+	it("zaehlt einen Wunsch trotz Disc", async () => {
+		await spiel(1, "Bloodborne");
+		await eintrag(1, "wunsch", ALT);
+		await disc(1);
+		expect(await aeltester()).toBe(ALT);
+	});
+
+	it("laesst einen dauerhaften Kauf auch bei Backlog ohne Disc aus", async () => {
+		await spiel(1, "Bloodborne");
+		await eintrag(1, "backlog", ALT);
+		await berechtigung(1, "kauf");
+		expect(await aeltester()).toBeNull();
+	});
+});
+
+/**
  * Ein Lauf der Store-Action gegen die ECHTEN Routen (Stufe 20j): Seit der
  * Schritt eine Action ist, schreibt er nur noch ueber den Worker - geprueft
  * wird deshalb der ganze Weg, nicht das Repository allein. Die Concept-Ids
