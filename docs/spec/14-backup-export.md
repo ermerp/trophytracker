@@ -13,7 +13,7 @@ Beides liegt beim selben Anbieter wie die Datenbank. Gegen einen Bedienfehler hi
 
 `.github/workflows/backup.yml` läuft sonntags um 03:17 UTC – bewusst nicht zur vollen Stunde, dort staut GitHub die Cron-Jobs – und ist zusätzlich über `workflow_dispatch` von Hand auslösbar. Die Kopie landet im **privaten** Repository `trophytracker-backup`:
 
-1. `wrangler d1 export --remote --output=backup.sql`
+1. `scripts/d1-export.sh` (`wrangler d1 export --remote`) – wie im Deploy-Job ohne jede Ausgabe von Wrangler im Log (15.2)
 2. `backup.json` **aus dem Dump bauen** (`scripts/json-aus-dump.mjs`: in `node:sqlite` einspielen wie bei einer Wiederherstellung, dieselbe Tabellenliste wie die Route) und plausibel prüfen (Spiele vorhanden, keine Zugangsdaten). **Scheitert das, läuft der Lauf weiter** (`continue-on-error`) – der Dump ist die Sicherung, die sich einspielen lässt
 3. Dump prüfen: `scripts/sicherung-pruefen.sh` hält die `INSERT`-Zeilen je Tabelle gegen `COUNT(*)` der Datenbank, `scripts/dump-pruefen.sh` prüft ihn auf Klartext-Zugangsdaten. Beide Skripte benutzt auch der Deploy-Job (15.2), damit es nur eine Prüfung gibt. Scheitert eine davon, endet der Lauf **vor** dem Schreiben
 4. `scripts/sicherung-ablegen.sh`: `backup.sql` immer, `backup.json` nur nach gelungenem Schritt 2, dazu eine kurze `README.md` ins private Repo, committet **nur bei Änderung**. Ohne neues JSON heisst der Commit „nur backup.sql", und dort liegt die `backup.json` einer früheren Woche (ihr `exportiertAm` sagt, von wann)

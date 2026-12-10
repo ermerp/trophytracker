@@ -1214,3 +1214,16 @@ ein Befund (CLAUDE.md, „Arbeitsweise“); gemessen wurde das Muster über alle
 Am selben Tag sagte ich, ein neu angelegtes PS4-Release mit Disc `ja` erscheine unter Lücken. Es erscheint nicht:
 `v_luecken` verlangt eine Trophäenliste mit Fortschritt. Der Nutzer suchte es vergeblich. → Wo etwas zu sehen sein
 soll, wird nachgesehen, nicht aus dem Fall geschlossen (CLAUDE.md, „Arbeitsweise“).
+
+## Was das Werkzeug ins Log schreibt
+
+**10.12.2026.** Beim Lesen des Deploy-Logs nach f1u (Lauf 48568260999, Job 149230105312) stand im Schritt
+„Datenbank sichern" ein **vorsignierter Download-Link zum vollständigen Dump**, eine Stunde gültig: `wrangler d1 export
+--remote` gibt ihn von sich aus aus („You can also download your export from the following URL manually …"), und
+`cloudflare/wrangler-action` reichte die Zeile in das **öffentliche** Log der Action. Das galt seit dem 04.09.2026
+(Commit db628f3) für jeden Deploy – 299 Läufe – und für jede Sicherung über `backup.yml` – 15 Läufe –, je ein Link.
+Geprüft war, dass der **Dump** keine Klartext-Geheimnisse enthält (`dump-pruefen.sh`) und dass er nicht als Artifact
+hochgeladen wird – nicht aber, was das **Werkzeug** selbst ins Log schreibt. Nachtrag f1v leitet die Ausgabe über
+`scripts/d1-export.sh` in eine Datei um; `test/d1-export.spec.ts` hält, dass kein Workflow `d1 export` am Skript vorbei
+aufruft. → Regel in CLAUDE.md („Geheimnisse sind im Typ gekapselt"): Das Log einer Action enthält nur Zahlen, auch
+nicht, was ein Werkzeug von sich aus ausgibt.

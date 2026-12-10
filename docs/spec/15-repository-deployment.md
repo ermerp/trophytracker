@@ -52,17 +52,17 @@ Dazu Cloudflare Secrets am Worker (nicht GitHub): `NPSSO_KEY` (Stufe 2) sowie `I
 
 Frontend und API teilen sich damit eine Origin: **kein CORS, ein Deploy-Pfad, eine Access-Richtlinie**. Der Preis sind die automatischen PR-Vorschau-URLs, die ein Pages-Projekt mitbrächte; nachrüstbar wären sie über `wrangler versions upload`, dessen Preview-URLs von derselben Access-Richtlinie abgedeckt sind.
 
-**Worker und Datenbank:** GitHub Action mit `cloudflare/wrangler-action`, ausgelöst durch Push auf `main` – **außer bei Pushes, die nur `docs/**`, `README.md` oder `CLAUDE.md` ändern** (`paths-ignore`, Stufe 22, Vorgabe des Nutzers vom 24.10.2026): Kein Test und kein Build liest diese Dateien (geprüft am 24.10.2026), und jeder Deploy liest für die Sicherung rund 115 000 Zeilen. Ein Push mit auch nur einer anderen Datei deployt wie bisher, samt der Doku darin; zu einem reinen Doku-Commit gibt es keinen Lauf. Die Reihenfolge der Schritte ist wichtiger als das Werkzeug:
+**Worker und Datenbank:** GitHub Action, Migrationen und Deploy über `cloudflare/wrangler-action`, ausgelöst durch Push auf `main` – **außer bei Pushes, die nur `docs/**`, `README.md` oder `CLAUDE.md` ändern** (`paths-ignore`, Stufe 22, Vorgabe des Nutzers vom 24.10.2026): Kein Test und kein Build liest diese Dateien (geprüft am 24.10.2026), und jeder Deploy liest für die Sicherung rund 115 000 Zeilen. Ein Push mit auch nur einer anderen Datei deployt wie bisher, samt der Doku darin; zu einem reinen Doku-Commit gibt es keinen Lauf. Die Reihenfolge der Schritte ist wichtiger als das Werkzeug:
 
 0. Im Job davor: `npm ci`, `npm run cf-typegen`, `npm run typecheck`, `npm test`, `npm run build`. Die Typprüfung nimmt `src/` und `test/` und hängt seit dem 09.10.2026 dort – vorher prüfte sie **niemand**: vitest transpiliert mit esbuild ohne Typprüfung, und `npm run build` baut nur das Frontend (dessen `tsc -b` darin steckt)
-1. `wrangler d1 export` – Sicherung **vor** jeder Schemaänderung
+1. `wrangler d1 export` über `scripts/d1-export.sh` – Sicherung **vor** jeder Schemaänderung. Nicht über `wrangler-action`: `d1 export` nennt einen eine Stunde gültigen Download-Link zum ganzen Dump, und das Log ist öffentlich; das Skript leitet die Ausgabe von Wrangler in eine Datei im Runner-Temp um und meldet im Fehlerfall nur Rückgabewert und API-Fehlercodes (Nachtrag f1v, `test/d1-export.spec.ts`)
 2. Sicherung prüfen (`scripts/sicherung-pruefen.sh`): Der Dump schreibt eine `INSERT`-Zeile je Datensatz; die Zahlen werden je Tabelle gegen `COUNT(*)` der Datenbank gehalten. Weicht eine ab, **bricht der Job hier ab**, vor der Migration. Ins Log kommen nur Zahlen, nie Inhalt
 3. Dump auf Klartext prüfen (`scripts/dump-pruefen.sh`, 14.5)
 4. `wrangler d1 migrations apply --remote`
 5. Datenmigrationen protokollieren ihre Wirkung (0006: `play_status`, 0007: `review_queue`, jeweils neben der Erwartung), damit sie sich gegen eine bekannte Zahl halten lässt
 6. `wrangler deploy`
 
-Beide Prüfskripte liegen in `scripts/`, weil die Backup-Action (14.2) dieselben benutzt. Zwei Kopien derselben Prüfung wären zwei Kopien, die auseinanderlaufen.
+Export- und Prüfskripte liegen in `scripts/`, weil die Backup-Action (14.2) dieselben benutzt. Zwei Kopien derselben Prüfung wären zwei Kopien, die auseinanderlaufen.
 
 Schritt 1 ist der Grund, warum das eine Action ist und kein Klick im Dashboard. Eine fehlerhafte Migration ist der wahrscheinlichste Weg, Daten zu verlieren, und der einzige Zeitpunkt, an dem ein frisches Backup wirklich zählt, ist die Sekunde davor. Schritt 2 kam mit der ersten Migration, die Daten schreibt (Stufe 6): Ein Export, den niemand prüft, ist eine Sicherung nur dem Namen nach.
 
