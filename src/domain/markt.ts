@@ -161,10 +161,23 @@ export function unvollstaendig(angebotstitel: string): boolean {
 /**
  * Nennt der Angebotstitel eine andere PlayStation-Plattform als die gesuchte?
  *
- * Nennt er beide ("PS4 / PS5"), ist es eine Mehrfachangabe und kein
+ * Nennt er beide ("PS3 / PS4"), ist es eine Mehrfachangabe und kein
  * Widerspruch - solche Angebote enthalten die gesuchte Fassung.
+ *
+ * AUSNAHME PS5 (Nachtrag f1t, Entscheidung des Nutzers vom 10.12.2026): Fuer
+ * ein PS5-Release ist ein Titel, der auch PS4 nennt, ein Widerspruch - meist
+ * ist das eine PS4-Disc mit PS5-Upgrade. Weil `guenstigstesGeprueft` hier
+ * zuerst prueft, zaehlt so ein Angebot weder als Preis noch als Disc-Beleg.
+ * Nur PS5/PS4, keine Verallgemeinerung: Bei "PS3 PS4" ist die Disc die
+ * neuere Plattform. Vorbeugend: Am 07.12.2026 war keiner der 103 PS5-Releases
+ * mit physical_source='ebay' allein durch eine Doppelangabe belegt (3 mit
+ * Doppelangabe daneben), am 10.12.2026 nannte keiner der 201 PS5-
+ * Gebrauchtpreise PS4. Als Auswahlregel erreicht sie nur frisch Geprueftes:
+ * Ein bestehendes `ja` fasst keine Automatik an, Preise ordnet der naechste
+ * Lauf der Preis-Action neu ein.
  */
 export function plattformWiderspruch(angebotstitel: string, meine: Plattform): boolean {
+	if (meine === "PS5" && PLATTFORM_IM_TEXT.PS4.some((re) => re.test(angebotstitel))) return true;
 	const eigene = PLATTFORM_IM_TEXT[meine].some((re) => re.test(angebotstitel));
 	if (eigene) return false;
 	const andereEigene = Object.entries(PLATTFORM_IM_TEXT).some(
