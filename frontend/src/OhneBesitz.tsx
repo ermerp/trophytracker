@@ -6,14 +6,14 @@ import { Kopfzeile } from './Kopfzeile'
 import {
   absichtText,
   gruppen,
+  leerOffen,
   monatJahr,
   nichtsZuEntscheiden,
-  nichtsZuEntscheidenZahl,
-  vermerkteZahl,
+  reiterZahl,
   zeilenFuer,
-  zuEntscheiden,
   type OhneBesitzEintrag,
   type Platz,
+  type Reiter,
   type Zeile,
 } from './ohnebesitzansicht'
 import { useDanebenSchliesst, useZeilenmenue } from './PreisZeile'
@@ -25,15 +25,18 @@ import { Zeichen } from './Symbole'
 /**
  * Gespielt ohne Besitz (Nachtrag f1u, Abschnitt 13.1): Releases auf PS4 und
  * PS5 mit Trophäenliste oder Spielzeit, aber weder Disc noch digital in der
- * Sammlung. Eine Werkzeug-Ansicht mit den Reitern „Offen" und „Vermerkt"
- * (Prototyp vom 10.12.2026, Vorbild `Kaeufe.tsx`).
+ * Sammlung. Eine Werkzeug-Ansicht (Prototyp vom 10.12.2026, Vorbild
+ * `Kaeufe.tsx`) mit drei Reitern (Nachtrag f1y): „Offen" (zu entscheiden),
+ * „Auf der Liste" (offener Wunsch oder Kauf, nichts zu entscheiden) und
+ * „Vermerkt" – ein Vermerk geht vor.
  *
  * - **„Gespielt ohne Besitz"** vermerkt das Release; an der Stelle der Zeile
- *   steht danach die Meldung mit Rückgängig.
- * - **„Auf die Wunschliste"** steht nur im Menü (Entscheidung des Nutzers):
- *   Die Zeile bleibt stehen, wird ruhig („nichts zu entscheiden") und trägt
- *   die Bestätigung mit Rückgängig. Angelegt über den bestehenden Weg
- *   `POST /api/plans` am Release.
+ *   steht danach die Meldung mit Rückgängig, in dem Reiter, aus dem sie kam.
+ * - **„Auf die Wunschliste"** steht nur im Menü (Entscheidung des Nutzers) und
+ *   nur in „Offen": Der Worker nennt die Zeile danach unter „Auf der Liste";
+ *   in „Offen" steht an ihrer Stelle die Bestätigung mit Rückgängig, bis die
+ *   Ansicht verlassen wird. Angelegt über den bestehenden Weg
+ *   `POST /api/plans` am Release, Rückgängig löscht den Eintrag wieder.
  * - **„Besitz erfassen …"** führt ins Spieldetail.
  * - Keine Mehrfachauswahl (Entscheidung des Nutzers vom 10.12.2026).
  *
@@ -41,19 +44,16 @@ import { Zeichen } from './Symbole'
  * `ohnebesitzansicht.ts`.
  */
 
-type Reiter = 'offen' | 'vermerkt'
-
 const fehlerText = (f: unknown, sonst: string) => (f instanceof Error ? f.message : sonst)
 
 export function OhneBesitz() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
-  const reiter: Reiter = params.get('reiter') === 'vermerkt' ? 'vermerkt' : 'offen'
+  const reiterParam = params.get('reiter')
+  const reiter: Reiter = reiterParam === 'vermerkt' || reiterParam === 'liste' ? reiterParam : 'offen'
   const [daten, setDaten] = useState<OhneBesitzEintrag[] | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
   const [platz, setPlatz] = useState<Map<number, Platz>>(new Map())
-  /** Nach „Auf die Wunschliste": je Release der neue Eintrag, für „Rückgängig". */
-  const [wunsch, setWunsch] = useState<Map<number, number>>(new Map())
   const [laeuft, setLaeuft] = useState(false)
 
   const laden = useCallback(async () => {
@@ -69,16 +69,17 @@ export function OhneBesitz() {
   }, [laden])
 
   const offen = daten ? zeilenFuer('offen', daten, platz) : []
+  const liste = daten ? zeilenFuer('liste', daten, platz) : []
   const vermerkt = daten ? zeilenFuer('vermerkt', daten, platz) : []
-  const offenZahl = zuEntscheiden(offen)
-  const ruhigZahl = nichtsZuEntscheidenZahl(offen)
-  const vermerktZahl = vermerkteZahl(vermerkt)
+  const offenZahl = reiterZahl(offen)
+  const listeZahl = reiterZahl(liste)
+  const vermerktZahl = reiterZahl(vermerkt)
 
   function reiterWechseln(neu: Reiter) {
     if (neu === reiter) return
     const p = new URLSearchParams(params)
-    if (neu === 'vermerkt') p.set('reiter', 'vermerkt')
-    else p.delete('reiter')
+    if (neu === 'offen') p.delete('reiter')
+    else p.set('reiter', neu)
     setParams(p, { replace: true, state: stateNachFilter(location.state) })
   }
 
@@ -106,8 +107,7 @@ export function OhneBesitz() {
   const vermerken = (e: OhneBesitzEintrag) =>
     tue(async () => {
       await anfrage(pfad(e), { methode: 'POST' })
-      setPlatz((m) => new Map(m).set(e.releaseId, { art: 'vermerkt', eintrag: e, vermerktAm: null }))
-      setWunsch((m) => ohne(m, e.releaseId))
+      setPlatz((m) => new Map(m).set(e.releaseId, { art: 'vermerkt', eintrag: e }))
       await laden()
     }, 'Vermerken fehlgeschlagen.')
 
@@ -118,11 +118,16 @@ export function OhneBesitz() {
       await laden()
     }, 'Entfernen fehlgeschlagen.')
 
-  /** Rückgängig: das Vermerken nimmt der DELETE zurück, das Entfernen der POST mit dem alten Zeitpunkt. */
+  /**
+   * Rückgängig: das Vermerken nimmt der DELETE zurück, das Entfernen der POST
+   * mit dem alten Zeitpunkt, den Wunsch das Löschen des Eintrags.
+   */
   const zurueck = (p: Platz) =>
     tue(async () => {
       if (p.art === 'vermerkt') await anfrage(pfad(p.eintrag), { methode: 'DELETE' })
-      else await anfrage(pfad(p.eintrag), { methode: 'POST', koerper: p.vermerktAm === null ? {} : { vermerktAm: p.vermerktAm } })
+      else if (p.art === 'entfernt')
+        await anfrage(pfad(p.eintrag), { methode: 'POST', koerper: p.vermerktAm === null ? {} : { vermerktAm: p.vermerktAm } })
+      else await anfrage(`/api/plans/${p.planId}`, { methode: 'DELETE' })
       await laden()
       setPlatz((m) => ohne(m, p.eintrag.releaseId))
     }, 'Rückgängig fehlgeschlagen.')
@@ -130,34 +135,36 @@ export function OhneBesitz() {
   const aufWunschliste = (e: OhneBesitzEintrag) =>
     tue(async () => {
       const a = await anfrage<{ id: number }>('/api/plans', { methode: 'POST', koerper: { art: 'wunsch', releaseId: e.releaseId } })
-      setWunsch((m) => new Map(m).set(e.releaseId, a.id))
+      setPlatz((m) => new Map(m).set(e.releaseId, { art: 'wunsch', eintrag: e, planId: a.id }))
       await laden()
     }, 'Auf die Wunschliste setzen fehlgeschlagen.')
 
-  const wunschZurueck = (e: OhneBesitzEintrag, planId: number) =>
-    tue(async () => {
-      await anfrage(`/api/plans/${planId}`, { methode: 'DELETE' })
-      await laden()
-      setWunsch((m) => ohne(m, e.releaseId))
-    }, 'Rückgängig fehlgeschlagen.')
+  /** Ein Platzhalter mit Rückgängig an der Stelle der Zeile – in jedem Reiter gleich gebaut. */
+  function platzZeile(p: Platz, klasse: string) {
+    const e = p.eintrag
+    return (
+      <li key={e.releaseId} className={klasse}>
+        <div className={p.art === 'wunsch' ? 'rueck gut' : 'rueck laeuft'} role="status">
+          <span>
+            {p.art === 'vermerkt'
+              ? `„${e.titel}" als gespielt ohne Besitz vermerkt.`
+              : p.art === 'entfernt'
+                ? `Vermerk für „${e.titel}" entfernt.`
+                : `✓ „${e.titel}" auf die Wunschliste gesetzt (${e.plattform}).`}
+          </span>
+          <span className="fueller" />
+          <button type="button" className="klein" disabled={laeuft} onClick={() => void zurueck(p)}>
+            Rückgängig
+          </button>
+        </div>
+      </li>
+    )
+  }
 
+  /** Eine Zeile in „Offen" oder „Auf der Liste" – die Zeile selbst weiß, ob sie ruhig ist. */
   function offeneZeile(z: Zeile) {
+    if (z.platz) return platzZeile(z.platz, 'preiszeile ohnebesitz')
     const e = z.eintrag
-    if (z.platz) {
-      const p = z.platz
-      return (
-        <li key={e.releaseId} className="preiszeile ohnebesitz">
-          <div className="rueck laeuft" role="status">
-            <span>„{e.titel}" als gespielt ohne Besitz vermerkt.</span>
-            <span className="fueller" />
-            <button type="button" className="klein" disabled={laeuft} onClick={() => void zurueck(p)}>
-              Rückgängig
-            </button>
-          </div>
-        </li>
-      )
-    }
-    const planId = wunsch.get(e.releaseId)
     return (
       <OffeneZeile
         key={e.releaseId}
@@ -165,27 +172,13 @@ export function OhneBesitz() {
         laeuft={laeuft}
         vermerken={() => void vermerken(e)}
         aufWunschliste={() => void aufWunschliste(e)}
-        wunschRueck={planId === undefined ? null : () => void wunschZurueck(e, planId)}
       />
     )
   }
 
   function vermerkteZeile(z: Zeile) {
+    if (z.platz) return platzZeile(z.platz, 'preiszeile ohnebesitz vermerkt')
     const e = z.eintrag
-    if (z.platz) {
-      const p = z.platz
-      return (
-        <li key={e.releaseId} className="preiszeile ohnebesitz vermerkt">
-          <div className="rueck laeuft" role="status">
-            <span>Vermerk für „{e.titel}" entfernt.</span>
-            <span className="fueller" />
-            <button type="button" className="klein" disabled={laeuft} onClick={() => void zurueck(p)}>
-              Rückgängig
-            </button>
-          </div>
-        </li>
-      )
-    }
     return (
       <li key={e.releaseId} className="preiszeile ohnebesitz vermerkt">
         <ZeilenKopf e={e} />
@@ -195,6 +188,17 @@ export function OhneBesitz() {
       </li>
     )
   }
+
+  /** Die Gruppen PS5 und PS4 von „Offen" und „Auf der Liste", je mit ihrer Zahl. */
+  const gruppiert = (zeilen: readonly Zeile[]) =>
+    gruppen(zeilen).map((g) => (
+      <Fragment key={g.plattform}>
+        <h2 className="ohnebesitz-gruppe">
+          {g.plattform} <span className="zahl">{reiterZahl(g.zeilen)}</span>
+        </h2>
+        <ul className="preisliste">{g.zeilen.map(offeneZeile)}</ul>
+      </Fragment>
+    ))
 
   return (
     <>
@@ -217,6 +221,9 @@ export function OhneBesitz() {
           <button type="button" aria-pressed={reiter === 'offen'} onClick={() => reiterWechseln('offen')}>
             Offen{daten && <span className="zahl">{offenZahl}</span>}
           </button>
+          <button type="button" aria-pressed={reiter === 'liste'} onClick={() => reiterWechseln('liste')}>
+            Auf der Liste{daten && <span className="zahl">{listeZahl}</span>}
+          </button>
           <button type="button" aria-pressed={reiter === 'vermerkt'} onClick={() => reiterWechseln('vermerkt')}>
             Vermerkt{daten && <span className="zahl">{vermerktZahl}</span>}
           </button>
@@ -237,28 +244,29 @@ export function OhneBesitz() {
               <ul className="preisliste">{vermerkt.map(vermerkteZeile)}</ul>
             </>
           )
+        ) : reiter === 'liste' ? (
+          liste.length === 0 ? (
+            <p className="hinweiszeile">Nichts auf Wunsch- oder Kaufliste.</p>
+          ) : (
+            <>
+              <div className="listenkopf">
+                <span>
+                  <span className="zahl leise">{listeZahl}</span> auf Wunsch- oder Kaufliste
+                </span>
+              </div>
+              {gruppiert(liste)}
+            </>
+          )
         ) : offen.length === 0 ? (
-          <p className="hinweiszeile">
-            {vermerktZahl > 0
-              ? `Nichts offen – ${vermerktZahl} ${vermerktZahl === 1 ? 'ist' : 'sind'} vermerkt.`
-              : 'Nichts offen. Alles, was du auf PS4 oder PS5 gespielt hast, steht mit Besitz in der Sammlung.'}
-          </p>
+          <p className="hinweiszeile">{leerOffen(listeZahl, vermerktZahl)}</p>
         ) : (
           <>
             <div className="listenkopf">
               <span>
                 <span className="zahl leise">{offenZahl}</span> zu entscheiden
-                {ruhigZahl > 0 && ` · ${ruhigZahl} schon auf Wunsch- oder Kaufliste`}
               </span>
             </div>
-            {gruppen(offen).map((g) => (
-              <Fragment key={g.plattform}>
-                <h2 className="ohnebesitz-gruppe">
-                  {g.plattform} <span className="zahl">{zuEntscheiden(g.zeilen)}</span>
-                </h2>
-                <ul className="preisliste">{g.zeilen.map(offeneZeile)}</ul>
-              </Fragment>
-            ))}
+            {gruppiert(offen)}
           </>
         )}
       </div>
@@ -306,30 +314,30 @@ function ZeilenKopf({ e }: { e: OhneBesitzEintrag }) {
           <span>{DISCTEXT[e.discFassung]}</span>
           {e.vermerktAm && <span>vermerkt am {datumMitJahr(e.vermerktAm)}</span>}
         </span>
-        {absicht && <span className="preisbefund">{absicht} – nichts zu entscheiden</span>}
+        {/* Dass nichts zu entscheiden ist, sagt der Reiter „Auf der Liste" (Nachtrag f1y). */}
+        {absicht && <span className="preisbefund">{absicht}</span>}
       </div>
     </>
   )
 }
 
 /**
- * Eine Zeile im Reiter „Offen". Am Desktop „Gespielt ohne Besitz" und
- * „Besitz erfassen …" als Pillen, „Auf die Wunschliste" nur im Menü; am
- * Handy alles im Menü „⋯". Mit offenem Wunsch oder Kauf ist nichts zu
- * entscheiden: keine Pillen, die Zeile ruhig, das Menü trägt den Rest.
+ * Eine Zeile in „Offen" oder „Auf der Liste". In „Offen" am Desktop
+ * „Gespielt ohne Besitz" und „Besitz erfassen …" als Pillen, „Auf die
+ * Wunschliste" nur im Menü; am Handy alles im Menü „⋯". In „Auf der Liste"
+ * (offener Wunsch oder Kauf) ist nichts zu entscheiden: keine Pillen, die
+ * Zeile ruhig, das Menü trägt den Rest.
  */
 function OffeneZeile({
   e,
   laeuft,
   vermerken,
   aufWunschliste,
-  wunschRueck,
 }: {
   e: OhneBesitzEintrag
   laeuft: boolean
   vermerken: () => void
   aufWunschliste: () => void
-  wunschRueck: (() => void) | null
 }) {
   const zm = useZeilenmenue()
   const schluessel = `ob${e.releaseId}`
@@ -384,17 +392,6 @@ function OffeneZeile({
           />
         )}
       </span>
-      {wunschRueck && (
-        <div className="rueck gut" role="status">
-          <span>
-            ✓ „{e.titel}" auf die Wunschliste gesetzt ({e.plattform}).
-          </span>
-          <span className="fueller" />
-          <button type="button" className="klein" disabled={laeuft} onClick={wunschRueck}>
-            Rückgängig
-          </button>
-        </div>
-      )}
     </li>
   )
 }

@@ -1,6 +1,7 @@
 /* ===========================================================================
    Gespielt ohne Besitz (Nachtrag f1u, Abschnitt 13.1): eine Werkzeug-Ansicht
-   mit den Reitern "Offen" und "Vermerkt" (Prototyp vom 10.12.2026).
+   mit den Reitern "Offen", "Auf der Liste" (Nachtrag f1y) und "Vermerkt"
+   (Prototyp vom 10.12.2026).
 
    Gebaut aus vorhandenen Teilen: `.preisliste`, `.preiszeile`,
    `.preiszeile-text`, `.preistitel`, `.preismeta`, `.preisbefund`,
@@ -53,8 +54,8 @@
   flex-wrap: wrap;
 }
 
-/* Nichts zu entscheiden (offener Wunsch oder Kauf): ruhig, der Titel leiser.
-   Das Menue bleibt, wie es ist. */
+/* Reiter "Auf der Liste" - nichts zu entscheiden (offener Wunsch oder Kauf):
+   ruhig, der Titel leiser. Das Menue bleibt, wie es ist. */
 .preiszeile.ohnebesitz.vorgemerkt .preistitel {
   color: var(--text-leise);
 }
