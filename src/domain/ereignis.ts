@@ -53,6 +53,8 @@ export const EREIGNIS_ARTEN = [
 	"erschienen",
 	"angebot_verworfen",
 	"kauf_ausgeblendet",
+	"ohne_besitz_vermerkt",
+	"ohne_besitz_entfernt",
 ] as const;
 export type EreignisArt = (typeof EREIGNIS_ARTEN)[number];
 
@@ -312,6 +314,16 @@ export function beschreibeEreignis(e: Ereignis): string {
 		 */
 		case "kauf_ausgeblendet":
 			return e.new_value === null ? "Ausgeblendeten Kauf ohne Spiel zurückgeholt" : "Kauf ohne Spiel ausgeblendet";
+		/**
+		 * Vermerk "Gespielt ohne Besitz" (Nachtrag f1u, Abschnitt 3): eine
+		 * Aussage des Nutzers ueber den Besitz, ohne Grund. Der Zeitpunkt des
+		 * Vermerks steht im Wert (`new_value` beim Vermerken, `old_value`
+		 * beim Entfernen) - der Satz braucht ihn nicht.
+		 */
+		case "ohne_besitz_vermerkt":
+			return "Als „gespielt ohne Besitz“ vermerkt";
+		case "ohne_besitz_entfernt":
+			return "Vermerk „gespielt ohne Besitz“ entfernt";
 	}
 }
 

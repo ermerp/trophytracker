@@ -117,6 +117,11 @@ export type Release = {
   exemplare: Exemplar[]
   digital: Digital[]
   spielzeit: Spielzeit | null
+  /**
+   * Vermerk „Gespielt ohne Besitz" (Nachtrag f1u). Der Worker liefert ihn nur,
+   * solange am Release kein Besitz steht; null: nicht vermerkt.
+   */
+  ohneBesitzAm: string | null
 }
 
 export type IgdbZustand = {

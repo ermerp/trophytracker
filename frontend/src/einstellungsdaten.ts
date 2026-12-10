@@ -102,6 +102,8 @@ export type Einstellungsdaten = {
   store: StoreStand | null
   storeOffen: StoreOffen[] | null
   kaeufe: OffeneKaeufe | null
+  /** Zu entscheiden in „Gespielt ohne Besitz" (Nachtrag f1u) – nur die Zahl der Werkzeugliste. */
+  ohneBesitz: number | null
   igdb: IgdbStatus | null
   sicherung: Sicherungsstand | null
   /** Alle ersten Anfragen sind beantwortet (oder gescheitert) – erst dann steht die Seite in ihrer Höhe. */
@@ -131,6 +133,7 @@ export function useEinstellungsdaten(): Einstellungsdaten {
   const [store, setStore] = useState<StoreStand | null>(null)
   const [storeOffen, setStoreOffen] = useState<StoreOffen[] | null>(null)
   const [kaeufe, setKaeufe] = useState<OffeneKaeufe | null>(null)
+  const [ohneBesitz, setOhneBesitz] = useState<number | null>(null)
   const [igdb, setIgdb] = useState<IgdbStatus | null>(null)
   const [sicherung, setSicherung] = useState<Sicherungsstand | null>(null)
   const [bereit, setBereit] = useState(false)
@@ -153,6 +156,7 @@ export function useEinstellungsdaten(): Einstellungsdaten {
       still<MarktStand>('/api/sync/markt', setMarkt),
       storeLaden(),
       kaeufeLaden(),
+      still<{ anzahl: number }>('/api/ohne-besitz/anzahl', (a) => setOhneBesitz(a.anzahl)),
       igdbLaden(),
       still<Sicherungsstand>('/api/backup/status', setSicherung),
     ]).then(() => setBereit(true))
@@ -165,6 +169,7 @@ export function useEinstellungsdaten(): Einstellungsdaten {
     store,
     storeOffen,
     kaeufe,
+    ohneBesitz,
     igdb,
     sicherung,
     bereit,

@@ -72,6 +72,9 @@ export function Spieldetail() {
   const [zurueck, setZurueck] = useState<{ planId: number; u: Umgehaengt } | null>(null)
   // Nach „gilt nicht für …" (f1o): der Kauf und beide Werte von vorher, für „Rückgängig".
   const [vermerkZurueck, setVermerkZurueck] = useState<{ id: number; vorher: VermerkStand } | null>(null)
+  // Nach „Gespielt ohne Besitz" vermerken oder entfernen (f1u): das Release
+  // und der Zeitpunkt von vorher (null: war nicht vermerkt), für „Rückgängig".
+  const [ohneBesitzZurueck, setOhneBesitzZurueck] = useState<{ releaseId: number; vorher: string | null } | null>(null)
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -108,6 +111,7 @@ export function Spieldetail() {
     setMeldung(null)
     setZurueck(null)
     setVermerkZurueck(null)
+    setOhneBesitzZurueck(null)
     try {
       const ergebnis = await aktion()
       const eigene =
@@ -207,6 +211,37 @@ export function Spieldetail() {
     return tue(
       () => anfrage(`/api/digital-entitlements/${z.id}/auch-plattform`, { methode: 'PUT', koerper: z.vorher }),
       'Vermerk wiederhergestellt.',
+    )
+  }
+
+  /**
+   * „Gespielt ohne Besitz" vermerken oder entfernen (Nachtrag f1u). Der Vermerk
+   * ist eine Aussage über den Besitz, getrennt von den Listen: Wunsch, Kauf
+   * und Backlog bleiben, wie sie sind. „Rückgängig" nimmt das Vermerken per
+   * DELETE zurück und stellt beim Entfernen den alten Zeitpunkt her.
+   */
+  function ohneBesitz(releaseId: number, vermerken: boolean) {
+    return tue(async () => {
+      const pfad = `/api/releases/${releaseId}/ohne-besitz`
+      if (vermerken) {
+        await anfrage(pfad, { methode: 'POST' })
+        setOhneBesitzZurueck({ releaseId, vorher: null })
+        setMeldung('Als gespielt ohne Besitz vermerkt.')
+        return
+      }
+      const a = await anfrage<{ vermerktAm: string | null }>(pfad, { methode: 'DELETE' })
+      setOhneBesitzZurueck({ releaseId, vorher: a.vermerktAm })
+      setMeldung('Vermerk „gespielt ohne Besitz" entfernt.')
+    })
+  }
+
+  function ohneBesitzRueckgaengig() {
+    if (!ohneBesitzZurueck) return
+    const z = ohneBesitzZurueck
+    const pfad = `/api/releases/${z.releaseId}/ohne-besitz`
+    return tue(
+      () => (z.vorher === null ? anfrage(pfad, { methode: 'DELETE' }) : anfrage(pfad, { methode: 'POST', koerper: { vermerktAm: z.vorher } })),
+      z.vorher === null ? 'Vermerk zurückgenommen.' : 'Vermerk wiederhergestellt.',
     )
   }
 
@@ -432,6 +467,12 @@ export function Spieldetail() {
                 <button type="button" disabled={laeuft} onClick={() => void vermerkRueckgaengig()}>Rückgängig</button>
               </>
             )}
+            {ohneBesitzZurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void ohneBesitzRueckgaengig()}>Rückgängig</button>
+              </>
+            )}
           </p>
         )}
 
@@ -466,6 +507,7 @@ export function Spieldetail() {
               onLoeschen={() => releaseLoeschen(r)}
               onGeaendert={() => void laden()}
               onVermerkAblehnen={(kauf) => void vermerkAblehnen(kauf)}
+              onOhneBesitz={(vermerken) => void ohneBesitz(r.id, vermerken)}
             />
           ))}
 

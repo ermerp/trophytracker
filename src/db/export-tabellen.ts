@@ -67,6 +67,10 @@ export const EXPORT_TABELLEN = [
 	// aus demselben Grund wie die Sperrliste davor: eine Entscheidung des
 	// Nutzers, die kein Lauf der Kaufliste zurueckbringt.
 	"psn_purchase_hidden",
+	// Der Vermerk "Gespielt ohne Besitz" (Migration 0051, Nachtrag f1u) - eine
+	// Aussage des Nutzers ueber seinen Besitz, die kein Lauf zurueckbringt.
+	// `release_id` ist die rowid: Der Export ordnet ohne EXPORT_ORDNUNG nach ihm.
+	"ohne_besitz_vermerk",
 	"price_snapshot",
 	// Die Meldungen des Preisalarms (Migration 0037). Exportiert, weil das
 	// Quittieren eine Handlung des Nutzers ist: Ohne sie stuenden nach einer
