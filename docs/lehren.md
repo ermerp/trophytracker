@@ -1202,3 +1202,15 @@ bejahte aus dem Nachtrag f1p (leere Releases) und belegte es mit der Sammlungsro
 Spiel stand nach dem **Verwerfen** des Wunsches als Backlog-Kandidat in der **Glocke**, weil es Sony als PS-Plus-Titel
 meldete und nur ein offener Wunsch die Kandidaten unterdrückte – daraus wurde f1q. → Ein gemeldeter Fehler wird an
 der Stelle belegt, an der er auftrat, und die wird gefragt (CLAUDE.md, „Arbeitsweise“).
+
+## Eine Vorauswahl, die niemand nachprüft, wird zur Tatsache
+
+**10.12.2026.** Beim Durchgehen der Disc-Hinweise fiel dem Nutzer auf, dass ein Spiel, das er auf der Vita gespielt
+hatte, als PS3-Release geführt war. Alle drei geteilten Listen `PS3,PSVITA` waren am 12.09.2026 binnen 16 Minuten der PS3
+zugeordnet worden, zwei davon falsch: Die Rangfolge der Vorauswahl stellt PS3 vor Vita, und bestätigt wurde, was
+vorgewählt war. Ein Weg, die Plattform umzustellen, ohne den Status zu verlieren, fehlte. → Jede Korrektur von Hand ist
+ein Befund (CLAUDE.md, „Arbeitsweise“); gemessen wurde das Muster über alle geteilten Listen, nicht nur der Einzelfall.
+
+Am selben Tag sagte ich, ein neu angelegtes PS4-Release mit Disc `ja` erscheine unter Lücken. Es erscheint nicht:
+`v_luecken` verlangt eine Trophäenliste mit Fortschritt. Der Nutzer suchte es vergeblich. → Wo etwas zu sehen sein
+soll, wird nachgesehen, nicht aus dem Fall geschlossen (CLAUDE.md, „Arbeitsweise“).
