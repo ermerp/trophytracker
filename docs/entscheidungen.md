@@ -506,3 +506,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 10.12.2026 | f1z: **Digitale Berechtigungen von Hand ziehen mit um, von PSN erkannte bleiben** am alten Release – nach dem Befund zum Wochenlauf (ordnet nach Titel und Plattform zu); präzisiert die Entscheidung vom selben Tag, alle zögen mit | [7.2](spec/07-2-matching.md) |
 | 10.12.2026 | f1z: Ein **offener Wunsch und Kauf bleiben am alten Release** – sie gelten für dessen Plattform | [7.2](spec/07-2-matching.md) |
 | 10.12.2026 | f1z: **Automatische Zuordnung unverändert**, kein Altbestand wird umgestellt; an der Plattformwahl nur ein **Hinweis**, was Sony an Spielzeit meldet – fehlende Spielzeit ist kein Gegenbeleg, dann steht nichts da | [7.2](spec/07-2-matching.md) |
+| 10.12.2026 | f1z: **Kein Angebot, das alte Release nach dem Umzug zu löschen** – es bleibt stehen, gelöscht wird bei Bedarf über „Release löschen“ | [16.4](spec/16-4-offen-dezember.md) |
