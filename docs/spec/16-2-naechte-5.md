@@ -98,3 +98,29 @@
   01:27 – Verspätung 9 h 40 bis 10 h 49. Alle im PSN-Fenster, daher dessen Zeilen (Stunde 00: 38 499).
   Store: 325 geprüft in **308 s**, 281 Anfragen, 0 neu zugeordnet, 0 Preisalarme.
 - `rows_read_24h` am 09.12. um 15:50 UTC **77 785**, `rows_written_24h` 4 622.
+
+#### Nacht zum 10.12.2026
+
+60 Cron-Aufrufe, alle ok, 14 Standorte, kein Leerlauf über 10 ms. Ausgewertet am 10.12.2026 um 09:55 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 10.12. | 7 (4–20), 3 / 1 (n = 11) | **17 (DEN)**, `spitze`, 25 Spiele | 4 / 4 | 17 730 / 53 609 |
+
+- **Zwei Aufrufe über 15 ms, beide mit Anmeldung:** Sync 00:00 in **ORD, 20 ms** – der erste Sync-Ausreißer über
+  15 ms außerhalb von DEN (ORD am 08.12.: 11) – und Spielzeit 00:55 in DEN, 17 (wie am 04.12., am 09.12. 21). Über
+  10 ms außerdem Sync 00:15 (DEN, 12) und 00:30 (DEN, 13, Normalisierung) sowie `igdb_auffrischen` 03:15 (DFW, 15,
+  28 Spiele; am 09.12. in DFW 12 für 49). Arbeitende Aufrufe (n = 16): Median 7, P90 über 10 – Budget wie in den
+  Vornächten verfehlt. **Keine Optimierung** (Entscheidung des Nutzers vom 06.12.: erst nach der Disc-Messung um
+  den 16.12.).
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. Trophäen 7 (DEN, eine Liste, 55 Trophäen), Level 6 (HKG).
+- **Wartung:** `jahre` 6 (Standort fehlt in GraphQL), `igdb_auffrischen` ein Aufruf (28 Spiele, 0 ohne Antwort);
+  sonst Leerlauf 1–8 ms.
+- **Anmeldung:** zwei `refresh` (00:00, 00:55). Frist **16.12. 01:45 UTC**.
+- **Preisläufe vom 09.12.:** Gebrauchtpreise 04:09 (12:09 min) und 05:44 (24 s), Store 04:37 (5:30 min) und 05:56 –
+  **Verspätung 14 h 09 bis 14 h 52**, mehr als an allen Vortagen (09.12.: 9 h 40 bis 10 h 49, 08.12.: bis 13 h 42).
+  Die ersten beiden liefen im Wartungsfenster, daher dessen Zeilen (Stunde 04: 29 242, Stunde 03 ohne Läufe 24 367).
+- `rows_read_24h` am 10.12. um 09:50 UTC **380 359** (09.12.: 77 785), `rows_written_24h` 4 859. Der Zuwachs sind die
+  Stunden 09.12. 15–17 UTC (48 612 / 107 807 / 130 687), Deploy und Prüfung von f1r (Merge 17:04 UTC): Laut
+  Stichprobe (`d1QueriesAdaptiveGroups`) Statuszählung und Plattformtabelle des Dashboards, die Lücken-Liste
+  (`v_luecken`, „Disc unklar") und die Backlog-Kandidaten – Nutzung der App, keine einzelne große Abfrage.
