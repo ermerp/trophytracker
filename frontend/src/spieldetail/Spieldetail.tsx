@@ -24,6 +24,7 @@ import { ListenTafel } from './ListenTafel'
 import { ReleaseKarte } from './ReleaseKarte'
 import { SpielMenue } from './SpielMenue'
 import { TitelFeld } from './TitelFeld'
+import { plattformName, umzugFrage, type UmzugZiel } from '../plattformumzug'
 import type { Digital, Release, Spiel, VermerkStand } from './typen'
 
 /**
@@ -75,6 +76,8 @@ export function Spieldetail() {
   // Nach „Gespielt ohne Besitz" vermerken oder entfernen (f1u): das Release
   // und der Zeitpunkt von vorher (null: war nicht vermerkt), für „Rückgängig".
   const [ohneBesitzZurueck, setOhneBesitzZurueck] = useState<{ releaseId: number; vorher: string | null } | null>(null)
+  // Nach dem Plattform-Umzug (f1z): die Antwort des Worker – sie nennt, was umzog, für „Rückgängig".
+  const [umzugZurueck, setUmzugZurueck] = useState<Umzug | null>(null)
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -112,6 +115,7 @@ export function Spieldetail() {
     setZurueck(null)
     setVermerkZurueck(null)
     setOhneBesitzZurueck(null)
+    setUmzugZurueck(null)
     try {
       const ergebnis = await aktion()
       const eigene =
@@ -242,6 +246,34 @@ export function Spieldetail() {
     return tue(
       () => (z.vorher === null ? anfrage(pfad, { methode: 'DELETE' }) : anfrage(pfad, { methode: 'POST', koerper: { vermerktAm: z.vorher } })),
       z.vorher === null ? 'Vermerk zurückgenommen.' : 'Vermerk wiederhergestellt.',
+    )
+  }
+
+  /**
+   * Plattform umstellen per Umzug (Nachtrag f1z, 7.2): Die Bewertung zieht
+   * samt Trophäenliste auf das Release der Zielplattform; das alte bleibt mit
+   * Wunsch, Kauf, Preisen und Sonys Spielzeit stehen. Vorher die Frage, was
+   * mitzieht und was bleibt; danach „Rückgängig" mit der Antwort des Worker.
+   */
+  function umstellen(r: Release, ziel: UmzugZiel) {
+    if (!spiel || !confirm(umzugFrage(spiel.titel, r, ziel, spiel.plaene))) return
+    return tue(async () => {
+      const a = await anfrage<Umzug>(`/api/releases/${r.id}/plattform`, { methode: 'POST', koerper: { plattform: ziel.plattform } })
+      setUmzugZurueck(a)
+      setMeldung(`Auf ${plattformName(a.nach)} umgestellt – das ${plattformName(a.von)}-Release bleibt stehen.`)
+    })
+  }
+
+  function umzugRueckgaengig() {
+    if (!umzugZurueck) return
+    const z = umzugZurueck
+    return tue(
+      () =>
+        anfrage(`/api/releases/${z.altId}/plattform/rueckgaengig`, {
+          methode: 'POST',
+          koerper: { zielId: z.zielId, umgezogen: z.umgezogen },
+        }),
+      `Zurück auf ${plattformName(z.von)}.`,
     )
   }
 
@@ -467,6 +499,12 @@ export function Spieldetail() {
                 <button type="button" disabled={laeuft} onClick={() => void vermerkRueckgaengig()}>Rückgängig</button>
               </>
             )}
+            {umzugZurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void umzugRueckgaengig()}>Rückgängig</button>
+              </>
+            )}
             {ohneBesitzZurueck && (
               <>
                 {' '}
@@ -508,6 +546,7 @@ export function Spieldetail() {
               onGeaendert={() => void laden()}
               onVermerkAblehnen={(kauf) => void vermerkAblehnen(kauf)}
               onOhneBesitz={(vermerken) => void ohneBesitz(r.id, vermerken)}
+              onUmstellen={(ziel) => void umstellen(r, ziel)}
             />
           ))}
 
@@ -543,6 +582,16 @@ export function Spieldetail() {
       </div>
     </>
   )
+}
+
+/** Die Antwort von `POST /api/releases/:id/plattform` (f1z) – unverändert zurück an das Rückgängig. */
+type Umzug = {
+  altId: number
+  zielId: number
+  zielAngelegt: boolean
+  von: string
+  nach: string
+  umgezogen: unknown
 }
 
 const letztesEreignis = (liste: Ereignis[]): number | null => liste[liste.length - 1]?.id ?? null

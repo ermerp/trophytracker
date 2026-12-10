@@ -55,6 +55,7 @@ export const EREIGNIS_ARTEN = [
 	"kauf_ausgeblendet",
 	"ohne_besitz_vermerkt",
 	"ohne_besitz_entfernt",
+	"plattform_umgestellt",
 ] as const;
 export type EreignisArt = (typeof EREIGNIS_ARTEN)[number];
 
@@ -116,6 +117,9 @@ const GRUND: Record<string, string> = {
 	neue_trophaeen: "du hast weitergespielt",
 	dlc_erweitert: "neue DLC-Trophäen erschienen",
 };
+
+/** Plattformen im Satz, wie die Oberflaeche sie schreibt. */
+const PLATTFORM: Record<string, string> = { PSVITA: "Vita" };
 
 const RELEASE_FELD: Record<string, string> = {
 	physical_release_status: "Disc-Fassung",
@@ -324,6 +328,15 @@ export function beschreibeEreignis(e: Ereignis): string {
 			return "Als „gespielt ohne Besitz“ vermerkt";
 		case "ohne_besitz_entfernt":
 			return "Vermerk „gespielt ohne Besitz“ entfernt";
+		/**
+		 * Plattform umstellen (Nachtrag f1z, 7.2): Die Bewertung zieht samt
+		 * Trophaeenliste auf das Release einer anderen Plattform desselben
+		 * Spiels. Je ein Ereignis am alten und am Ziel-Release, beide mit
+		 * demselben Satz - die Werte sind die Plattformen, `release.platform`
+		 * selbst aendert sich nie. `detail='Rückgängig'` beim Zuruecknehmen.
+		 */
+		case "plattform_umgestellt":
+			return mitDetail(`Plattform umgestellt: ${uebergang(e, PLATTFORM)}`, e.detail);
 	}
 }
 

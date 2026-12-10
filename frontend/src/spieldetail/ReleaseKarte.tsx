@@ -28,6 +28,7 @@ import { NICHT_IM_STORE_KARTE, digitalOhnePreis } from './fassungen'
 import { QuellenTafel } from './QuellenTafel'
 import { ReleaseMenue } from './ReleaseMenue'
 import { ZustandTafel } from './ZustandTafel'
+import type { UmzugZiel } from '../plattformumzug'
 import type { Digital, Release, Spiel, Stufen } from './typen'
 
 /**
@@ -48,6 +49,7 @@ export function ReleaseKarte({
   onGeaendert,
   onVermerkAblehnen,
   onOhneBesitz,
+  onUmstellen,
 }: {
   release: Release
   spiel: Spiel
@@ -61,6 +63,8 @@ export function ReleaseKarte({
   onVermerkAblehnen: (kauf: Digital) => void
   /** „Gespielt ohne Besitz" vermerken (true) oder entfernen (false) – Nachtrag f1u. */
   onOhneBesitz: (vermerken: boolean) => void
+  /** Plattform umstellen per Umzug (Nachtrag f1z). */
+  onUmstellen: (ziel: UmzugZiel) => void
 }) {
   const [menue, setMenue] = useState(false)
   const [zustand, setZustand] = useState(false)
@@ -158,6 +162,8 @@ export function ReleaseKarte({
               grundspielId={grundspielId}
               onFassungAendern={() => setFassungswahl(true)}
               onOhneBesitz={() => onOhneBesitz(true)}
+              spiel={spiel}
+              onUmstellen={onUmstellen}
             />
           )}
         </span>

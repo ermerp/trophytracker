@@ -3,7 +3,8 @@ import { PsnProduktId, storeAdresseSpeichern } from './PsnProduktId'
 import { menueZeile } from './fassungen'
 import { discFassungMeldung } from '../preisliste'
 import { OhneStoreSeite } from './OhneStoreSeite'
-import type { Release } from './typen'
+import { plattformName, spielzeitHinweis, umzugSperre, umzugZiele, type UmzugZiel } from '../plattformumzug'
+import type { Release, Spiel } from './typen'
 import { useEscape } from './useEscape'
 
 /** Das Punktmenü des Release: Disc-Fassung, Store-Fassung, Entfernen, Löschen. */
@@ -17,6 +18,8 @@ export function ReleaseMenue({
   grundspielId,
   onFassungAendern,
   onOhneBesitz,
+  spiel,
+  onUmstellen,
 }: {
   release: Release
   /** Der Titel des Spiels, für „Im Store suchen" (20j-c-b). */
@@ -31,8 +34,15 @@ export function ReleaseMenue({
   onFassungAendern: () => void
   /** Vermerkt „Gespielt ohne Besitz" (Nachtrag f1u). */
   onOhneBesitz: () => void
+  /** Das ganze Spiel – die Ziele des Umzugs sind seine anderen Releases (f1z). */
+  spiel: Spiel
+  /** Plattform umstellen per Umzug (Nachtrag f1z, 7.2); fragt selbst nach. */
+  onUmstellen: (ziel: UmzugZiel) => void
 }) {
   useEscape(schliessen)
+  const ziele = umzugZiele(r, spiel.releases, spiel.plaene)
+  const sperre = umzugSperre(r)
+  const gemeldet = spielzeitHinweis(r)
   // Gilt gerade eine höhere Fassung (20j-d), steht oben deren Preis – hier
   // aber die GEWÄHLTE Fassung, also ihr eigener Preis (ohne Normalpreis, den
   // speichert der Lauf nur für die geltende).
@@ -68,6 +78,57 @@ export function ReleaseMenue({
               {r.trophaeen.npCommunicationId}
             </span>
           </p>
+        </>
+      )}
+
+      {/* Plattform umstellen (Nachtrag f1z, 7.2): nur bei einer Liste, die
+          Sony für mehrere Plattformen führt, und nur auf eine davon. Der
+          Hinweis nennt, was Sony an Spielzeit MELDET – fehlt sie, steht
+          nichts da: Sie ist kein Beleg, dass dort nicht gespielt wurde. */}
+      {ziele.length > 0 && (
+        <>
+          <div className="tafelname">Plattform</div>
+          <p className="menuezeile">
+            <span className="still">
+              Sony führt die Liste für {r.trophaeen!.plattformen.map(plattformName).join(', ')}
+              {gemeldet && (
+                <>
+                  <br />
+                  {gemeldet}
+                </>
+              )}
+            </span>
+          </p>
+          {sperre ? (
+            <p className="menuezeile">
+              <span className="still">{sperre}</span>
+            </p>
+          ) : (
+            ziele.map((z) => (
+              <p key={z.plattform} className="menuezeile">
+                <span>
+                  Auf {plattformName(z.plattform)}
+                  {(z.sperre ?? z.hinweis) && (
+                    <>
+                      <br />
+                      <span className="still">{z.sperre ?? z.hinweis}</span>
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="knopf"
+                  disabled={laeuft || z.sperre !== null}
+                  onClick={() => {
+                    schliessen()
+                    onUmstellen(z)
+                  }}
+                >
+                  umstellen
+                </button>
+              </p>
+            ))
+          )}
         </>
       )}
 

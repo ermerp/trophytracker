@@ -28,7 +28,7 @@ import { fakeFetch, jsonAntwort } from "./psn-fake";
 import { besitzSchritt, GESPIELTE_JE_SEITE, KAEUFE_JE_SEITE, spielzeitSchritt, SPITZE_JE_SEITE } from "../src/sync/besitz";
 import { MARKT_JE_POST } from "../src/sync/markt";
 import { ZEILEN_JE_AUFRUF } from "../src/sync/wunschliste";
-import { spieleNachIgdbSql, spieleNachSchluesselnSql, spieleNachTitelSql } from "../src/db/games";
+import { RUECKGAENGIG_LAGE, UMZUG_LAGE, spieleNachIgdbSql, spieleNachSchluesselnSql, spieleNachTitelSql } from "../src/db/games";
 import { STORE_JE_POST } from "../src/sync/store";
 import { NACHPFLEGE_OFFEN_SQL, NACHPFLEGE_VERMERKT_SQL, ZU_PRUEFEN_SQL } from "../src/db/store";
 import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
@@ -2371,6 +2371,68 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 	 * auch ohne `+`, deshalb prueft der Test den Plan mit erzwungenem
 	 * idx_plan_offen: Darin darf SQLite nur scannen, nicht suchen.
 	 */
+	/**
+	 * Plattform umstellen (Nachtrag f1z): ein Schreibschritt auf Knopfdruck -
+	 * gemessen als Route, Umzug mit neuem Ziel-Release und sein Rueckgaengig,
+	 * im Bestand der Produktion. Je zwei D1-Aufrufe (Lage, Batch).
+	 */
+	it("misst Plattform umstellen und Rueckgaengig als Route (Nachtrag f1z)", async () => {
+		const alt = releaseVon(1);
+		expect(plattformVon(0)).toBe("PS4");
+		await env.DB.batch([
+			env.DB.prepare("UPDATE trophy_progress SET platform = 'PS3,PSVITA,PS4' WHERE release_id = ?").bind(alt),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, position) VALUES ('todo', ?, 'manuell', 1)").bind(alt),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin) VALUES ('wunsch', ?, 'manuell')").bind(alt),
+			env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'kauf')").bind(alt),
+		]);
+		try {
+			const lage = await zeilenGelesen(UMZUG_LAGE, "PS3", alt);
+			const umzug = await routeGemessen(`/api/releases/${alt}/plattform`, { method: "POST", body: { plattform: "PS3" } });
+			const ziel = await env.DB.prepare("SELECT id FROM release WHERE game_id = 1 AND platform = 'PS3'").first<{ id: number }>();
+			expect(ziel).not.toBeNull();
+			const rueckLage = await zeilenGelesen(RUECKGAENGIG_LAGE, ziel!.id, alt);
+			const umgezogen = { trophaeen: ["NPWR1"], bewertung: true, eintraege: [] as number[], durchsicht: true, vermerk: false, berechtigungen: [] as number[] };
+			const ids = await env.DB.prepare("SELECT id FROM plan_entry WHERE release_id = ? AND kind = 'todo'").bind(ziel!.id).all<{ id: number }>();
+			umgezogen.eintraege = ids.results.map((z) => z.id);
+			const kauf = await env.DB.prepare("SELECT id FROM digital_entitlement WHERE release_id = ?").bind(ziel!.id).all<{ id: number }>();
+			umgezogen.berechtigungen = kauf.results.map((z) => z.id);
+			const zurueck = await routeGemessen(`/api/releases/${alt}/plattform/rueckgaengig`, { method: "POST", body: { zielId: ziel!.id, umgezogen } });
+			console.info({ plattformUmzug: { lage, umzug, rueckLage, zurueck } });
+			const weg = await env.DB.prepare("SELECT COUNT(*) AS n FROM release WHERE id = ?").bind(ziel!.id).first<{ n: number }>();
+			expect(weg?.n).toBe(0);
+			// Lage und Batch - nie eine Abfrage je Tabelle.
+			expect(umzug.aufrufe).toBe(2);
+			expect(zurueck.aufrufe).toBe(2);
+			expect(umzug.anweisungen).toBeLessThanOrEqual(11);
+			// Index-Lookups am Release, nicht der Bestand.
+			expect(lage).toBeLessThan(30);
+			expect(rueckLage).toBeLessThan(30);
+			expect(umzug.gelesen).toBeLessThan(100);
+			expect(zurueck.gelesen).toBeLessThan(100);
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare("UPDATE trophy_progress SET platform = 'PS4', release_id = ? WHERE np_communication_id = 'NPWR1'").bind(alt),
+				env.DB.prepare("UPDATE play_status SET release_id = ? WHERE release_id IN (SELECT id FROM release WHERE game_id = 1)").bind(alt),
+				env.DB.prepare("UPDATE review_queue SET release_id = ? WHERE release_id IN (SELECT id FROM release WHERE game_id = 1)").bind(alt),
+				env.DB.prepare("DELETE FROM plan_entry"),
+				env.DB.prepare("DELETE FROM digital_entitlement"),
+				env.DB.prepare("DELETE FROM release WHERE game_id = 1 AND id <> ?").bind(alt),
+				env.DB.prepare("DELETE FROM game_event"),
+			]);
+		}
+	});
+
+	/** Die Lage des Umzugs sucht den offenen Eintrag am Ziel ueber den Release-Index (f1z, wie f1m). */
+	it("sucht in der Lage des Umzugs nicht ueber idx_plan_offen (Nachtrag f1z)", async () => {
+		for (const sql of [UMZUG_LAGE, RUECKGAENGIG_LAGE]) {
+			const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(1, 1).all<{ detail: string }>();
+			const details = plan.results.map((z) => z.detail).join(" | ");
+			expect(details).not.toContain("idx_plan_offen");
+			expect(details).toContain("idx_plan_release");
+			expect(details).not.toMatch(/SCAN (pe|d|t|p|s|q|o)\b/);
+		}
+	});
+
 	it("sucht den umzuhaengenden Eintrag nicht ueber idx_plan_offen (Nachtrag f1m)", async () => {
 		const erzwungen = OFFENER_DER_ANDEREN_ART.replace("FROM plan_entry WHERE", "FROM plan_entry INDEXED BY idx_plan_offen WHERE");
 		// Liegt die Probe am falschen Pfad, bliebe alles gruen.

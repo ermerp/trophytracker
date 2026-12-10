@@ -84,6 +84,8 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-4-finale-stufen.md](16-4-finale-stufen.md) | die fünf finalen Stufen |
 | 16 | [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md) | Finale Stufe 1: Stand und Befunde der Finalisierung, gespielt ohne Besitz |
 | 16 | [16-4-pruefbericht.md](16-4-pruefbericht.md) | Finale Stufe 1: der Prüfbericht vom 07.12.2026 – Lücken je Art gezählt |
+| 16 | [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md) | Finale Stufe 1: Nachträge f1m bis f1q (Dezember) |
+| 16 | [16-4-offen-dezember.md](16-4-offen-dezember.md) | Finale Stufe 1: Durchsicht der Wünsche (07.12.), kleine offene Punkte, f1z |
 | 16 | [16-4-scan-durchgang.md](16-4-scan-durchgang.md) | Finale Stufe 1: Stand des Scan-Durchgangs, offene Befunde |
 | 16 | [16-4-einstellungen.md](16-4-einstellungen.md) | Finale Stufe 1: Einstellungen aufräumen (f1l), Store-Version wählen (20j-c), Befunde Käufe |
 | 17 | [17-risiken.md](17-risiken.md) | bekannte Risiken und wie damit umgegangen wird |
