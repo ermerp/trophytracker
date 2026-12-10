@@ -373,7 +373,8 @@ export const UMZUG_LAGE =
 	"SELECT a.id, a.game_id, a.platform, " +
 	"(SELECT GROUP_CONCAT(t.platform, ';') FROM trophy_progress t WHERE t.release_id = a.id) AS listen, " +
 	"EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = a.id) AS disc, " +
-	"(SELECT GROUP_CONCAT(d.source) FROM digital_entitlement d WHERE d.release_id = a.id) AS quellen, " +
+	// Nur die umziehenden Berechtigungen (herkunft 'nutzer'); am Ziel zaehlen alle - UNIQUE(release_id, source).
+	"(SELECT GROUP_CONCAT(d.source) FROM digital_entitlement d WHERE d.release_id = a.id AND d.herkunft = 'nutzer') AS quellen, " +
 	"z.id AS ziel_id, " +
 	"EXISTS (SELECT 1 FROM trophy_progress t WHERE t.release_id = z.id) AS ziel_liste, " +
 	"EXISTS (SELECT 1 FROM play_status s WHERE s.release_id = z.id) AS ziel_bewertung, " +
@@ -1492,7 +1493,8 @@ aeenliste haengt
 	 * Zielplattform desselben Spiels (gleiche Edition und Region): alle
 	 * Trophaeenlisten, `play_status`, To-Do- und Backlog-Eintraege (offen wie
 	 * erledigt, Position unveraendert), die Pruefliste, der Vermerk "gespielt
-	 * ohne Besitz" und alle digitalen Berechtigungen. Am alten bleiben Wunsch
+	 * ohne Besitz" und die von Hand erfassten digitalen Berechtigungen
+	 * (`herkunft = 'nutzer'`). Am alten bleiben die von PSN erkannten, Wunsch
 	 * und Kauf (`plan_entry` 'wunsch'/'kauf' - sie gelten fuer dessen
 	 * Plattform), `market_offer`, `market_offer_verworfen`, `price_snapshot`,
 	 * `preis_alarm`, `ean_mapping`, `disc_hinweis`, `psn_played_title`,
@@ -1591,7 +1593,14 @@ aeenliste haengt
 			umhaengen("plan_entry", "id", " AND +kind IN ('todo','backlog')"),
 			umhaengen("review_queue", "release_id"),
 			umhaengen("ohne_besitz_vermerk", "release_id"),
-			umhaengen("digital_entitlement", "id"),
+			// Nur von Hand erfasste Berechtigungen (Entscheidung vom 10.12.2026,
+			// nach dem Befund zum Wochenlauf): Was PSN erkannt hat, meldet Sony
+			// fuer die Plattform des alten Release, und `besitzSchritt` /
+			// `plusAufraeumen` ordnen nach Titel und Plattform zu - eine
+			// umgezogene PSN-Zeile legte der Lauf am alten neu an bzw. raeumte
+			// sie am Ziel weg. `herkunft` ist kein Indexterm; gesucht wird
+			// ueber idx_digital_release.
+			umhaengen("digital_entitlement", "id", " AND herkunft = 'nutzer'"),
 		]);
 		const b = anlegen.length + 2;
 		const zielId = neu ? (ersteZeile<{ id: number }>(ergebnisse[0])?.id ?? null) : lage.ziel_id;

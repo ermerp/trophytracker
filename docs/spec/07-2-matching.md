@@ -50,16 +50,18 @@ mehrere der vier Plattformen nennt, und nur auf eine davon (`GamesRepository.pla
 Release der Zielplattform desselben Spiels:
 
 - **zieht um:** alle Trophäenlisten des Release, `play_status`, To-Do- und Backlog-Einträge
-  (offen wie erledigt, Position unverändert), `review_queue`, `ohne_besitz_vermerk` und **alle**
-  digitalen Berechtigungen. Status und Listeneintrag ziehen gemeinsam – die Kopplung (5.5) bleibt
+  (offen wie erledigt, Position unverändert), `review_queue`, `ohne_besitz_vermerk` und die
+  digitalen Berechtigungen **von Hand** (`herkunft='nutzer'`). Status und Listeneintrag ziehen gemeinsam – die Kopplung (5.5) bleibt
   gewahrt, ohne über `kopplung.ts` zu laufen.
 - **bleibt am alten Release**, weil es für dessen Plattform gilt: offener Wunsch und Kauf
   (`plan_entry` `wunsch`/`kauf`), `market_offer`, `market_offer_verworfen`, `price_snapshot`,
-  `preis_alarm`, Store-Spalten, Disc-Fassung, `ean_mapping`, `disc_hinweis`, Sonys Spielzeit
+  `preis_alarm`, Store-Spalten, Disc-Fassung, `ean_mapping`, `disc_hinweis`, die **von PSN
+  erkannten Berechtigungen** (`herkunft='psn'` – Sony meldet sie für diese Plattform, und der
+  Wochenlauf ordnet nach Titel und Plattform zu; Entscheidung vom 10.12.2026), Sonys Spielzeit
   (`psn_played_title`), `psn_purchase_open`, `wishlist_import_line` und der Verlauf.
 - **Ziel-Release:** das der Plattform mit gleicher Edition und Region; trägt es schon Liste,
   Status, Prüfliste, Vermerk, einen offenen To-Do-/Backlog-Eintrag oder eine Berechtigung
-  derselben Quelle, antwortet die Route `409`. Fehlt es, entsteht es im selben Batch
+  derselben Quelle wie eine umziehende, antwortet die Route `409`. Fehlt es, entsteht es im selben Batch
   (`unbekannt`, Ereignis `release_angelegt` „durch Umstellen").
 - **Abgelehnt** (`409`): ein altes Release mit Disc – sie gilt für seine Plattform – und eine
   Plattform, die Sony für die Liste nicht nennt; `400` für die eigene oder eine fremde Plattform.

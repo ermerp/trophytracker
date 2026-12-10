@@ -24,7 +24,7 @@ export type UmzugRelease = {
   trophaeen: { plattformen: string[] } | null
   bewertung: { status: string } | null
   exemplare: readonly unknown[]
-  digital: ReadonlyArray<{ quelle: string }>
+  digital: ReadonlyArray<{ quelle: string; herkunft: string }>
   spielzeit: { sekunden: number | null } | null
   ohneBesitzAm: string | null
 }
@@ -91,7 +91,7 @@ export function umzugZiele(r: UmzugRelease, alle: readonly UmzugRelease[], plaen
     const ziel = releaseAuf(r, p, alle)
     const offen = ziel !== null && plaene.some((e) => e.releaseId === ziel.id && (e.art === 'todo' || e.art === 'backlog'))
     const quellen = new Set(ziel?.digital.map((d) => d.quelle) ?? [])
-    const doppelt = r.digital.find((d) => quellen.has(d.quelle))
+    const doppelt = r.digital.find((d) => d.herkunft === 'nutzer' && quellen.has(d.quelle))
     const name = plattformName(p)
     const sperre =
       ziel === null
@@ -135,11 +135,13 @@ export function umzugFrage(
   if (eigene.some((e) => e.art === 'todo')) zieht.push('To-Do-Eintrag')
   if (eigene.some((e) => e.art === 'backlog')) zieht.push('Backlog-Eintrag')
   if (r.ohneBesitzAm) zieht.push('Vermerk „gespielt ohne Besitz"')
-  for (const d of r.digital) zieht.push(`digitale Berechtigung (${QUELLE[d.quelle] ?? d.quelle})`)
+  // Nur von Hand Erfasstes zieht; was PSN erkannt hat, meldet Sony für die alte Plattform (Entscheidung vom 10.12.2026).
+  for (const d of r.digital) if (d.herkunft === 'nutzer') zieht.push(`digitale Berechtigung (${QUELLE[d.quelle] ?? d.quelle})`)
 
   const bleibt: string[] = []
   if (eigene.some((e) => e.art === 'wunsch')) bleibt.push('offener Wunsch')
   if (eigene.some((e) => e.art === 'kauf')) bleibt.push('Kaufliste')
+  for (const d of r.digital) if (d.herkunft !== 'nutzer') bleibt.push(`${QUELLE[d.quelle] ?? d.quelle} von PSN`)
   bleibt.push('Preise und Store-Daten')
   const gemeldet = spielzeitHinweis(r)
   if (gemeldet) bleibt.push('Sonys Spielzeit')

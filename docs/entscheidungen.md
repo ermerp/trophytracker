@@ -503,6 +503,6 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 10.12.2026 | „Gespielt ohne Besitz" bekommt **drei Reiter** – Offen, Auf der Liste, Vermerkt; ein Vermerk geht vor (f1y, kehrt die Entscheidung vom selben Tag um, Fälle mit Wunsch oder Kauf in „Offen" zu lassen) | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
 | 10.12.2026 | Reihenfolge: f1y, dann „Plattform eines Release umstellen" (f1z), dann „Code an eine Disc ohne Code hängen", dann die Schnittfassungen | [16.4](spec/16-4-offen-dezember.md) |
 | 10.12.2026 | f1z: Plattform umstellen **per Umzug** („Weg B") – die Bewertung zieht samt Trophäenliste auf ein Release der Zielplattform, `release.platform` des alten bleibt; nicht gewählt: das Release umbenennen | [7.2](spec/07-2-matching.md) |
-| 10.12.2026 | f1z: **Digitale Berechtigungen ziehen mit um** | [7.2](spec/07-2-matching.md) |
+| 10.12.2026 | f1z: **Digitale Berechtigungen von Hand ziehen mit um, von PSN erkannte bleiben** am alten Release – nach dem Befund zum Wochenlauf (ordnet nach Titel und Plattform zu); präzisiert die Entscheidung vom selben Tag, alle zögen mit | [7.2](spec/07-2-matching.md) |
 | 10.12.2026 | f1z: Ein **offener Wunsch und Kauf bleiben am alten Release** – sie gelten für dessen Plattform | [7.2](spec/07-2-matching.md) |
 | 10.12.2026 | f1z: **Automatische Zuordnung unverändert**, kein Altbestand wird umgestellt; an der Plattformwahl nur ein **Hinweis**, was Sony an Spielzeit meldet – fehlende Spielzeit ist kein Gegenbeleg, dann steht nichts da | [7.2](spec/07-2-matching.md) |

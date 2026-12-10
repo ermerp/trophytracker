@@ -69,7 +69,9 @@ async function bestand(plattformen = "PS3,PSVITA,PS4") {
 		env.DB.prepare("INSERT INTO plan_entry (id, kind, release_id, origin, status) VALUES (101, 'backlog', ?, 'manuell', 'erledigt')").bind(ALT),
 		env.DB.prepare("INSERT INTO plan_entry (id, kind, release_id, origin) VALUES (102, 'wunsch', ?, 'manuell')").bind(ALT),
 		env.DB.prepare("INSERT INTO review_queue (release_id, reason) VALUES (?, 'neue_trophaeen')").bind(ALT),
-		env.DB.prepare("INSERT INTO digital_entitlement (id, release_id, source) VALUES (200, ?, 'kauf')").bind(ALT),
+		env.DB.prepare("INSERT INTO digital_entitlement (id, release_id, source, herkunft) VALUES (200, ?, 'kauf', 'nutzer')").bind(ALT),
+		// Von PSN erkannt: bleibt am alten Release (Entscheidung vom 10.12.2026).
+		env.DB.prepare("INSERT INTO digital_entitlement (id, release_id, source, herkunft) VALUES (202, ?, 'plus', 'psn')").bind(ALT),
 		env.DB.prepare(
 			"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, release_id, synced_at) VALUES ('CUSA90001', 'Erfundener Wolf HD', 'PS4', 26640, ?, '2026-12-01')",
 		).bind(ALT),
@@ -86,6 +88,7 @@ async function stand() {
 			"(SELECT release_id FROM plan_entry WHERE id = 100) AS todo, (SELECT position FROM plan_entry WHERE id = 100) AS position, " +
 			"(SELECT release_id FROM plan_entry WHERE id = 101) AS backlog, (SELECT release_id FROM plan_entry WHERE id = 102) AS wunsch, " +
 			"(SELECT release_id FROM review_queue) AS durchsicht, (SELECT release_id FROM digital_entitlement WHERE id = 200) AS kauf, " +
+			"(SELECT release_id FROM digital_entitlement WHERE id = 202) AS plus_psn, " +
 			"(SELECT release_id FROM psn_played_title) AS spielzeit, (SELECT release_id FROM price_snapshot) AS preis, " +
 			"(SELECT COUNT(*) FROM release) AS releases",
 	).first<Record<string, number | null>>();
@@ -134,6 +137,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 			wunsch: ALT,
 			durchsicht: r.zielId,
 			kauf: r.zielId,
+			plus_psn: ALT,
 			spielzeit: ALT,
 			preis: ALT,
 			// Das alte Release bleibt stehen, auch ohne Liste und Bewertung.
@@ -170,6 +174,23 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 			[20, "plattform_umgestellt"],
 		]);
 		expect(e[1]).toMatchObject({ old_value: "PS4", new_value: "PSVITA" });
+	});
+
+	it("zieht nur die Berechtigung von Hand, die von PSN erkannte bleibt - auch bei gleicher Quelle am Ziel", async () => {
+		await bestand();
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (20, ?, 'PS3')").bind(SPIEL),
+			env.DB.prepare("INSERT INTO digital_entitlement (id, release_id, source, herkunft) VALUES (203, 20, 'plus', 'nutzer')"),
+		]);
+		const r = await repos().games.plattformUmstellen(ALT, "PS3");
+		if ("fehler" in r) throw new Error(r.fehler);
+		expect(r.umgezogen.berechtigungen).toEqual([200]);
+		const d = await env.DB.prepare("SELECT id, release_id FROM digital_entitlement ORDER BY id").all();
+		expect(d.results).toEqual([
+			{ id: 200, release_id: 20 },
+			{ id: 202, release_id: ALT },
+			{ id: 203, release_id: 20 },
+		]);
 	});
 
 	it("zieht den Vermerk 'gespielt ohne Besitz' mit", async () => {

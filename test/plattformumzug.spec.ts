@@ -43,15 +43,21 @@ describe("umzugZiele", () => {
 	});
 
 	it("sperrt ein Ziel mit Liste, Status, offenem Eintrag oder gleicher Berechtigung", () => {
-		const r = release({ digital: [{ quelle: "kauf" }] });
+		const r = release({ digital: [{ quelle: "kauf", herkunft: "nutzer" }] });
 		const sperre = (ziel: Partial<UmzugRelease>, plaene: Array<{ art: string; releaseId: number | null }> = []) =>
 			umzugZiele(r, [r, release({ id: 2, plattform: "PS3", trophaeen: null, bewertung: null, ...ziel })], plaene)[0].sperre;
 		expect(sperre({ trophaeen: { plattformen: ["PS3"] } })).toContain("eigene Trophäenliste");
 		expect(sperre({ bewertung: { status: "nicht_gespielt" } })).toContain("Status");
 		expect(sperre({}, [{ art: "backlog", releaseId: 2 }])).toContain("Backlog");
 		expect(sperre({}, [{ art: "wunsch", releaseId: 2 }])).toBeNull();
-		expect(sperre({ digital: [{ quelle: "kauf" }] })).toContain("Kauf");
-		expect(sperre({ digital: [{ quelle: "plus" }] })).toBeNull();
+		expect(sperre({ digital: [{ quelle: "kauf", herkunft: "nutzer" }] })).toContain("Kauf");
+		expect(sperre({ digital: [{ quelle: "plus", herkunft: "nutzer" }] })).toBeNull();
+	});
+
+	it("sperrt nicht wegen einer PSN-Berechtigung - sie zieht nicht um", () => {
+		const r = release({ digital: [{ quelle: "kauf", herkunft: "psn" }] });
+		const ziel = release({ id: 2, plattform: "PS3", trophaeen: null, bewertung: null, digital: [{ quelle: "kauf", herkunft: "nutzer" }] });
+		expect(umzugZiele(r, [r, ziel], [])[0].sperre).toBeNull();
 	});
 
 	it("sperrt das ganze Release, wenn eine Disc daran steht", () => {
@@ -97,7 +103,7 @@ describe("umzugFrage", () => {
 	];
 
 	it("sagt, was mitzieht und was bleibt", () => {
-		const r = release({ digital: [{ quelle: "kauf" }] });
+		const r = release({ digital: [{ quelle: "kauf", herkunft: "nutzer" }] });
 		const [ziel] = umzugZiele(r, [r], plaene);
 		expect(umzugFrage("Erfundener Wolf", r, ziel, plaene).split("\n")).toEqual([
 			"„Erfundener Wolf\" von PS4 auf PS3 umstellen?",
@@ -105,6 +111,14 @@ describe("umzugFrage", () => {
 			"Bleibt bei PS4: offener Wunsch, Preise und Store-Daten.",
 			"Ein PS3-Release wird angelegt.",
 		]);
+	});
+
+	it("nennt eine von PSN erkannte Berechtigung unter dem, was bleibt (Entscheidung vom 10.12.2026)", () => {
+		const r = release({ digital: [{ quelle: "kauf", herkunft: "nutzer" }, { quelle: "plus", herkunft: "psn" }] });
+		const [ziel] = umzugZiele(r, [r], []);
+		const zeilen = umzugFrage("Erfundener Wolf", r, ziel, []).split("\n");
+		expect(zeilen[1]).toBe("Zieht mit: Trophäenliste, Status „komplettiert\", digitale Berechtigung (Kauf).");
+		expect(zeilen[2]).toBe("Bleibt bei PS4: PS Plus von PSN, Preise und Store-Daten.");
 	});
 
 	it("sagt bei gemeldeter Spielzeit, dass das alte Release als gespielt bleibt", () => {
