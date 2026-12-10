@@ -1227,3 +1227,15 @@ hochgeladen wird – nicht aber, was das **Werkzeug** selbst ins Log schreibt. N
 `scripts/d1-export.sh` in eine Datei um; `test/d1-export.spec.ts` hält, dass kein Workflow `d1 export` am Skript vorbei
 aufruft. → Regel in CLAUDE.md („Geheimnisse sind im Typ gekapselt"): Das Log einer Action enthält nur Zahlen, auch
 nicht, was ein Werkzeug von sich aus ausgibt.
+
+## Ein Verlaufseintrag ohne Ortswechsel trifft, was am Ort hängt
+
+**10.12.2026.** Der Nutzer meldete am Desktop, dass „⋯" in „Gespielt ohne Besitz" die Seite nach oben springen lässt.
+Gemessen auf „Gespielt ohne Besitz" und „Lücken" bei 360, 1280 und 2030 px: auf 900 gescrollt, Menü öffnen → 0. `NeuerOrtBeginntOben`
+(27.09.2026) hing an `[pathname, hash, art]`; Filtertafel (Stufe f2b, 15.11.2026), Sortiermenü (f2b-c, 15.11.2026)
+und Zeilenmenü (f2e, 27.11.2026) legen einen Eintrag mit **derselben** Adresse per PUSH an und schließen per POP – der
+Wechsel der Art allein löste den Sprung aus (für Tafel und Sortiermenü aus dem Code geschlossen, nicht gemessen), bei jedem Öffnen nach einem Laden, Zurück oder vorigem Schließen. Geprüft
+war bei den drei Stufen, dass Zurück schließt, nicht, wo die Seite danach steht. 25 Tage bis zur Meldung, vermutlich
+weil der Sprung nach einem Link-Klick in die Ansicht (PUSH → PUSH) ausbleibt – aus dem Code, nicht gemessen. Nachtrag f1w vergleicht den Ort selbst
+(`ortswechsel.ts`, 13.3). → Wer einen neuen Verlaufseintrag ohne Ortswechsel einführt, prüft, was global am Ort hängt,
+und misst die Scrollhöhe nach dem Öffnen nach einem Neuladen.
