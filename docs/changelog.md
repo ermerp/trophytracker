@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 263 | 10.12.2026 | **Nachtrag f1u: Gespielt ohne Besitz** – Tabelle `ohne_besitz_vermerk` (Migration 0051), Ansicht `/gespielt-ohne-besitz` unter Werkzeuge mit Marke, Vermerk im Spieldetail, Ereignisse `ohne_besitz_vermerkt`/`_entfernt`; Lesekosten im Testbestand: Liste 1 908, Zahl 1 499, Spieldetail 31 statt 30, Vermerken 13/5, Entfernen 9/5 Zeilen gelesen/geschrieben; `16-4-finale-stufen.md` aufgeteilt (Stufe 1 nach `16-4-sammlung-finalisieren.md`), Befund vom 15.11.2026 durch den Stand vom 10.12. ersetzt; nächster Schritt Schnittfassungen (3, 8.5, 13.1, 16.4) |
 | 262 | 10.12.2026 | **Abschluss 10.12. (dritte Session):** f1t deployt (Merge `1186dff`, Fassung `aec2e41c` per Telemetry belegt); Befund „PS4/PS5“ in den offenen Punkten erledigt, wackelnde Lesekosten-Messung als offener Punkt (16.4) |
 | 261 | 10.12.2026 | **Nachtrag f1t:** Befund 8 – für PS5 zählt ein Angebot, das auch PS4 nennt, weder als Preis noch als Beleg (`plattformWiderspruch`); andere Plattformen unverändert; heute 0 von 201 PS5-Preisen betroffen, vorbeugend; Befund 8 vor „gespielt ohne Besitz“ gezogen (7.3, 16.4) |
 | 260 | 10.12.2026 | **Nachtrag f1s:** Suche in Lücken – Suchfeld wie in Wunsch- und Kaufliste, `GET /api/gaps?suche=` filtert nach dem Lesen (`suchbar`) Listen **und Zähler** (Entscheidung des Nutzers); Lesekosten unverändert 2 868 Zeilen im Testbestand (13.1, 16.4) |
