@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { LueckeZeile } from "../db/gaps";
 import { istEinlesung, pruefePortion } from "../domain/disc-hinweis";
+import { suchbar } from "../domain/titel";
 import type { AppEnv } from "../types";
 
 /**
@@ -66,13 +67,20 @@ function lueckeAntwort(z: LueckeZeile) {
 export const gapRoutes = new Hono<AppEnv>()
 	/**
 	 * Alle Zeilen von v_luecken; verworfene und unbekannte nur mit
-	 * `verworfene=1` bzw. `unbekannte=1`. Die Zaehler nennen immer alles,
-	 * damit die Umschalter ihre Anzahl zeigen koennen.
+	 * `verworfene=1` bzw. `unbekannte=1`. Die Zaehler nennen alles ohne
+	 * Ruecksicht auf diese beiden Schalter, damit die Umschalter ihre Anzahl
+	 * zeigen koennen.
+	 *
+	 * `suche` (Nachtrag f1s) filtert dagegen alles mit, Listen wie Zaehler -
+	 * wie in Wunsch- und Kaufliste zaehlt die Ansicht nur, was sichtbar ist.
+	 * Gefiltert wird nach dem Lesen (Teilstring wie `/api/plans`): Die View
+	 * liest ohnehin jede Zeile, ein Filter im SQL spart keine Lesezeile.
 	 */
 	.get("/", async (c) => {
 		const mitVerworfenen = c.req.query("verworfene") === "1";
 		const mitUnbekannten = c.req.query("unbekannte") === "1";
-		const zeilen = await c.var.repos.gaps.liste();
+		const suche = suchbar((c.req.query("suche") ?? "").trim());
+		const zeilen = (await c.var.repos.gaps.liste()).filter((z) => suche === "" || suchbar(z.title).includes(suche));
 
 		const belegt = zeilen.filter((z) => z.disc_fassung === "ja");
 		const unbekannt = zeilen.filter((z) => z.disc_fassung === "unbekannt");
