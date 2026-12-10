@@ -321,6 +321,33 @@ export function igdbVorgabe(titel: string): string {
   return reihenName(titel.replace(/\s*\([^)]*\)\s*$/, ''))
 }
 
+const istScanPlattform = (p: string | null | undefined): p is ScanPlattform => (PLATTFORM_FOLGE as readonly string[]).includes(p ?? '')
+
+/**
+ * Die Plattform, auf der ein IGDB-Treffer in Fall 3 angelegt wird (Nachtrag
+ * f1x, Abschnitt 9.1): Die Hülle in der Hand bestimmt sie, nicht IGDB. In
+ * dieser Folge:
+ *
+ * 1. das Release, an dem der Code schon hängt (Mapping, auch nach „+ weiteres
+ *    Spiel dieser Hülle") – eine PS4-Doppelbox bleibt PS4;
+ * 2. die Plattform des Händlerangebots zum Code, nur wenn sie eine der vier ist;
+ * 3. die neueste Plattform, die IGDB für den Treffer nennt, sonst PS4.
+ *
+ * Die Hüllenplattform gewinnt auch, wenn IGDB sie für den Treffer nicht nennt.
+ * Eine Wahl von Hand im Auswahlfeld geht allem vor – sie steht beim Aufrufer.
+ */
+export function huellenPlattform(
+  release: { plattform: string } | null | undefined,
+  angebot: { plattform: string | null } | null | undefined,
+  igdbPlattformen: readonly string[],
+): ScanPlattform {
+  const huelle = release?.plattform
+  if (istScanPlattform(huelle)) return huelle
+  const haendler = angebot?.plattform
+  if (istScanPlattform(haendler)) return haendler
+  return PLATTFORM_FOLGE.find((p) => igdbPlattformen.includes(p)) ?? 'PS4'
+}
+
 /**
  * Der ruhige Satz über der Liste der Hülle – warum sie so aussieht. Auch im
  * Normalfall sagt er, wie viele Spiele der Collection die Sammlung hat, damit

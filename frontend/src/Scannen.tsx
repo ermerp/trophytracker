@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiFehler, PLATTFORMEN, anfrage, erledigtText, neuestePlattform, type ErfasstAntwort, type IgdbKandidat, type Plattform } from './api'
+import { ApiFehler, PLATTFORMEN, anfrage, erledigtText, type ErfasstAntwort, type IgdbKandidat, type Plattform } from './api'
 import { Kopfzeile } from './Kopfzeile'
 import { ScanAuswahl, type SuchSpiel } from './ScanAuswahl'
 import { Dubletten, useAnlegen, type Angelegt } from './SpielAnlegen'
@@ -18,6 +18,7 @@ import {
   gemeinsamePlattform,
   hauptRelease,
   hauptText,
+  huellenPlattform,
   igdbVorgabe,
   istBundle,
   kandidatenOrdnen,
@@ -96,6 +97,11 @@ import { signalGeben, tonBereit } from './ton'
  * Zug. Und auch ein schon erfasster Code (Fall 1) bekommt „+ weiteres Spiel
  * dieser Hülle": Weitere Spiele hängen sich an, das Mapping bleibt, wo es
  * war (`anhaengen`); von dort führt „Bei IGDB suchen" auch zur Collection.
+ *
+ * **Plattform der Hülle** (Nachtrag f1x): Ein IGDB-Treffer wird auf der
+ * Plattform der Hülle angelegt, nicht auf der neuesten, die IGDB nennt –
+ * zuerst die des Release, an dem der Code hängt, dann die des
+ * Händlerangebots (`huellenPlattform`). Das Auswahlfeld bleibt änderbar.
  *
  * Jeder Fall gibt ein Signal – Rahmenfarbe, Ton und Vibration (`scanner.ts`,
  * `ton.ts`) –, damit man beim Abscannen nicht auf den Bildschirm sehen muss.
@@ -1288,7 +1294,8 @@ function NeuKarte({
   const [gewaehlt, setGewaehlt] = useState<number | null>(null)
   const [plattformWahl, setPlattformWahl] = useState<Record<number, Plattform>>({})
 
-  const plattformVon = (k: IgdbKandidat): Plattform => plattformWahl[k.igdbId] ?? (neuestePlattform(k.plattformen) || 'PS4')
+  /** Die Wahl von Hand vor der Plattform der Hülle (`huellenPlattform`, Nachtrag f1x). */
+  const plattformVon = (k: IgdbKandidat): Plattform => plattformWahl[k.igdbId] ?? huellenPlattform(t.release, t.angebot, k.plattformen)
   const wahl = treffer?.find((k) => k.igdbId === gewaehlt) ?? null
   const a = useAnlegen((x) => onAngelegt(x, x.spielNeu && wahl ? wahl.cover : null), wahl ? plattformVon(wahl) : 'PS4')
 
