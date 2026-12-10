@@ -16,6 +16,8 @@ DELETE /api/games/:id                 Trophäenlisten zurück in die Zuordnung
 POST   /api/releases                  Body: { spielId, plattform } – 409, wenn die Plattform belegt ist
 PATCH  /api/releases/:id              Body: Teilmenge von { discFassung: ja|nein|unbekannt, psnProductId, preisGrenzeCents } – ja/nein mit Quelle 'manuell', unbekannt nimmt die Quelle zurück (Stufe 14); preisGrenzeCents 1–1 000 000 oder null (leert), ein fehlender Schlüssel lässt sie stehen (20g); seit f1p `absichtenErledigt` [{ id, art }] – der Wechsel auf nein erledigt, was ein Kauf oder gespieltes PS Plus erfüllt (Abschnitt 5)
 DELETE /api/releases/:id              Trophäenliste zurück in die Zuordnung; leeres Spiel wird mit gelöscht
+POST   /api/releases/:id/plattform    Body { plattform } – Plattform umstellen per Umzug (f1z, 7.2): Bewertung samt Liste zieht auf das Release der Zielplattform; Antwort { altId, zielId, zielAngelegt, von, nach, umgezogen }; 400 eigene/fremde Plattform, 409 Disc, nicht von Sony genannt, Ziel belegt
+POST   /api/releases/:id/plattform/rueckgaengig  Body { zielId, umgezogen } aus der Antwort davor – zieht genau diese Zeilen zurück, löscht ein durch den Umzug angelegtes, leeres Ziel; 409, wenn das alte Release inzwischen belegt ist
 
 GET    /api/physical-copies
 POST   /api/physical-copies            seit Stufe 15 mit absichtenErledigt[] (offene kauf/wunsch am Release und am Spiel, automatisch erledigt, Abschnitt 5) und aufListe (offener todo/backlog am Release)

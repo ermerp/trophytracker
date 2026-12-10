@@ -111,18 +111,4 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 
 **Anlass** (ein Fall am 07.12.2026): Ein nur über PS Plus besessener, nie gespielter Release fiel seit f1e-b wegen seines offenen Wunsches aus den Kandidaten; nach dem Verwerfen stand er in der Glocke. **Regel** (Entscheidung des Nutzers vom 07.12.2026, steht in 5.4): Ein verworfener Wunsch am selben Release nimmt ihn heraus, solange `nur_plus` gilt; Disc oder Kauf machen ihn wieder zum Kandidaten. Nur `BACKLOG_KANDIDATEN`, keine Migration. **Lesekosten** (Testbestand um 5 Plus- und 5 Disc-Releases mit verworfenem Wunsch erweitert): Route 2 364 Zeilen, ohne f1q 2 359, vorher im alten Bestand 2 339 (Grenzen 3 000/3 200 unverändert).
 
-#### Durchsicht der Wünsche gegen neuere Fassungen (07.12.2026, nur gelesen)
-
-Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattformen des Spiels, `remakes`, `remasters`, `ports`) und für die Treffer gegen eBay mit dem Abgleich des Marktlaufs (`angeboteFuer`, Plattform PS5 und PS4). Gegen den eigenen Bestand: 0 Wünsche, deren Spiel auf einem anderen Release besessen wird, 0 Spiele mit zwei Wünschen. IGDB: 21 Wünsche, deren Spiel IGDB auch auf einer höheren Plattform führt (meist Upgrade, keine eigene Disc), 7 mit Remaster oder Remake auf höherer Plattform. Der Nutzer hat in der Anwendung umgestellt oder verworfen. Eine Abfrage der IGDB-Beziehungen im Prüfbericht ist damit nicht nötig, solange keine neuen Wünsche dazukommen.
-
-- **Befund „PS4/PS5":** erledigt mit Nachtrag f1t am 10.12.2026 – für PS5 zählt eine Doppelangabe mit PS4 weder als Preis noch als Beleg ([7.3](07-3-ebay.md), [Befund 8](16-4-pruefbericht.md)).
-- **„Kein Angebot" ist kein „nur digital":** Drei Wünsche ohne jedes Angebot in beiden Plattformen – einer davon hat eine seltene PS4-Disc (vom Nutzer auf `ja` gesetzt), zwei führt der Store nur für PS4. Die zwei sind Kandidaten für `nein` in der Prüfphase; die Sammelaktion für Block B muss das Herausnehmen leicht machen.
-
-#### Offen, klein (aus 16.4 übernommen)
-
-- **„Rückgängig" für jeden Listenknopf im Spieldetail** (Entscheidung vom 07.12.2026): Heute hat dort nur das Umhängen aus f1m eines, ein gewöhnliches „Auf eine Liste" nicht. Eigener kleiner Nachtrag mit Bild vor dem Bau.
-- **Suche in Lücken** – gebaut als Nachtrag f1s am 10.12.2026 ([13.1](13-1-ansichten.md)).
-- **Nachtrag f1z – Plattform eines Release umstellen** (Reihenfolge vom 10.12.2026: nach f1y) bei geteilter Trophäenliste, nur auf eine Plattform, die Sony für die Liste nennt, Status und Verlauf bleiben (Befund vom 10.12.2026, [7.2](07-2-matching.md)); heute nur über Löschen, das den Status mitnimmt. Gezählt am 10.12.2026: 31 Trophäenlisten nennen mehrere Plattformen; die 23, die PS4 nennen, stehen alle auf PS4, 15 davon mit Spielzeit (also auf PS4 gespielt), 8 ohne. Belegt falsch ist eine: zuletzt gespielt 06/2014, die PS4-Fassung erschien 12/2017. Vor dem Bau die vollständige Liste vorlegen; eine Regel daraus ist nicht entschieden.
-- **Code an eine Disc ohne Code hängen** (Reihenfolge vom 10.12.2026: nach f1z): Der Scanner sperrt ein Release mit Disc („steht schon im Regal"), auch wenn die Disc keinen Code trägt – so am 10.12.2026 bei der Doppelbox aus f1x, gelöst durch Löschen und Neuscannen. Am 10.12.2026 trugen 11 Discs keinen Code, 5 davon seit dem Scanner (28.11.).
-- **Lesekosten-Messung wackelt:** `test/lesekosten.spec.ts` (Feed Handy gegen Desktop) las am 10.12.2026 einmal in der vollen Suite 926 statt 940 Zeilen; allein und im zweiten Lauf grün. Ursache offen.
-- [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegt über 15 KB und ist aufzuteilen; `16-4-finale-stufen.md` ist am 10.12.2026 aufgeteilt ([16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md)).
+Die Durchsicht der Wünsche vom 07.12.2026 und die kleinen offenen Punkte stehen in [16-4-offen-dezember.md](16-4-offen-dezember.md).

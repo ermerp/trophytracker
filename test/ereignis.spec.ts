@@ -40,6 +40,16 @@ describe("beschreibeEreignis", () => {
 		}
 	});
 
+	/** Plattform umstellen (Nachtrag f1z): die Plattformen als Uebergang, Vita mit ihrem Anzeigenamen. */
+	it("beschreibt das Umstellen der Plattform und sein Rueckgaengig", () => {
+		expect(beschreibeEreignis(ereignis({ kind: "plattform_umgestellt", old_value: "PS4", new_value: "PSVITA" }))).toBe(
+			"Plattform umgestellt: PS4 → Vita",
+		);
+		expect(
+			beschreibeEreignis(ereignis({ kind: "plattform_umgestellt", old_value: "PS3", new_value: "PS4", detail: "Rückgängig" })),
+		).toBe("Plattform umgestellt: PS3 → PS4 (Rückgängig)");
+	});
+
 	/**
 	 * Angebotskorrektur (Stufe 20h): EINE Art fuer beide Richtungen, und die
 	 * Richtung steht in den Werten. Die Schleife oben prueft nur den Fall mit

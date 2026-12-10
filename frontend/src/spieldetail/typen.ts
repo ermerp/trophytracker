@@ -12,6 +12,8 @@ export type Stufen = { bronze: number; silber: number; gold: number; platin: num
 export type Trophaeen = {
   npCommunicationId: string
   rohTitel: string
+  /** Die Plattformen, für die Sony die Liste führt (nur die vier) – mehrere: umstellbar (f1z). */
+  plattformen: Plattform[]
   fortschritt: number
   platin: Platin
   erspielt: Stufen

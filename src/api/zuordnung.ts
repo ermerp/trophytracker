@@ -568,6 +568,12 @@ export const gameRoutes = new Hono<AppEnv>()
 						: {
 								npCommunicationId: r.np_communication_id,
 								rohTitel: r.title_name,
+								/**
+								 * Die Plattformen, fuer die Sony die Liste fuehrt (nur die
+								 * vier erlaubten) - nennt sie mehrere, laesst sich das
+								 * Release umstellen (Nachtrag f1z, 7.2).
+								 */
+								plattformen: (r.trophy_platform ?? "").split(",").filter(istErlaubtePlattform),
 								fortschritt: r.progress_pct,
 								platin: platinAus(r.defined_platinum, r.earned_platinum),
 								erspielt: {
