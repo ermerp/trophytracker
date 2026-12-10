@@ -1243,3 +1243,9 @@ und misst die Scrollhöhe nach dem Öffnen nach einem Neuladen.
 ## Die neueste Plattform ist keine Angabe über den Gegenstand
 
 **10.12.2026.** Beim Scannen einer PS4-Doppelbox legte „+ weiteres Spiel dieser Hülle" zwei PS5-Releases an, obwohl der Code an einem PS4-Release hing: Die Hülle nahm `neuestePlattform` des IGDB-Bundles. Der Nutzer löschte beide und erfasste die Discs von Hand an PS4 – dabei fiel die Zuordnung des Codes mit weg. Am 27.11.2026 hatte dieselbe Regel beim Wunschlisten-Import fünfmal PS5 statt PS4 gesetzt (f1a); behoben wurde damals nur der Import, nicht die zweite Stelle, die dieselbe Vorauswahl nimmt. **Regel:** Eine Vorauswahl nimmt zuerst, was über **diesen** Gegenstand bekannt ist; die neueste Plattform ist nur der Rückfall – und wer eine Vorauswahl korrigiert, sucht die anderen Stellen mit derselben Vorauswahl (Nachtrag f1x).
+
+**Am selben Abend die dritte Stelle:** OKAMI HD stand auf PS4, weil Sonys Trophäenliste „PS3,PS4" nennt und die Verknüpfung die neueste nimmt – zuletzt gespielt 06/2014, die PS4-Fassung erschien 12/2017. Der Nutzer erinnerte sich richtig, die Anwendung nicht. Gezählt: 23 geteilte Listen mit PS4, alle auf PS4, 8 ohne Spielzeit. f1x hat die Regel oben wieder nur an **einer** Stelle umgesetzt; die Suche nach den anderen hätte die Trophäenzuordnung gefunden (Nachtrag f1z, 16.4).
+
+## Eine Anweisung an den Nutzer ohne Blick auf den Bestand
+
+**10.12.2026.** Nach f1x hieß es: „Beim erneuten Scannen wählst du einmal PS4 von Hand." Es ging nicht – beide PS4-Releases trugen schon eine Disc ohne Code (vom Nutzer am Nachmittag angelegt), und je Release gibt es genau eine Disc. Eine Abfrage vorher (drei Zeilen) hätte es gezeigt; gelöst durch Löschen beider Discs und Neuscannen. **Regel** (CLAUDE.md, „aus der Sache selbst"): Wer dem Nutzer einen Handgriff in der Anwendung ansagt, sieht vorher nach, ob der Bestand ihn zulässt.

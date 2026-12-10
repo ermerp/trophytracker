@@ -12,6 +12,8 @@
 4. `release_angelegt` im `vorhanden`-Pfad von `POST /api/games` trägt den Text „für einen Listeneintrag".
 5. Nur die Bundle-Abfrage hat eine IGDB-Zeitgrenze, die übrigen IGDB-Abrufe nicht.
 7. **Erledigt (f1x, 10.12.2026):** Die Plattform der Hülle kam aus `neuestePlattform` des IGDB-Bundles, nicht aus der Box – eine PS4-Doppelbox bekam zwei PS5-Releases (der Nutzer korrigierte sie von Hand, der Code hängt seither an keinem Release). Seit f1x gilt die Vorrangfolge aus [9.1](09-1-scanner-am-handy.md), auch für Fall 3. Weil der Code an keinem Release mehr hängt, wählt der Nutzer beim erneuten Scannen der Box einmal PS4 von Hand; danach lesend prüfen.
+8. Die automatische Erstsuche der Anlegen-Karte kann eine schneller getippte eigene Suche überschreiben (`suchen` verwirft ältere Antworten nicht) – beim Bau von f1x per Skript zweimal, von Hand unwahrscheinlich.
+9. Ohne Kamera verdeckt „Code eintippen" bei 360 px teilweise „Kamera starten" (headless gesehen, auf dem Handy mit Kamera nicht belegt).
 6. Der Lesekosten-Test „Trophäen eines Spiels (19b)" scheiterte einmal im Volllauf, sonst grün.
 
 **Für den Prüfbericht vorgemerkt (29.11.2026, Wunsch des Nutzers):** getrennte DLC-Trophäenlisten (Beispiel *HITMAN 2 Expansion*, ein Release trägt genau eine Liste) und eine IGDB-Id an mehreren Spielen. Gezählt am 07.12.2026: eine echte Zusatzliste, keine doppelte IGDB-Id – kein Nachtrag ([16-4-pruefbericht.md](16-4-pruefbericht.md)).
