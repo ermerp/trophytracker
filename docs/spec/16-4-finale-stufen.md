@@ -13,7 +13,7 @@ Deshalb trägt Stufe 1 die Usability-Arbeit an den Arbeitsansichten mit, und Stu
 
 #### 1. Die Sammlung finalisieren
 
-Nächster Schritt (07.12.2026): Der **Prüfbericht** liegt vor ([16-4-pruefbericht.md](16-4-pruefbericht.md)); als Nächstes Block B (seit 09.12.: Recherche-Hinweis statt Sammelaktion, [Prüfbericht](16-4-pruefbericht.md)), dann „gespielt ohne Besitz", dann Befund 8 (Entscheidung des Nutzers vom 07.12.2026). f1m bis f1p und die kleinen offenen Punkte: [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md).
+Nächster Schritt (10.12.2026): Block B des [Prüfberichts](16-4-pruefbericht.md) ist abgeschlossen; als Nächstes „gespielt ohne Besitz", dann Befund 8 (Entscheidung des Nutzers vom 07.12.2026). f1m bis f1p und die kleinen offenen Punkte: [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md).
 
 Alles erfassen, was fehlt – per Barcode oder von Hand (Stand 02.10.2026: 53 Discs erfasst) –, die restlichen **neun** Wunschlisten importieren (2019 bis 2026 und `Spiele.txt`, rund 274 Titelzeilen; bis 27.11.2026 stand hier „zehn von dreizehn", gezählt sind am 27.11. neun Dateien neben den drei importierten), und die Datensätze gemeinsam durchgehen.
 

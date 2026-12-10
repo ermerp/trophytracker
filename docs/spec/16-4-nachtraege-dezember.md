@@ -121,4 +121,6 @@ Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattfo
 #### Offen, klein (aus 16.4 übernommen)
 
 - **„Rückgängig" für jeden Listenknopf im Spieldetail** (Entscheidung vom 07.12.2026): Heute hat dort nur das Umhängen aus f1m eines, ein gewöhnliches „Auf eine Liste" nicht. Eigener kleiner Nachtrag mit Bild vor dem Bau.
+- **Suche in Lücken** (Wunsch des Nutzers vom 10.12.2026): ein Suchfeld wie in Wunsch- und Kaufliste (dasselbe Bedienelement, 13.3); Lesekosten von `/api/gaps` mitmessen.
+- **Plattform eines Release umstellen** bei geteilter Trophäenliste, nur auf eine Plattform, die Sony für die Liste nennt, Status und Verlauf bleiben (Befund vom 10.12.2026, [7.2](07-2-matching.md)); heute nur über Löschen, das den Status mitnimmt.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md) (16,0 KB) und [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegen über 15 KB und sind aufzuteilen.

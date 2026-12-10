@@ -485,3 +485,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 09.12.2026 | Blindmessung genügt (0–1 von 20 falsch); die Block-B-Ergebnisse der Messung werden **behalten** | [16.4](spec/16-4-pruefbericht.md) |
 | 09.12.2026 | Hinweis-Zeile: **Variante A** – ausgeschrieben, Grund auf zwei Zeilen, kein Aufklappen, kein hervorgehobener Knopf; Hinweise nicht in der Sicherung, kein Ereignis | [16.4](spec/16-4-pruefbericht.md) |
 | 09.12.2026 | Hinweise erst **nach der Nachprüfung der 59 schwachen Fälle** einlesen, nicht die vorläufige Datei | [16.4](spec/16-4-pruefbericht.md) |
+| 10.12.2026 | **Einmalige Ausnahme von „Nutzerdaten ändert nur der Nutzer“:** Der Assistent stellt zwei Releases mit geteilter Trophäenliste von PS3 auf Vita um (Status und Verlauf bleiben, Ereignis `release_geaendert` mit Quelle `nutzer`); die Regel selbst bleibt | [16.4](spec/16-4-pruefbericht.md) |
