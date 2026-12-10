@@ -1239,3 +1239,7 @@ war bei den drei Stufen, dass Zurück schließt, nicht, wo die Seite danach steh
 weil der Sprung nach einem Link-Klick in die Ansicht (PUSH → PUSH) ausbleibt – aus dem Code, nicht gemessen. Nachtrag f1w vergleicht den Ort selbst
 (`ortswechsel.ts`, 13.3). → Wer einen neuen Verlaufseintrag ohne Ortswechsel einführt, prüft, was global am Ort hängt,
 und misst die Scrollhöhe nach dem Öffnen nach einem Neuladen.
+
+## Die neueste Plattform ist keine Angabe über den Gegenstand
+
+**10.12.2026.** Beim Scannen einer PS4-Doppelbox legte „+ weiteres Spiel dieser Hülle" zwei PS5-Releases an, obwohl der Code an einem PS4-Release hing: Die Hülle nahm `neuestePlattform` des IGDB-Bundles. Der Nutzer löschte beide und erfasste die Discs von Hand an PS4 – dabei fiel die Zuordnung des Codes mit weg. Am 27.11.2026 hatte dieselbe Regel beim Wunschlisten-Import fünfmal PS5 statt PS4 gesetzt (f1a); behoben wurde damals nur der Import, nicht die zweite Stelle, die dieselbe Vorauswahl nimmt. **Regel:** Eine Vorauswahl nimmt zuerst, was über **diesen** Gegenstand bekannt ist; die neueste Plattform ist nur der Rückfall – und wer eine Vorauswahl korrigiert, sucht die anderen Stellen mit derselben Vorauswahl (Nachtrag f1x).
