@@ -115,7 +115,7 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 
 Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattformen des Spiels, `remakes`, `remasters`, `ports`) und für die Treffer gegen eBay mit dem Abgleich des Marktlaufs (`angeboteFuer`, Plattform PS5 und PS4). Gegen den eigenen Bestand: 0 Wünsche, deren Spiel auf einem anderen Release besessen wird, 0 Spiele mit zwei Wünschen. IGDB: 21 Wünsche, deren Spiel IGDB auch auf einer höheren Plattform führt (meist Upgrade, keine eigene Disc), 7 mit Remaster oder Remake auf höherer Plattform. Der Nutzer hat in der Anwendung umgestellt oder verworfen. Eine Abfrage der IGDB-Beziehungen im Prüfbericht ist damit nicht nötig, solange keine neuen Wünsche dazukommen.
 
-- **Befund „PS4/PS5":** Ein Angebotstitel „PS4/PS5" besteht `plattformWiderspruch` für PS5 – zwei von sieben PS5-Belegen der Durchsicht waren PS4-Discs. Gemessen am 07.12.2026: kein falsches `ja`, betroffen ist nur der Preis; Vorschlag offen ([16-4-pruefbericht.md](16-4-pruefbericht.md), Punkt 8).
+- **Befund „PS4/PS5":** erledigt mit Nachtrag f1t am 10.12.2026 – für PS5 zählt eine Doppelangabe mit PS4 weder als Preis noch als Beleg ([7.3](07-3-ebay.md), [Befund 8](16-4-pruefbericht.md)).
 - **„Kein Angebot" ist kein „nur digital":** Drei Wünsche ohne jedes Angebot in beiden Plattformen – einer davon hat eine seltene PS4-Disc (vom Nutzer auf `ja` gesetzt), zwei führt der Store nur für PS4. Die zwei sind Kandidaten für `nein` in der Prüfphase; die Sammelaktion für Block B muss das Herausnehmen leicht machen.
 
 #### Offen, klein (aus 16.4 übernommen)
@@ -123,4 +123,5 @@ Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattfo
 - **„Rückgängig" für jeden Listenknopf im Spieldetail** (Entscheidung vom 07.12.2026): Heute hat dort nur das Umhängen aus f1m eines, ein gewöhnliches „Auf eine Liste" nicht. Eigener kleiner Nachtrag mit Bild vor dem Bau.
 - **Suche in Lücken** – gebaut als Nachtrag f1s am 10.12.2026 ([13.1](13-1-ansichten.md)).
 - **Plattform eines Release umstellen** bei geteilter Trophäenliste, nur auf eine Plattform, die Sony für die Liste nennt, Status und Verlauf bleiben (Befund vom 10.12.2026, [7.2](07-2-matching.md)); heute nur über Löschen, das den Status mitnimmt.
+- **Lesekosten-Messung wackelt:** `test/lesekosten.spec.ts` (Feed Handy gegen Desktop) las am 10.12.2026 einmal in der vollen Suite 926 statt 940 Zeilen; allein und im zweiten Lauf grün. Ursache offen.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md) (16,0 KB) und [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegen über 15 KB und sind aufzuteilen.

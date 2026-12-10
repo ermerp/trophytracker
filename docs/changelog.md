@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 262 | 10.12.2026 | **Abschluss 10.12. (dritte Session):** f1t deployt (Merge `1186dff`, Fassung `aec2e41c` per Telemetry belegt); Befund „PS4/PS5“ in den offenen Punkten erledigt, wackelnde Lesekosten-Messung als offener Punkt (16.4) |
 | 261 | 10.12.2026 | **Nachtrag f1t:** Befund 8 – für PS5 zählt ein Angebot, das auch PS4 nennt, weder als Preis noch als Beleg (`plattformWiderspruch`); andere Plattformen unverändert; heute 0 von 201 PS5-Preisen betroffen, vorbeugend; Befund 8 vor „gespielt ohne Besitz“ gezogen (7.3, 16.4) |
 | 260 | 10.12.2026 | **Nachtrag f1s:** Suche in Lücken – Suchfeld wie in Wunsch- und Kaufliste, `GET /api/gaps?suche=` filtert nach dem Lesen (`suchbar`) Listen **und Zähler** (Entscheidung des Nutzers); Lesekosten unverändert 2 868 Zeilen im Testbestand (13.1, 16.4) |
 | 259 | 10.12.2026 | **Nachtrag 20j-f:** Store-Ziele – Backlog und To-Do nur ohne eigene Disc (Plus zählt nicht), der Code folgt der Regel; 392 → 371 Ziele, 21 Releases mit Disc fallen weg; Abschrift der Auswahl in der Lesekosten-Messung durch die exportierte Abfrage ersetzt; Vorauswahl PS3 vor Vita bleibt (7.2, 7.4) |
