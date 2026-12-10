@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { Aenderungen } from './Aenderungen'
 import { Backlog } from './Backlog'
@@ -9,6 +9,7 @@ import { Kaeufe } from './Kaeufe'
 import { KAEUFE_PFAD } from './kaeufeansicht'
 import { OHNE_BESITZ_PFAD } from './ohnebesitzansicht'
 import { OhneBesitz } from './OhneBesitz'
+import { type Ort, sollNachObenSpringen } from './ortswechsel'
 import { Kaufliste } from './Kaufliste'
 import { IgdbZuordnung } from './IgdbZuordnung'
 import { NachOben } from './NachOben'
@@ -58,6 +59,12 @@ import './App.css'
  * (Abschnitt 13). Gemessen: Der Rückweg stellt die Höhe heute ohnehin nicht
  * wieder her, weder mit noch ohne diese Zusicherung.
  *
+ * **Nur bei neuem Ort** (Nachtrag f1w): Pfad oder Anker müssen sich
+ * gegenüber dem letzten Stand ändern. Zeilenmenü, Filtertafel und
+ * Sortiermenü navigieren per PUSH zur selben Adresse mit neuem `state` und
+ * schließen per POP; vorher sprang schon der Wechsel der Navigationsart
+ * nach oben. Die Entscheidung steht in `ortswechsel.ts`.
+ *
  * **Nicht mit Anker** (Stufe f1l): Eine Adresse wie `/einstellungen#igdb`
  * (die Glocke) will an eine Stelle, nicht nach oben. Den Sprung macht die
  * Ansicht selbst, sobald ihr Ziel steht (`useSprung`, Einstellungen.tsx).
@@ -65,9 +72,12 @@ import './App.css'
 function NeuerOrtBeginntOben() {
 	const { pathname, hash } = useLocation()
 	const art = useNavigationType()
+	const vorher = useRef<Ort | null>(null)
 
 	useEffect(() => {
-		if (art !== 'POP' && !hash) window.scrollTo(0, 0)
+		const jetzt = { pathname, hash }
+		if (sollNachObenSpringen(vorher.current, jetzt, art)) window.scrollTo(0, 0)
+		vorher.current = jetzt
 	}, [pathname, hash, art])
 
 	return null
