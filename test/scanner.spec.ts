@@ -17,6 +17,7 @@ import {
 	neuesSpielId,
 	hauptRelease,
 	hauptText,
+	huellenPlattform,
 	kandidatenOrdnen,
 	rahmenFuer,
 	scanZurueck,
@@ -560,5 +561,28 @@ describe("Collections vollstaendig (Nachtrag f1j)", () => {
 		];
 		expect(bundlesZuerst(t).map((x) => x.id)).toEqual([2, 4, 1, 3]);
 		expect(bundlesZuerst([])).toEqual([]);
+	});
+});
+
+describe("huellenPlattform (Nachtrag f1x)", () => {
+	it("nimmt die Plattform des Release, an dem der Code haengt, vor der neuesten bei IGDB", () => {
+		expect(huellenPlattform({ plattform: "PS4" }, undefined, ["PS5", "PS4"])).toBe("PS4");
+	});
+
+	it("nimmt ohne Release die Plattform des Haendlerangebots, auch wenn IGDB sie nicht nennt", () => {
+		expect(huellenPlattform(undefined, { plattform: "PS4" }, ["PS5"])).toBe("PS4");
+	});
+
+	it("faellt bei einem Angebot ohne Plattform auf die neueste bei IGDB zurueck", () => {
+		expect(huellenPlattform(undefined, { plattform: null }, ["PS4", "PS5"])).toBe("PS5");
+	});
+
+	it("faellt bei einem Angebot mit fremder Plattform auf die neueste bei IGDB zurueck", () => {
+		expect(huellenPlattform(undefined, { plattform: "PC" }, ["PS3", "PS4"])).toBe("PS4");
+	});
+
+	it("nimmt ohne Release und Angebot die neueste bei IGDB, sonst PS4", () => {
+		expect(huellenPlattform(undefined, undefined, ["PS3", "PS5", "PC"])).toBe("PS5");
+		expect(huellenPlattform(undefined, undefined, [])).toBe("PS4");
 	});
 });
