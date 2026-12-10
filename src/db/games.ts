@@ -199,6 +199,8 @@ export type SpielDetail = {
 		store_geprueft_am: string | null;
 		/** Vermerk des Nutzers "nicht im Store" (20j-c-b); null: nicht vermerkt. */
 		store_nicht_im_store_am: string | null;
+		/** Vermerk "Gespielt ohne Besitz" (Nachtrag f1u); null: nicht vermerkt. Die Route blendet ihn hinter Besitz aus. */
+		ohne_besitz_am: string | null;
 		preis_cents: number | null;
 		preis_anbieter: string | null;
 		preis_zustand: string | null;
@@ -883,6 +885,10 @@ aeenliste haengt
 					// Korrelierter COUNT ueber den Primaerschluessel der
 					// Sperrliste (Stufe 20h) - kein neuer Join.
 					"(SELECT COUNT(*) FROM market_offer_verworfen v WHERE v.release_id = r.id) AS preis_verworfen, " +
+					// Vermerk "Gespielt ohne Besitz" (Nachtrag f1u): ein Lookup ueber
+					// den Primaerschluessel. Ob Besitz ihn verdeckt, entscheidet die
+					// Route aus Exemplaren und Berechtigungen, die sie ohnehin liest.
+					"(SELECT o.vermerkt_am FROM ohne_besitz_vermerk o WHERE o.release_id = r.id) AS ohne_besitz_am, " +
 					// Preisalarm (Stufe 20g): je ein Lookup ueber idx_plan_release
 					// und idx_price_release, kein Join.
 					"r.preis_grenze_cents, " +

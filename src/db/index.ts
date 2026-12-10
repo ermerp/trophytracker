@@ -10,6 +10,7 @@ import { IgdbRepository } from "./igdb";
 import { KaeufeRepository } from "./kaeufe";
 import { Kopplung } from "./kopplung";
 import { MarktRepository } from "./markt";
+import { OhneBesitzRepository } from "./ohne-besitz";
 import { BesitzRepository } from "./besitz";
 import { OwnershipRepository } from "./ownership";
 import { PlanRepository } from "./plan";
@@ -75,6 +76,8 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		// Kaeufe ohne Spiel (Stufe 18t-b): legt seine Statements aus denen von
 		// Spiel, IGDB, Besitz und Listen in EINEN Batch.
 		kaeufe: new KaeufeRepository(db, events, games, igdb, ownership, plan),
+		// Vermerk "Gespielt ohne Besitz" (Nachtrag f1u).
+		ohneBesitz: new OhneBesitzRepository(db, events),
 		plan,
 		playStatus,
 		kopplung,

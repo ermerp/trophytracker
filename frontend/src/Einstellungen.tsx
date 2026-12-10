@@ -423,6 +423,7 @@ export function Einstellungen() {
         igdbPruefung={d.igdb?.zurPruefung ?? null}
         kaeufe={d.kaeufe?.anzahl ?? null}
         storeOffen={d.storeOffen?.length ?? null}
+        ohneBesitz={d.ohneBesitz}
       />
       <Diagnose cronVerlauf={d.status?.cronVerlauf ?? null} igdb={d.igdb} psn={psn} igdbAktionen={igdbAktionen} />
     </>

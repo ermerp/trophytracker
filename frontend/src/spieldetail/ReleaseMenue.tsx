@@ -16,6 +16,7 @@ export function ReleaseMenue({
   onLoeschen,
   grundspielId,
   onFassungAendern,
+  onOhneBesitz,
 }: {
   release: Release
   /** Der Titel des Spiels, für „Im Store suchen" (20j-c-b). */
@@ -28,6 +29,8 @@ export function ReleaseMenue({
   grundspielId: string | null | undefined
   /** Öffnet die Auswahltafel der Store-Fassungen (20j-c). */
   onFassungAendern: () => void
+  /** Vermerkt „Gespielt ohne Besitz" (Nachtrag f1u). */
+  onOhneBesitz: () => void
 }) {
   useEscape(schliessen)
   // Gilt gerade eine höhere Fassung (20j-d), steht oben deren Preis – hier
@@ -139,6 +142,30 @@ export function ReleaseMenue({
               }}
             >
               ändern
+            </button>
+          </p>
+        </>
+      )}
+
+      {/* Gespielt ohne Besitz (Nachtrag f1u): an JEDEM Release ohne Besitz und
+          ohne Vermerk – eine allgemeine Besitzaussage. Die Ansicht in den
+          Werkzeugen listet nur PS4 und PS5. Entfernt wird an der Zeile auf
+          der Karte. */}
+      {r.exemplare.length === 0 && r.digital.length === 0 && r.ohneBesitzAm === null && (
+        <>
+          <div className="tafelname">Besitz</div>
+          <p className="menuezeile">
+            <span>Gespielt ohne Besitz</span>
+            <button
+              type="button"
+              className="knopf"
+              disabled={laeuft}
+              onClick={() => {
+                schliessen()
+                onOhneBesitz()
+              }}
+            >
+              vermerken
             </button>
           </p>
         </>

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { STORE_NACHTRAGEN_PFAD } from './einstellungstexte'
 import { KAEUFE_PFAD } from './kaeufeansicht'
+import { OHNE_BESITZ_PFAD } from './ohnebesitzansicht'
 
 /**
  * Werkzeuge, die keine Dauernavigation sind (Abschnitt 13) – seit Stufe f1l
@@ -34,10 +35,13 @@ export function Werkzeuge({
   igdbPruefung,
   kaeufe,
   storeOffen,
+  ohneBesitz,
 }: {
   igdbPruefung: number | null
   kaeufe: number | null
   storeOffen: number | null
+  /** Was in „Gespielt ohne Besitz" zu entscheiden ist (Nachtrag f1u) – nicht in der Glocke. */
+  ohneBesitz: number | null
 }) {
   return (
     <section>
@@ -64,6 +68,7 @@ export function Werkzeuge({
           werkzeuge={[
             { ziel: '/pruefliste', name: 'Prüfliste', was: 'Trophäenbestand, danach nur Änderungen' },
             { ziel: '/pruefen', name: 'Sammlung prüfen', was: 'alle Zuordnungen als Tabelle' },
+            { ziel: OHNE_BESITZ_PFAD, name: 'Gespielt ohne Besitz', was: 'gespielt, aber weder Disc noch digital', zahl: ohneBesitz },
             { ziel: '/erscheint-bald', name: 'Erscheint bald', was: 'vorgemerkt, noch nicht erschienen' },
             { ziel: '/aenderungen', name: 'Änderungen', was: 'wer wann was geschrieben hat' },
           ]}

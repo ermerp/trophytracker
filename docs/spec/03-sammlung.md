@@ -214,6 +214,8 @@ Sammlung von 464 auf 462 Releases. Die Prüfung ist ein verschachteltes `CASE` s
 die Bewertung über den Primärschlüssel (`EXPLAIN QUERY PLAN` gegen die Produktion am 07.12.2026;
 `PLATTFORM_SQL` las dort vor und nach f1p 4 372 Zeilen).
 
+**Gespielt ohne Besitz** (f1u, Migration 0051): `ohne_besitz_vermerk` ist eine Aussage des Nutzers über den Besitz, eine je Release, ohne Grund; keine Automatik setzt oder nimmt sie, und bei Besitz gilt sie nicht (Lesebedingung). Ansicht: [13.1](13-1-ansichten-listen-und-werkzeuge.md).
+
 ---
 
 **Spielzeit und digitaler Besitz aus PSN (Stufe 18c, Migration 0023).** `psn_played_title` hält, was Sony über gespielte Titel weiß – Spielzeit, Spielzähler, erstes und letztes Spieldatum –, gebaut wie `trophy_progress`: Der Primärschlüssel ist Sonys `title_id`, und `release_id` ist die *Zuordnung*, nicht das Datum selbst. Geht sie daneben, bleibt das Fremddatum unversehrt; eine von Hand gesetzte Zuordnung überschreibt kein Lauf (`COALESCE`). Ein Titel ohne Treffer in der Sammlung bleibt mit `release_id IS NULL` liegen – **importiert wird nichts** (Entscheidung des Nutzers vom 21.09.2026).

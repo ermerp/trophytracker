@@ -115,7 +115,7 @@ Fünf Entscheidungen kehren eine frühere um. Sie stehen unten als Paar.
 | 02.10.2026 | Die fünf finalen Stufen bleiben **bewusst ohne Nummer** | [16.4](spec/16-4-finale-stufen.md) |
 | 03.10.2026 | Abnahme-Befund: innerhalb der Treffergruppe gewinnt der **kürzeste** Produktname | [7.4](spec/07-4-store-preise.md) |
 | 08.10.2026 | Das Spieldetail sagt schlicht „im deutschen Store nicht erhältlich" | [7.4](spec/07-4-store-preise.md) |
-| 08.10.2026 | Er will grundsätzlich die **ungeschnittenen** Fassungen – die Frage ist bei „Die Sammlung finalisieren" vorgemerkt | [7.4](spec/07-4-store-preise.md), [16.4](spec/16-4-finale-stufen.md) |
+| 08.10.2026 | Er will grundsätzlich die **ungeschnittenen** Fassungen – die Frage ist bei „Die Sammlung finalisieren" vorgemerkt | [7.4](spec/07-4-store-preise.md), [16.4](spec/16-4-sammlung-finalisieren.md) |
 | 08.10.2026 | Die Dokumentation wird aufgeteilt, und **keine regelmäßig gelesene Datei geht über rund 15 KB** – Abschnitt 7, 8, 13 und 16 deshalb je Unterabschnitt | [CLAUDE.md](../CLAUDE.md) |
 | 08.10.2026 | Der Versionsabsatz wird auf **eine Zeile je Version** verdichtet – aber erst, nachdem je Eintrag geprüft ist, ob seine Messwerte im zugehörigen Abschnitt stehen | [changelog.md](changelog.md) |
 | 09.10.2026 | Beim Wunschlisten-Import blockieren **nur offene** Wünsche; ein verworfener zählt nicht als Doppelung (`verworfen` trüge sonst zwei Bedeutungen, und für „nie wieder" gibt es „entfernen") | [8.2](spec/08-2-wunschlisten-import.md) |
@@ -377,7 +377,7 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 15.11.2026 | **Zurück schließt auch das offene Sortiermenü**; Zurück aus einer Suche nimmt nur den Begriff, nie Filter oder Sortierung (Nachtrag f2b-c) | [13.3](spec/13-3-bedienung.md) |
 | 15.11.2026 | **Das Suchfeld bleibt nach dem Leeren per Kreuz offen** | [13.3](spec/13-3-bedienung.md) |
 | 15.11.2026 | **Die Platin-Zahl der Plattformtabelle im Dashboard bleibt golden** – nur das Platin-Zeichen der Sammlung ist platinblau | [16.4](spec/16-4-finale-stufen.md) |
-| 15.11.2026 | **Fehlende PS+-Berechtigungen (Befund GTA V) gehören zu Stufe 1**, nicht vor die Nacht zum 22.11.; bis dahin von Hand im Spieldetail | [16.4](spec/16-4-finale-stufen.md) |
+| 15.11.2026 | **Fehlende PS+-Berechtigungen (Befund GTA V) gehören zu Stufe 1**, nicht vor die Nacht zum 22.11.; bis dahin von Hand im Spieldetail | [16.4](spec/16-4-sammlung-finalisieren.md) |
 | 21.11.2026 | **Die Disc-Prüfung wird gebündelt** (Nachtrag 18p-b), die Portion bleibt 50; gemessen wird in der Nacht zum 16.12., **nicht vorab im Messworker** | [16.2](spec/16-2-bewertung-02-11.md) |
 | 21.11.2026 | **Die Grenze 05:00 UTC gilt nur für den Cron des Workers**, nicht für die Actions; ihr leerer Rückfall darf später enden | [16.2](spec/16-2-betriebswarnungen.md) |
 | 21.11.2026 | **Die rote Warnung `zugang_endet` wird erst nach dem 28.11. umgebaut**, wenn feststeht, ob Sonys Datum für die ganze Kette gilt; NPSSO weiter nicht vorsorglich erneuern | [7.1](spec/07-1-psn-trophaeen.md) |
@@ -406,20 +406,20 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 27.11.2026 | **Die Kaufliste läuft zusätzlich in der Nacht einer neuen Trophäenliste ohne Release** (Auslöser statt einer nächtlichen ersten Seite, deren Reihenfolge nicht gemessen ist); sonst wöchentlich | [7.7](spec/07-7-psn-weitere-daten.md) |
 | 27.11.2026 | **Stufe 18t wird noch am 27.11. deployt**, nicht erst nach der NPSSO-Beobachtung: Sie berührt die Anmeldung nicht, die Nacht zum 28.11. misst den Leerlauf, die zum 29.11. den ersten Lauf | [16.2](spec/16-2-offene-stufen.md) |
 | 27.11.2026 | **f2e-c vor der finalen Stufe 2.** „im Angebot" heißt im Preisfilter nur der Store, kein Gebrauchtangebot; der Filter gilt auch für die Lücken | [13.1](spec/13-1-ansichten.md) |
-| 27.11.2026 | **Einmalige Ausnahme von „Nutzerdaten ändert nur der Nutzer":** Die vier Korrekturen aus der Prüfung der importierten Wunschlisten (16.4) hat Claude auf ausdrückliche Erlaubnis über die Routen der Anwendung ausgeführt – drei IGDB-Verknüpfungen, ein Umbenennen, zwei Plattformwechsel samt Löschen der leeren Releases. Das Änderungsprotokoll trägt sie mit Quelle `nutzer`. Gilt nur für diese vier Spiele; die Regel bleibt | [16.4](spec/16-4-finale-stufen.md) |
+| 27.11.2026 | **Einmalige Ausnahme von „Nutzerdaten ändert nur der Nutzer":** Die vier Korrekturen aus der Prüfung der importierten Wunschlisten (16.4) hat Claude auf ausdrückliche Erlaubnis über die Routen der Anwendung ausgeführt – drei IGDB-Verknüpfungen, ein Umbenennen, zwei Plattformwechsel samt Löschen der leeren Releases. Das Änderungsprotokoll trägt sie mit Quelle `nutzer`. Gilt nur für diese vier Spiele; die Regel bleibt | [16.4](spec/16-4-sammlung-finalisieren.md) |
 | 27.11.2026 | **Plattform beim Import nach dem Datum der Liste:** die neueste, die es damals gab, statt der neuesten überhaupt (ersetzt für den Import die Regel vom 15.09.2026); im Dropdown änderbar | [8.2](spec/08-2-wunschlisten-import.md) |
 | 27.11.2026 | **Ein einziger Titeltreffer mit mehr als einem Jahr Abstand zur Liste geht zur Durchsicht**, statt still übernommen zu werden – das Jahr ist ein Hinweis, kein Zwang | [8.2](spec/08-2-wunschlisten-import.md) |
 | 27.11.2026 | **Besitz beim Import:** Disc oder gekaufte Berechtigung am selben Release verhindert die Übernahme; PS Plus zählt nicht, eine andere Plattform blockiert nicht | [8.2](spec/08-2-wunschlisten-import.md) |
-| 27.11.2026 | **„Wunsch umhängen" zurückgestellt**, bis ein Fall auftritt, den „Anderen Eintrag wählen" nicht löst | [16.4](spec/16-4-finale-stufen.md) |
+| 27.11.2026 | **„Wunsch umhängen" zurückgestellt**, bis ein Fall auftritt, den „Anderen Eintrag wählen" nicht löst | [16.4](spec/16-4-sammlung-finalisieren.md) |
 | 27.11.2026 | **Ähnliche Wünsche nur als Hinweis**, beim Hinzufügen und in der Import-Durchsicht – keine Sperre | [8.2](spec/08-2-wunschlisten-import.md) |
 | 27.11.2026 | **Der Cursor steht im Feld, das ein Tipp aufklappt**, überall; nicht in Feldern, die von selbst offen stehen | [13.3](spec/13-3-bedienung.md) |
 | 27.11.2026 | **Ein Vorgang, eine Zeile** in Änderungen, Spielverlauf und Feed – als Zeile mit Zusatz, nicht aufklappbar | [8.5](spec/08-5-aenderungsprotokoll.md) |
 | 27.11.2026 | „Zustand …" an den Backlog-Kandidaten **zunächst ohne Rückgängig**; ein vollständiges käme als eigener Nachtrag | [5.4](spec/05-4-todo-und-kopplung.md) |
-| 27.11.2026 | **Kein Umbau der Blockübernahme** des Wunschlisten-Imports – ein so großer Import kommt nicht wieder | [16.4](spec/16-4-finale-stufen.md) |
+| 27.11.2026 | **Kein Umbau der Blockübernahme** des Wunschlisten-Imports – ein so großer Import kommt nicht wieder | [16.4](spec/16-4-sammlung-finalisieren.md) |
 | 28.11.2026 | **Der Scanner wird nur für das Handy gestaltet**; der PC-Weg bleibt lauffähig, ohne Weiterentwicklung | [9.1](spec/09-1-scanner-am-handy.md) |
 | 28.11.2026 | Scanner: **eine Karte je Fall**, vier Muster aus Ton und Vibration, eigene Tokens `--scan-regal` / `--scan-erfasst` (Türkis trotz Nähe zu PS4 abgenommen), flachere Kamera bei Treffern | [9.1](spec/09-1-scanner-am-handy.md) |
 | 28.11.2026 | **Letzte Scans nur auf dem Gerät**, die letzten 50, Abgebrochene mit; **Fall 3 in einem Tipp** (Anlegen + Disc erfassen); Erfasst-Karte kompakt, Kamera läuft weiter | [9.1](spec/09-1-scanner-am-handy.md) |
-| 28.11.2026 | **Reihenfolge der finalen Stufe 1:** f1g → zweiter vollständiger Scan-Durchgang (alte offene Codes laufen mit) → Prüfbericht → Block B, PS+, Schnittfassungen | [16.4](spec/16-4-finale-stufen.md) |
+| 28.11.2026 | **Reihenfolge der finalen Stufe 1:** f1g → zweiter vollständiger Scan-Durchgang (alte offene Codes laufen mit) → Prüfbericht → Block B, PS+, Schnittfassungen | [16.4](spec/16-4-sammlung-finalisieren.md) |
 | 28.11.2026 | **Bluetooth-Verzögerung des Scanner-Tons wird nicht ausgeglichen** – über den Lautsprecher synchron, mit Kopfhörern kommt der Ton nach der Vibration | [9.1](spec/09-1-scanner-am-handy.md) |
 | 28.11.2026 | **Collection-Disc: ein Exemplar je enthaltenem Spiel mit demselben Code**, kein eigenes Spiel „Collection"; Disc-Gesamtzahlen zählen Hüllen | [3](spec/03-sammlung.md) |
 | 28.11.2026 | Scanner: **Rahmen bleibt in der Farbe des Falls, bis wieder gescannt werden kann** | [9.1](spec/09-1-scanner-am-handy.md) |
@@ -491,3 +491,9 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 10.12.2026 | Suche in Lücken: **Zähler filtern mit** wie in Wunsch- und Kaufliste (nur Treffer gezählt) | [13.1](spec/13-1-ansichten.md) |
 | 10.12.2026 | **Befund 8 vor „gespielt ohne Besitz“** – Reihenfolge vom 07.12.2026 umgekehrt | [16.4](spec/16-4-pruefbericht.md) |
 | 10.12.2026 | Befund 8: Doppelangabe **nur bei PS5** neben PS4 kein Preis und kein Beleg; „nie Beleg“ und „nie gültig“ für alle Plattformen verworfen | [7.3](spec/07-3-ebay.md) |
+| 10.12.2026 | „Gespielt ohne Besitz": **Fälle** sind PS4/PS5-Releases mit Trophäenliste oder Spielzeit, ohne Disc und ohne digitale Berechtigung; die Ursachen (ausgeliehen, früheres PS Plus, fremdes Konto, als zweiter Spieler) ersetzen den Vorschlag „Zahl der Einträge ohne Treffer" | [16.4](spec/16-4-sammlung-finalisieren.md) |
+| 10.12.2026 | **Vermerk je Release, ohne Grund**; keine Automatik setzt oder nimmt ihn, der Sync nie; bei Besitz ausgeblendet (Lesebedingung, kein Schreibpfad) | [3](spec/03-sammlung.md) |
+| 10.12.2026 | Einstieg **nur** über Einstellungen → Werkzeuge → „Durchsehen" mit Marke (Zahl zu entscheiden), **nicht in der Glocke**; Reihenfolge PS5 vor PS4, dann zuletzt gespielt, „unbekannt" zuletzt | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
+| 10.12.2026 | Aktionen: am Desktop „Gespielt ohne Besitz" und „Besitz erfassen …" als Pillen, „Auf die Wunschliste" nur im Menü; am Handy alles im Menü; Wunsch über `POST /api/plans` mit Rückgängig; **keine Mehrfachauswahl** | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
+| 10.12.2026 | Offener Wunsch oder Kauf am Release: Fall bleibt in „Offen", „nichts zu entscheiden", zählt nicht; Backlog und To-Do zählen dafür nicht | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
+| 10.12.2026 | Spieldetail: Vermerkzeile mit „entfernen", im Release-Menü Abschnitt „Besitz" mit „vermerken" an jedem Release ohne Besitz; die Ansicht listet nur PS4/PS5 | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |

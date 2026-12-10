@@ -1,4 +1,4 @@
-← [Inhaltsverzeichnis](README.md) · [16.4 Finale Stufen](16-4-finale-stufen.md)
+← [Inhaltsverzeichnis](README.md) · [16.4 Finale Stufen](16-4-finale-stufen.md) · [Stufe 1](16-4-sammlung-finalisieren.md)
 
 ## 16.4 Finale Stufe 1 – der Scan-Durchgang (ab 28.11.2026)
 

@@ -7,6 +7,8 @@ import { Einstellungen } from './Einstellungen'
 import { ErscheintBald } from './ErscheintBald'
 import { Kaeufe } from './Kaeufe'
 import { KAEUFE_PFAD } from './kaeufeansicht'
+import { OHNE_BESITZ_PFAD } from './ohnebesitzansicht'
+import { OhneBesitz } from './OhneBesitz'
 import { Kaufliste } from './Kaufliste'
 import { IgdbZuordnung } from './IgdbZuordnung'
 import { NachOben } from './NachOben'
@@ -101,6 +103,7 @@ function App() {
           <Route path="/import/:id" element={<WunschlisteImport />} />
           <Route path="/ohne-zuordnung" element={<OhneZuordnung />} />
           <Route path={KAEUFE_PFAD} element={<Kaeufe />} />
+          <Route path={OHNE_BESITZ_PFAD} element={<OhneBesitz />} />
           <Route path="/pruefen" element={<SammlungPruefen />} />
           <Route path="/aenderungen" element={<Aenderungen />} />
           <Route path="*" element={<Navigate to="/start" replace />} />

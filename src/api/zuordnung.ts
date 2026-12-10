@@ -610,6 +610,16 @@ export const gameRoutes = new Hono<AppEnv>()
 				// Spielzeit aus PSN (7.7, Stufe 18c). null heisst "unbekannt" -
 				// PS3 und Vita liefern grundsaetzlich keine.
 				spielzeit: spielzeiten.get(r.id) ?? null,
+				/**
+				 * Vermerk "Gespielt ohne Besitz" (Nachtrag f1u). Hinter Besitz
+				 * nicht gezeigt - eine Lesebedingung, kein Schreibpfad: Kein
+				 * Erfassungsweg muss vom Vermerk wissen, und nach dem Entfernen
+				 * des Besitzes steht er wieder da. null: nicht vermerkt.
+				 */
+				ohneBesitzAm:
+					besitz.exemplare.some((e) => e.release_id === r.id) || besitz.digital.some((d) => d.release_id === r.id)
+						? null
+						: r.ohne_besitz_am,
 			})),
 		});
 	})

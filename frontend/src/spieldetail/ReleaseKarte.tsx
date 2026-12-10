@@ -6,6 +6,7 @@ import {
   STATUSTEXT,
   anfrage,
   datum,
+  datumMitJahr,
   gebrauchtpreisText,
   marktBefund,
   produktNameAbweichend,
@@ -46,6 +47,7 @@ export function ReleaseKarte({
   onLoeschen,
   onGeaendert,
   onVermerkAblehnen,
+  onOhneBesitz,
 }: {
   release: Release
   spiel: Spiel
@@ -57,6 +59,8 @@ export function ReleaseKarte({
   onGeaendert: () => void
   /** „gilt nicht für …" am Cross-Gen-Vermerk eines Kaufs (Nachtrag f1o). */
   onVermerkAblehnen: (kauf: Digital) => void
+  /** „Gespielt ohne Besitz" vermerken (true) oder entfernen (false) – Nachtrag f1u. */
+  onOhneBesitz: (vermerken: boolean) => void
 }) {
   const [menue, setMenue] = useState(false)
   const [zustand, setZustand] = useState(false)
@@ -153,10 +157,24 @@ export function ReleaseKarte({
               onLoeschen={onLoeschen}
               grundspielId={grundspielId}
               onFassungAendern={() => setFassungswahl(true)}
+              onOhneBesitz={() => onOhneBesitz(true)}
             />
           )}
         </span>
       </div>
+
+      {/* Gespielt ohne Besitz (Nachtrag f1u): ein Vermerk des Nutzers, nach
+          dem Muster der Cross-Gen-Zeile darunter. Der Worker liefert ihn nur
+          ohne Besitz – erfasst der Nutzer später eine Disc, verschwindet die
+          Zeile, ohne dass jemand den Vermerk löscht. */}
+      {r.ohneBesitzAm && (
+        <p className="still">
+          Gespielt ohne Besitz · vermerkt am {datumMitJahr(r.ohneBesitzAm)}{' '}
+          <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => onOhneBesitz(false)}>
+            entfernen
+          </button>
+        </p>
+      )}
 
       {/* Eine Collection-Disc trägt an jedem ihrer Spiele ein Exemplar mit
           demselben Code (Nachtrag f1h) – hier steht, welche Spiele noch auf

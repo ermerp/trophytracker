@@ -2,7 +2,7 @@
 
 ## 16. Umsetzungsreihenfolge – Nachträge f1m bis f1p (geplant am 07.12.2026)
 
-Teil der finalen Stufe 1 ([16-4-finale-stufen.md](16-4-finale-stufen.md)). Drei Nachträge aus Beobachtungen des
+Teil der finalen Stufe 1 ([16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md)). Drei Nachträge aus Beobachtungen des
 Nutzers vom 07.12.2026, alle entschieden ([entscheidungen.md](../entscheidungen.md), 07.12.2026). **Reihenfolge:**
 f1m, f1n, f1o – je ein Branch, alle drei **deployt am 07.12.2026** und in der Produktion geprüft (Abschnitte unten). Dazu f1p, gebaut auf `stufe-f1p-wunsch-erfuellt`, noch nicht gemergt.
 
@@ -107,7 +107,7 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 
 - **Erinnerung an unbelegte Disc-Fassung** (Idee des Nutzers vom 07.12.2026): Die Glocke erinnert an Releases, deren Disc-Fassung seit über 30 Tagen nicht belegt ist. Eine ähnliche Frist kennt nur der IGDB-Schritt (7.6: `unbekannt` wird nach 30 Tagen erneut geprüft, `physical_checked_at`); die Betriebswarnungen (16.2) rechnen in Stunden (30 h für Markt und Store), nicht in Tagen. Nicht entschieden, nicht geplant.
 
-#### f1q – verworfener Wunsch nimmt PS-Plus-Release aus den Backlog-Kandidaten (gebaut am 07.12.2026)
+#### f1q – verworfener Wunsch nimmt PS-Plus-Release aus den Backlog-Kandidaten (deployt am 07.12.2026)
 
 **Anlass** (ein Fall am 07.12.2026): Ein nur über PS Plus besessener, nie gespielter Release fiel seit f1e-b wegen seines offenen Wunsches aus den Kandidaten; nach dem Verwerfen stand er in der Glocke. **Regel** (Entscheidung des Nutzers vom 07.12.2026, steht in 5.4): Ein verworfener Wunsch am selben Release nimmt ihn heraus, solange `nur_plus` gilt; Disc oder Kauf machen ihn wieder zum Kandidaten. Nur `BACKLOG_KANDIDATEN`, keine Migration. **Lesekosten** (Testbestand um 5 Plus- und 5 Disc-Releases mit verworfenem Wunsch erweitert): Route 2 364 Zeilen, ohne f1q 2 359, vorher im alten Bestand 2 339 (Grenzen 3 000/3 200 unverändert).
 
@@ -124,4 +124,4 @@ Einmalig, kein Bau (Wunsch des Nutzers): 304 offene Wünsche gegen IGDB (Plattfo
 - **Suche in Lücken** – gebaut als Nachtrag f1s am 10.12.2026 ([13.1](13-1-ansichten.md)).
 - **Plattform eines Release umstellen** bei geteilter Trophäenliste, nur auf eine Plattform, die Sony für die Liste nennt, Status und Verlauf bleiben (Befund vom 10.12.2026, [7.2](07-2-matching.md)); heute nur über Löschen, das den Status mitnimmt.
 - **Lesekosten-Messung wackelt:** `test/lesekosten.spec.ts` (Feed Handy gegen Desktop) las am 10.12.2026 einmal in der vollen Suite 926 statt 940 Zeilen; allein und im zweiten Lauf grün. Ursache offen.
-- [16-4-finale-stufen.md](16-4-finale-stufen.md) (16,0 KB) und [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegen über 15 KB und sind aufzuteilen.
+- [16-4-einstellungen.md](16-4-einstellungen.md) (15,4 KB) liegt über 15 KB und ist aufzuteilen; `16-4-finale-stufen.md` ist am 10.12.2026 aufgeteilt ([16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md)).

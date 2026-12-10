@@ -3283,3 +3283,76 @@ describe("Nachpflege und 'Nicht im Store' (Nachtrag 20j-c-b)", () => {
 		}
 	});
 });
+
+/**
+ * Nachtrag f1u: "Gespielt ohne Besitz" - die Ansicht, die Zahl der
+ * Werkzeugliste, der Vermerk im Spieldetail und die Schreibwege. Im Zustand
+ * der Produktion vom 10.12.2026: 50 Faelle (dort 36 PS4, 14 PS5), drei mit
+ * offenem Wunsch; 304 gespielte Titel, 244 davon zugeordnet. Hier traegt
+ * jedes PS4/PS5-Release einen gespielten Titel, 60 weitere sind ohne
+ * Release, und alle ausser 50 haben eine Berechtigung.
+ */
+describe("Gespielt ohne Besitz (Nachtrag f1u)", () => {
+	it("misst Ansicht, Zahl, Spieldetail und Vermerken im Bestand der Produktion", async () => {
+		const ps45 = (
+			await env.DB.prepare("SELECT id, game_id FROM release WHERE platform IN ('PS4', 'PS5') ORDER BY id").all<{ id: number; game_id: number }>()
+		).results;
+		const faelle = ps45.filter((_, k) => k % 4 === 0).slice(0, 50);
+		expect(faelle).toHaveLength(50);
+		const istFall = new Set(faelle.map((r) => r.id));
+		const gespielt = env.DB.prepare(
+			"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, last_played_at, release_id, synced_at) VALUES (?, 'Erfunden', 'PS5', 3600, '2026-11-01T20:00:00.000000Z', ?, datetime('now'))",
+		);
+		const kauf = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source, herkunft) VALUES (?, 'kauf', 'psn')");
+		const anweisungen: D1PreparedStatement[] = [];
+		for (const r of ps45) {
+			anweisungen.push(gespielt.bind(`PPSA${r.id}`, r.id));
+			if (!istFall.has(r.id)) anweisungen.push(kauf.bind(r.id));
+		}
+		for (let k = 0; k < 60; k++) anweisungen.push(gespielt.bind(`CUSA-OHNE-${k}`, null));
+		const eintrag = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, status, origin) VALUES (?, ?, 'offen', 'manuell')");
+		anweisungen.push(eintrag.bind("wunsch", faelle[0].id), eintrag.bind("wunsch", faelle[1].id), eintrag.bind("kauf", faelle[2].id), eintrag.bind("backlog", faelle[3].id));
+		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
+		try {
+			const ansicht = await routeGemessen("/api/ohne-besitz");
+			const zahl = await routeGemessen("/api/ohne-besitz/anzahl");
+			const fall = faelle[10];
+			const detailOhne = await routeGemessen(`/api/games/${fall.game_id}`);
+			const vermerken = await routeGemessen(`/api/releases/${fall.id}/ohne-besitz`, { method: "POST" });
+			const detailMit = await routeGemessen(`/api/games/${fall.game_id}`);
+			const entfernen = await routeGemessen(`/api/releases/${fall.id}/ohne-besitz`, { method: "DELETE" });
+			const rueckgaengig = await routeGemessen(`/api/releases/${fall.id}/ohne-besitz`, { method: "POST", body: { vermerktAm: "2026-12-10 08:00:00" } });
+			// Mit vier weiteren Vermerken - der Reiter "Vermerkt" hat Zeilen.
+			for (const r of faelle.slice(20, 24)) await routeGemessen(`/api/releases/${r.id}/ohne-besitz`, { method: "POST" });
+			const mitVermerkten = await routeGemessen("/api/ohne-besitz");
+			const zahlMitVermerkten = await routeGemessen("/api/ohne-besitz/anzahl");
+			const antwort = (await (await SELF.fetch(`${B}/api/ohne-besitz/anzahl`)).json()) as { anzahl: number };
+			console.info({ ohneBesitz: { ansicht, zahl, detailOhne, vermerken, detailMit, entfernen, rueckgaengig, mitVermerkten, zahlMitVermerkten } });
+
+			// 50 Faelle, drei mit offenem Wunsch oder Kauf, fuenf vermerkt.
+			expect(antwort.anzahl).toBe(50 - 3 - 5);
+			// Ein D1-Aufruf je Leseroute. Die CTE liest die zugeordneten Listen
+			// und Titel ueber ihre Indizes, je Release dann Besitz, Spielzeit,
+			// Listen und Vermerk ueber Index-Lookups.
+			for (const r of [ansicht, zahl, mitVermerkten, zahlMitVermerkten]) expect(r.aufrufe).toBe(1);
+			expect(ansicht.gelesen).toBeLessThan(3_000);
+			expect(zahl.gelesen).toBeLessThan(2_500);
+			// Spieldetail: ein Primaerschluessel-Lookup mehr je Release.
+			expect(detailMit.gelesen - detailOhne.gelesen).toBeLessThanOrEqual(2);
+			// Lesen per Primaerschluessel, dann EIN Batch mit Ereignis und Schreiber.
+			for (const w of [vermerken, entfernen, rueckgaengig]) {
+				expect(w.aufrufe).toBe(2);
+				expect(w.anweisungen).toBe(3);
+				expect(w.gelesen).toBeLessThan(30);
+			}
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare("DELETE FROM ohne_besitz_vermerk"),
+				env.DB.prepare("DELETE FROM plan_entry"),
+				env.DB.prepare("DELETE FROM digital_entitlement"),
+				env.DB.prepare("DELETE FROM psn_played_title"),
+				env.DB.prepare("DELETE FROM game_event"),
+			]);
+		}
+	});
+});

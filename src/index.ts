@@ -12,6 +12,7 @@ import { gapRoutes } from "./api/gaps";
 import { marktRoutes } from "./api/markt";
 import { backlogCandidateRoutes, planRoutes, purchaseCandidateRoutes, upcomingRoutes } from "./api/plans";
 import { kaeufeRoutes } from "./api/kaeufe";
+import { ohneBesitzRoutes, releaseOhneBesitzRoutes } from "./api/ohne-besitz";
 import { psnRoutes } from "./api/psn";
 import { releaseRoutes } from "./api/releases";
 import { reviewRoutes } from "./api/review";
@@ -79,6 +80,8 @@ export function createApp(
 	app.route("/api/zuordnung", zuordnungRoutes);
 	app.route("/api/games", gameRoutes);
 	app.route("/api/releases", releaseRoutes);
+	app.route("/api/releases", releaseOhneBesitzRoutes);
+	app.route("/api/ohne-besitz", ohneBesitzRoutes);
 	app.route("/api/plans", planRoutes);
 	app.route("/api/backlog-candidates", backlogCandidateRoutes);
 	app.route("/api/purchase-candidates", purchaseCandidateRoutes);
