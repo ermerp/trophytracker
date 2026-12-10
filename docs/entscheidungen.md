@@ -8,7 +8,7 @@ Diese Datei wird **nicht routinemäßig gelesen**. Wer wissen will, was gilt,
 liest den Abschnitt; wer wissen will, **seit wann und warum so entschieden
 wurde**, sieht hier nach.
 
-Fünf Entscheidungen kehren eine frühere um. Sie stehen unten als Paar.
+Sechs Entscheidungen kehren eine frühere um. Sie stehen unten als Paar.
 
 | Datum | Entscheidung | Abschnitt |
 |---|---|---|
@@ -122,7 +122,7 @@ Fünf Entscheidungen kehren eine frühere um. Sie stehen unten als Paar.
 
 ## Umkehrungen
 
-Fünf Entscheidungen haben eine frühere aufgehoben. Beide Daten gehören
+Sechs Entscheidungen haben eine frühere aufgehoben. Beide Daten gehören
 zusammen, weil die zweite ohne die erste nicht zu verstehen ist.
 
 | zuerst | dann | worum es geht |
@@ -132,6 +132,7 @@ zusammen, weil die zweite ohne die erste nicht zu verstehen ist.
 | 16.09.2026: dritter Knopf auch in Block B | **02.10.2026**: Block B hat zwei Knöpfe | in Block B steht eine einzige Frage; die Absicht entscheidet sich danach ([5.3](spec/05-3-luecke-verwerfen.md)) |
 | bis Version 30: fehlende Plattformangabe ist kein Gegenbeweis | **16.09.2026**: ohne nachgewiesene Plattform kein Treffer | ein PC-Eintrag war als PS4-Wunsch durchgekommen ([7.6](spec/07-6-igdb.md)) |
 | 18.10.2026: die Glocke zählt Rot, sonst Grau (Kenntnis), sonst Gelb (Posten) | **20.10.2026**: Rot vor Gelb vor Grau, Tafel in derselben Folge | „zur Kenntnis" heißt „nichts zu tun", ein Posten „Arbeit wartet" ([13.2](spec/13-2-darstellungsregeln.md)) |
+| 10.12.2026: Fälle mit offenem Wunsch oder Kauf bleiben ruhig in „Offen" | **10.12.2026** (abends): eigener Reiter „Auf der Liste" | die ruhigen Zeilen standen um den einen Fall herum, der zu entscheiden war – 24, die es nicht mehr waren ([13.1](spec/13-1-ansichten-listen-und-werkzeuge.md)) |
 
 ## Offen
 
@@ -498,3 +499,6 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 10.12.2026 | Offener Wunsch oder Kauf am Release: Fall bleibt in „Offen", „nichts zu entscheiden", zählt nicht; Backlog und To-Do zählen dafür nicht | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
 | 10.12.2026 | Spieldetail: Vermerkzeile mit „entfernen", im Release-Menü Abschnitt „Besitz" mit „vermerken" an jedem Release ohne Besitz; die Ansicht listet nur PS4/PS5 | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
 | 10.12.2026 | Scanner: Die Plattform der Hülle kommt zuerst aus dem Release, an dem der Code hängt, dann aus dem Händlerangebot, erst dann aus der neuesten IGDB-Plattform (Nachtrag f1x, gebaut in der nächsten Session) | [16.4](spec/16-4-scan-durchgang.md) |
+| 10.12.2026 | Scanner, Fall 3: dieselbe Vorrangfolge der Plattform auch für „Anlegen + Disc erfassen" (f1x); die Plattform aus dem eBay-Titel bleibt offen statt vierter Quelle | [9.1](spec/09-1-scanner-am-handy.md) |
+| 10.12.2026 | „Gespielt ohne Besitz" bekommt **drei Reiter** – Offen, Auf der Liste, Vermerkt; ein Vermerk geht vor (f1y, kehrt die Entscheidung vom selben Tag um, Fälle mit Wunsch oder Kauf in „Offen" zu lassen) | [13.1](spec/13-1-ansichten-listen-und-werkzeuge.md) |
+| 10.12.2026 | Reihenfolge: f1y, dann „Plattform eines Release umstellen" (f1z), dann „Code an eine Disc ohne Code hängen", dann die Schnittfassungen | [16.4](spec/16-4-nachtraege-dezember.md) |

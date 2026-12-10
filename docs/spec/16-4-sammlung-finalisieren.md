@@ -2,7 +2,7 @@
 
 ## 16.4 Finale Stufe 1 – Die Sammlung finalisieren
 
-**Nächster Schritt (10.12.2026):** Block B des [Prüfberichts](16-4-pruefbericht.md) ist abgeschlossen, Befund 8 erledigt (f1t), „gespielt ohne Besitz" deployt (Nachtrag f1u, Merge `639a1f3`, [13.1](13-1-ansichten-listen-und-werkzeuge.md)); der Nutzer geht die Fälle in der App durch. Nachtrag f1x (Plattform der Hülle im Scanner, Befund 7 des [Scan-Durchgangs](16-4-scan-durchgang.md)) ist gebaut; als Nächstes laut Prüfbericht die **Schnittfassungen** (unten). f1m bis f1t und die kleinen offenen Punkte: [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md).
+**Nächster Schritt (10.12.2026):** Block B des [Prüfberichts](16-4-pruefbericht.md) ist abgeschlossen, Befund 8 erledigt (f1t), „gespielt ohne Besitz" deployt (Nachtrag f1u, Merge `639a1f3`, [13.1](13-1-ansichten-listen-und-werkzeuge.md)); der Nutzer geht die Fälle in der App durch. Nachtrag f1x (Plattform der Hülle im Scanner, Befund 7 des [Scan-Durchgangs](16-4-scan-durchgang.md)) ist deployt. Reihenfolge vom 10.12.2026: **f1y** (drei Reiter in „Gespielt ohne Besitz"), **f1z** (Plattform eines Release umstellen), **Code an eine Disc ohne Code hängen** ([16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md)), danach laut Prüfbericht die **Schnittfassungen** (unten). f1m bis f1t und die kleinen offenen Punkte: [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md).
 
 Alles erfassen, was fehlt – per Barcode oder von Hand (Stand 02.10.2026: 53 Discs erfasst) –, die restlichen **neun** Wunschlisten importieren (2019 bis 2026 und `Spiele.txt`, rund 274 Titelzeilen; bis 27.11.2026 stand hier „zehn von dreizehn", gezählt sind am 27.11. neun Dateien neben den drei importierten), und die Datensätze gemeinsam durchgehen.
 

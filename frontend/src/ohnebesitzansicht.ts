@@ -1,8 +1,9 @@
 /**
  * Die Ansicht „Gespielt ohne Besitz" (Nachtrag f1u, Abschnitt 13.1) – was dort
  * entschieden wird, ohne React und deshalb testbar
- * (`test/ohnebesitzansicht.spec.ts`): Ordnung, „nichts zu entscheiden", Zahlen
- * und die Zeilen mit Platzhalter an ihrer Stelle.
+ * (`test/ohnebesitzansicht.spec.ts`): der Reiter einer Zeile (seit Nachtrag
+ * f1y drei: „Offen", „Auf der Liste", „Vermerkt"), Ordnung, Zahlen und die
+ * Zeilen mit Platzhalter an ihrer Stelle.
  *
  * Das Bild steht in `OhneBesitz.tsx`. Bewusst ohne `api.ts` (wie
  * `kaeufeansicht.ts`): Der Test lädt diese Datei, und `api.ts` zöge den
@@ -30,16 +31,17 @@ export type OhneBesitzEintrag = {
   zuletzt: string | null
   /** Offene Listeneinträge am Release. */
   listen: Array<'wunsch' | 'todo' | 'backlog' | 'kauf'>
-  /** null: nicht vermerkt – der Reiter „Offen". */
+  /** null: nicht vermerkt – der Reiter „Offen" oder „Auf der Liste". */
   vermerktAm: string | null
 }
 
 /**
  * „Nichts zu entscheiden" (Entscheidung des Nutzers vom 10.12.2026): Ein
- * offener Wunsch oder Kauf am Release sagt schon, was der Nutzer will. Die
- * Zeile bleibt in „Offen", zählt aber nicht. Backlog und To-Do sind keine
- * Aussage über Besitz und machen nichts dazu. Dieselbe Regel steht im Worker
- * als `ABSICHT_OFFEN` (`src/db/ohne-besitz.ts`) – für die Zahl der Werkzeuge.
+ * offener Wunsch oder Kauf am Release sagt schon, was der Nutzer will – die
+ * Zeile steht im Reiter „Auf der Liste" und zählt nicht als offen. Backlog und
+ * To-Do sind keine Aussage über Besitz und machen nichts dazu. Dieselbe Regel
+ * steht im Worker als `ABSICHT_OFFEN` (`src/db/ohne-besitz.ts`) – für die Zahl
+ * der Werkzeuge.
  */
 export const nichtsZuEntscheiden = (e: Pick<OhneBesitzEintrag, 'listen'>): boolean =>
   e.listen.includes('wunsch') || e.listen.includes('kauf')
@@ -47,6 +49,17 @@ export const nichtsZuEntscheiden = (e: Pick<OhneBesitzEintrag, 'listen'>): boole
 /** Die Liste, an der „nichts zu entscheiden" hängt – für den Hinweis in der Zeile. */
 export const absichtText = (e: Pick<OhneBesitzEintrag, 'listen'>): string | null =>
   e.listen.includes('kauf') ? 'auf der Kaufliste' : e.listen.includes('wunsch') ? 'auf der Wunschliste' : null
+
+/** Die drei Reiter (Nachtrag f1y); in der URL `?reiter=liste` bzw. `?reiter=vermerkt`. */
+export type Reiter = 'offen' | 'liste' | 'vermerkt'
+
+/**
+ * Der Reiter einer Zeile, wie der Worker sie nennt. Ein Vermerk geht vor:
+ * vermerkt und auf der Wunschliste steht unter „Vermerkt". Danach entscheidet
+ * ein offener Wunsch oder Kauf („Auf der Liste"); alles andere ist offen.
+ */
+export const reiterVon = (e: Pick<OhneBesitzEintrag, 'listen' | 'vermerktAm'>): Reiter =>
+  e.vermerktAm !== null ? 'vermerkt' : nichtsZuEntscheiden(e) ? 'liste' : 'offen'
 
 /** Zeitpunkt (ISO mit Z, oder D1 ohne Zone) als Millisekunden; NaN, wenn er nicht taugt. */
 const ms = (wert: string): number => Date.parse(wert.replace(' ', 'T') + (/Z|[+-]\d\d:\d\d$/.test(wert) ? '' : 'Z'))
@@ -85,14 +98,20 @@ export function monatJahr(wert: string | null): string {
 // --- Platzhalter: die Zeile bleibt an ihrer Stelle ------------------------------
 
 /**
- * Was an der Stelle einer Zeile steht, nachdem sie vermerkt (Reiter „Offen")
- * oder ihr Vermerk entfernt wurde (Reiter „Vermerkt") – mit Rückgängig, bis
- * die Ansicht verlassen wird. Der Worker nennt die Zeile danach im anderen
- * Reiter; die Stelle ergibt sich aus der Ordnung, die für beide Reiter gilt.
- * `vermerktAm` ist beim Entfernen der Zeitpunkt von vorher – „Rückgängig"
- * schickt ihn zurück.
+ * Was an der Stelle einer Zeile steht, nachdem sie vermerkt (aus „Offen" oder
+ * „Auf der Liste"), ihr Vermerk entfernt („Vermerkt") oder sie auf die
+ * Wunschliste gesetzt wurde („Offen", Nachtrag f1y) – mit Rückgängig, bis die
+ * Ansicht verlassen wird. Der Worker nennt die Zeile danach in einem anderen
+ * Reiter; der Platzhalter steht in dem Reiter, in den `eintrag` (der Stand
+ * **vor** der Aktion) gehört, und die Stelle ergibt sich aus der Ordnung, die
+ * für alle Reiter gilt. `vermerktAm` ist beim Entfernen der Zeitpunkt von
+ * vorher, `planId` der neue Wunsch – „Rückgängig" schickt den einen zurück und
+ * löscht den anderen.
  */
-export type Platz = { art: 'vermerkt' | 'entfernt'; eintrag: OhneBesitzEintrag; vermerktAm: string | null }
+export type Platz =
+  | { art: 'vermerkt'; eintrag: OhneBesitzEintrag }
+  | { art: 'entfernt'; eintrag: OhneBesitzEintrag; vermerktAm: string | null }
+  | { art: 'wunsch'; eintrag: OhneBesitzEintrag; planId: number }
 
 /** Eine Zeile eines Reiters: ein Eintrag des Workers oder ein Platzhalter. */
 export type Zeile = { eintrag: OhneBesitzEintrag; platz: Platz | null }
@@ -100,26 +119,21 @@ export type Zeile = { eintrag: OhneBesitzEintrag; platz: Platz | null }
 /**
  * Die Zeilen eines Reiters, geordnet, mit den Platzhaltern dieses Reiters an
  * ihrer Stelle. Nennt der Worker eine Zeile noch im alten Reiter (ein
- * Neuladen kam dem Schreiben zuvor), gilt der Platzhalter. Im anderen Reiter
- * steht sie, wie der Worker sie nennt.
+ * Neuladen kam dem Schreiben zuvor), gilt der Platzhalter – für jede Art. In
+ * den anderen Reitern steht sie, wie der Worker sie nennt.
  */
-export function zeilenFuer(
-  reiter: 'offen' | 'vermerkt',
-  eintraege: readonly OhneBesitzEintrag[],
-  platz: ReadonlyMap<number, Platz>,
-): Zeile[] {
-  const art = reiter === 'offen' ? 'vermerkt' : 'entfernt'
-  const eigene = [...platz.values()].filter((p) => p.art === art)
+export function zeilenFuer(reiter: Reiter, eintraege: readonly OhneBesitzEintrag[], platz: ReadonlyMap<number, Platz>): Zeile[] {
+  const eigene = [...platz.values()].filter((p) => reiterVon(p.eintrag) === reiter)
   const belegt = new Set(eigene.map((p) => p.eintrag.releaseId))
   const zeilen: Zeile[] = eintraege
-    .filter((e) => (reiter === 'offen' ? e.vermerktAm === null : e.vermerktAm !== null))
+    .filter((e) => reiterVon(e) === reiter)
     .filter((e) => !belegt.has(e.releaseId))
     .map((e) => ({ eintrag: e, platz: null }))
   for (const p of eigene) zeilen.push({ eintrag: p.eintrag, platz: p })
   return zeilen.sort((a, b) => vergleiche(a.eintrag, b.eintrag))
 }
 
-/** Die zwei Gruppen von „Offen": PS5 oben, PS4 darunter. */
+/** Die zwei Gruppen von „Offen" und „Auf der Liste": PS5 oben, PS4 darunter. */
 export function gruppen(zeilen: readonly Zeile[]): Array<{ plattform: 'PS5' | 'PS4'; zeilen: Zeile[] }> {
   return (['PS5', 'PS4'] as const)
     .map((plattform) => ({ plattform, zeilen: zeilen.filter((z) => z.eintrag.plattform === plattform) }))
@@ -127,15 +141,20 @@ export function gruppen(zeilen: readonly Zeile[]): Array<{ plattform: 'PS5' | 'P
 }
 
 /**
- * Was „zu entscheiden" zählt – in den Werkzeugen, am Reiter und je Gruppe:
- * Zeilen ohne Platzhalter und ohne offenen Wunsch oder Kauf.
+ * Die Zahl eines Reiters – am Reiter, im Listenkopf und je Gruppe: seine
+ * Zeilen ohne Platzhalter. Für „Offen" ist das „zu entscheiden", dieselbe Zahl
+ * wie in den Werkzeugen (`OHNE_BESITZ_ZAHL_SQL` im Worker).
  */
-export const zuEntscheiden = (zeilen: readonly Zeile[]): number =>
-  zeilen.filter((z) => z.platz === null && !nichtsZuEntscheiden(z.eintrag)).length
+export const reiterZahl = (zeilen: readonly Zeile[]): number => zeilen.filter((z) => z.platz === null).length
 
-/** Zeilen ohne Platzhalter, die nichts zu entscheiden haben – für den Kopf der Liste. */
-export const nichtsZuEntscheidenZahl = (zeilen: readonly Zeile[]): number =>
-  zeilen.filter((z) => z.platz === null && nichtsZuEntscheiden(z.eintrag)).length
-
-/** Was „Vermerkt n" zählt: die vermerkten Zeilen ohne Platzhalter. */
-export const vermerkteZahl = (zeilen: readonly Zeile[]): number => zeilen.filter((z) => z.platz === null).length
+/**
+ * Der Satz, wenn „Offen" leer ist: Er nennt, was in den anderen Reitern
+ * steht, und lässt leere Teile weg (Nachtrag f1y). Ist auch dort nichts, der
+ * Satz von vorher.
+ */
+export function leerOffen(liste: number, vermerkt: number): string {
+  const teile = [liste > 0 ? `${liste} auf der Liste` : null, vermerkt > 0 ? `${vermerkt} vermerkt` : null].filter((t) => t !== null)
+  return teile.length === 0
+    ? 'Nichts offen. Alles, was du auf PS4 oder PS5 gespielt hast, steht mit Besitz in der Sammlung.'
+    : `Nichts offen – ${teile.join(', ')}.`
+}
