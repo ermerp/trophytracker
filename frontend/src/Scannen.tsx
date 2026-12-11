@@ -26,6 +26,9 @@ import {
   rahmenFuer,
   reihenName,
   scanZurueck,
+  discOhneCode,
+  erfasstText,
+  zugErgebnis,
   signalFuer,
   wahlUmschalten,
   zielAufPlattform,
@@ -144,7 +147,7 @@ type Kandidat = {
   spielId: number
   titel: string
   bild: string | null
-  releases: Array<{ releaseId: number; plattform: Plattform; exemplare: number }>
+  releases: Array<{ releaseId: number; plattform: Plattform; exemplare: number; ohneCode?: number }>
 }
 type Online = { titel: string | null; angebote: number; eindeutig: boolean; zielSpielId: number | null; kandidaten: Kandidat[] }
 
@@ -202,7 +205,7 @@ type Huelle = {
 /** Antwort von `GET /api/igdb/bundle/:id/inhalt`. */
 type BundleInhalt = {
   imBundle: number
-  spiele: Array<{ spielId: number; titel: string; bild: string | null; releases: Array<{ releaseId: number; plattform: Plattform; exemplare: number }> }>
+  spiele: Array<{ spielId: number; titel: string; bild: string | null; releases: Array<{ releaseId: number; plattform: Plattform; exemplare: number; ohneCode?: number }> }>
   /** Seit Nachtrag f1j; fehlt bei einem älteren Worker. */
   fehlend?: FehlendesSpiel[]
 }
@@ -435,7 +438,7 @@ export function Scannen() {
           id: eintragId,
           ean,
           zeit: new Date().toISOString(),
-          ergebnis: 'erfasst',
+          ergebnis: zugErgebnis(discs),
           spielId: erste?.spielId ?? null,
           titel: erste ? titelDerHuelle(discs) : null,
           plattform: erste?.plattform ?? null,
@@ -1144,7 +1147,9 @@ function SammlungsKarte({
   /** Die Wahl eines Kandidaten: sein Release ohne Disc auf der neuesten Plattform (`hauptRelease`). */
   const wahlVon = (k: Kandidat): HuellenWahl | null => {
     const h = hauptRelease(k.releases)
-    return h ? { spielId: k.spielId, titel: k.titel, plattform: h.plattform, ziel: { releaseId: h.releaseId }, releaseNeu: false } : null
+    if (!h) return null
+    const w: HuellenWahl = { spielId: k.spielId, titel: k.titel, plattform: h.plattform, ziel: { releaseId: h.releaseId }, releaseNeu: false }
+    return discOhneCode(h) ? { ...w, codeAnDisc: true } : w
   }
   const [wahl, setWahl] = useState<HuellenWahl[]>(() => {
     const erste = kandidaten.map(wahlVon).find((w) => w !== null)
@@ -1210,7 +1215,7 @@ function SammlungsKarte({
               {k.releases.map((r) => (
                 <span key={r.releaseId} className="scan-release">
                   <PlattformChip plattform={r.plattform} />
-                  {r.exemplare > 0 ? ' im Regal' : ''}
+                  {r.exemplare > 0 ? (discOhneCode(r) ? ' im Regal, ohne Code' : ' im Regal') : ''}
                 </span>
               ))}
             </p>
@@ -1349,7 +1354,7 @@ function NeuKarte({
           id: x.spielId,
           titel: x.titel,
           bild: x.bild,
-          releases: x.releases.map((r) => ({ id: r.releaseId, plattform: r.plattform, exemplare: r.exemplare, digital: [] })),
+          releases: x.releases.map((r) => ({ id: r.releaseId, plattform: r.plattform, exemplare: r.exemplare, ohneCode: r.ohneCode, digital: [] })),
         })),
         hinweis: bundleHinweis({ art: 'inhalt', imBundle: b.imBundle, spiele: spiele.length, gewaehlt: vorwahl.length, plattform, fehlend: fehlend.length }),
         vorgabe: spiele.length > 0 ? '' : reihenName(k.name),
@@ -1511,7 +1516,7 @@ function ErfasstBlock({
           ))}
         </p>
         <p className="scan-aussage erfasst" role="status">
-          {k.discs.length > 1 ? `Disc für ${k.discs.length} Spiele erfasst.` : 'Disc erfasst.'}
+          {erfasstText(k.discs)}
           {erledigt.length > 0 && ` ${erledigtText(erledigt)}`}
         </p>
         {backlog && (

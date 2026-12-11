@@ -7,6 +7,8 @@ import {
 	bundleHinweis,
 	bundleVorwahl,
 	bundlesZuerst,
+	discOhneCode,
+	erfasstText,
 	istBundle,
 	reihenName,
 	erfassungAus,
@@ -25,6 +27,7 @@ import {
 	wahlUmschalten,
 	zielAufPlattform,
 	zieleOrdnen,
+	zugErgebnis,
 	type ErfassteDisc,
 	type Erfassung,
 	type FehlendesSpiel,
@@ -174,10 +177,13 @@ describe("scanZurueck", () => {
 		expect(s.some((x) => x.pfad.startsWith("/api/games/"))).toBe(false);
 	});
 
-	it("vorheriges Mapping auf ein anderes Release mit Disc wird zurueckgesetzt (409 heisst Erfolg)", () => {
+	it("vorheriges Mapping auf ein anderes Release wird zurueckgesetzt - nur das Mapping (PUT, Nachtrag f2a)", () => {
+		// Bis f2a das Zuordnen mit erwartetem 409; seitdem haengte es an einer
+		// Disc ohne Code den Code an - Rueckgaengig schriebe etwas Neues.
 		const s = scanZurueck(zug({}, { releaseId: 99, mitDisc: true }));
-		expect(s[1]).toEqual({ methode: "POST", pfad: "/api/scan/4005209114554/assign", koerper: { releaseId: 99 }, erwartet: 409 });
+		expect(s[1]).toEqual({ methode: "PUT", pfad: "/api/scan/4005209114554", koerper: { releaseId: 99 } });
 		expect(s.some((x) => x.methode === "DELETE" && x.pfad.startsWith("/api/scan/"))).toBe(false);
+		expect(s.some((x) => x.pfad.endsWith("/assign"))).toBe(false);
 	});
 
 	it("Mapping, das schon vorher auf dieses Release zeigte, bleibt stehen", () => {
@@ -185,9 +191,9 @@ describe("scanZurueck", () => {
 		expect(s.map((x) => x.pfad)).toEqual(["/api/physical-copies/7"]);
 	});
 
-	it("vorheriges Mapping auf ein Release ohne Disc laesst sich nicht wiederherstellen - es wird geloest", () => {
+	it("vorheriges Mapping auf ein Release ohne Disc kommt seit f2a auch zurueck", () => {
 		const s = scanZurueck(zug({}, { releaseId: 99, mitDisc: false }));
-		expect(s[1]).toEqual({ methode: "DELETE", pfad: "/api/scan/4005209114554" });
+		expect(s[1]).toEqual({ methode: "PUT", pfad: "/api/scan/4005209114554", koerper: { releaseId: 99 } });
 	});
 });
 
@@ -249,7 +255,7 @@ describe("Eine Huelle, mehrere Spiele (Nachtrag f1h)", () => {
 
 	it("ein vorheriges Mapping auf eine Disc ausserhalb des Zugs kommt zurueck (+ weiteres Spiel dieser Huelle)", () => {
 		const s = scanZurueck({ ...zwei, vorherMapping: { releaseId: 99, mitDisc: true } });
-		expect(s).toContainEqual({ methode: "POST", pfad: "/api/scan/4005209114554/assign", koerper: { releaseId: 99 }, erwartet: 409 });
+		expect(s).toContainEqual({ methode: "PUT", pfad: "/api/scan/4005209114554", koerper: { releaseId: 99 } });
 		expect(s.some((x) => x.methode === "DELETE" && x.pfad.startsWith("/api/scan/"))).toBe(false);
 	});
 
@@ -534,7 +540,7 @@ describe("Collections vollstaendig (Nachtrag f1j)", () => {
 
 		it("ohne Anhaengen stellt Rueckgaengig das ueberschriebene Mapping wieder her", () => {
 			const s = scanZurueck(erfassungAus("4006381333931", antwort, null, vorher));
-			expect(s).toContainEqual({ methode: "POST", pfad: "/api/scan/4006381333931/assign", koerper: { releaseId: 99 }, erwartet: 409 });
+			expect(s).toContainEqual({ methode: "PUT", pfad: "/api/scan/4006381333931", koerper: { releaseId: 99 } });
 		});
 	});
 
@@ -584,5 +590,95 @@ describe("huellenPlattform (Nachtrag f1x)", () => {
 	it("nimmt ohne Release und Angebot die neueste bei IGDB, sonst PS4", () => {
 		expect(huellenPlattform(undefined, undefined, ["PS3", "PS5", "PC"])).toBe("PS5");
 		expect(huellenPlattform(undefined, undefined, [])).toBe("PS4");
+	});
+});
+
+/**
+ * Code an eine Disc ohne Code (Nachtrag f2a): Ein Release, dessen Disc keinen
+ * Code traegt, ist waehlbar; Rueckgaengig loescht diese Disc nie, sondern
+ * nimmt nur ihren Code zurueck.
+ */
+describe("Code an eine Disc ohne Code (Nachtrag f2a)", () => {
+	const r = (releaseId: number, plattform: KandidatRelease["plattform"], exemplare: number, ohneCode?: number): KandidatRelease =>
+		ohneCode === undefined ? { releaseId, plattform, exemplare } : { releaseId, plattform, exemplare, ohneCode };
+
+	it("eine Disc ohne Code sperrt das Release nicht; fehlt der Schluessel, bleibt es gesperrt", () => {
+		expect(discOhneCode(r(1, "PS4", 1, 1))).toBe(true);
+		expect(discOhneCode(r(1, "PS4", 1, 0))).toBe(false);
+		expect(discOhneCode(r(1, "PS4", 1))).toBe(false);
+		expect(discOhneCode(r(1, "PS4", 0, 0))).toBe(false);
+		expect(hauptRelease([r(1, "PS4", 1, 1)])?.releaseId).toBe(1);
+		expect(hauptRelease([r(1, "PS4", 1, 0)])).toBeNull();
+		expect(hauptRelease([r(1, "PS4", 1)])).toBeNull();
+	});
+
+	it("die Disc ohne Code geht der neuesten Plattform ohne Disc vor", () => {
+		expect(hauptRelease([r(1, "PS5", 0, 0), r(2, "PS4", 1, 1)])?.releaseId).toBe(2);
+		expect(anderePlattformen([r(1, "PS5", 0, 0), r(2, "PS4", 1, 1), r(3, "PS3", 1, 0)], hauptRelease([r(1, "PS5", 0, 0), r(2, "PS4", 1, 1)]))).toEqual([
+			{ art: "release", releaseId: 1, plattform: "PS5" },
+			{ art: "neu", plattform: "PSVITA" },
+		]);
+	});
+
+	it("zielAufPlattform und der Hauptknopf sagen, dass nur der Code angehaengt wird", () => {
+		const z = zielAufPlattform(5, [r(2, "PS4", 1, 1)], "PS4");
+		expect(z).toEqual({ ziel: { releaseId: 2 }, releaseNeu: false, codeAnDisc: true });
+		expect(zielAufPlattform(5, [r(2, "PS4", 1, 0)], "PS4")).toBeNull();
+		const w: HuellenWahl = { spielId: 5, titel: "S5", plattform: "PS4", ...z! };
+		expect(hauptText([w])).toEqual({ text: "Code an Disc hängen", plattform: "PS4" });
+		expect(hauptText([w, { ...w, spielId: 6, codeAnDisc: undefined }]).text).toBe("Disc für 2 Spiele erfassen");
+	});
+
+	it("Satz und Verlauf nach dem Zuordnen", () => {
+		expect(erfasstText([{ codeNachgetragen: true }])).toBe("Code an die Disc im Regal gehängt.");
+		expect(erfasstText([{}])).toBe("Disc erfasst.");
+		expect(erfasstText([{}, {}])).toBe("Disc für 2 Spiele erfasst.");
+		expect(erfasstText([{ codeNachgetragen: true }, { codeNachgetragen: true }])).toBe("Code an die 2 Discs im Regal gehängt.");
+		expect(erfasstText([{}, { codeNachgetragen: true }])).toBe("Disc für 2 Spiele erfasst – eine stand schon im Regal und trägt jetzt den Code.");
+		expect(zugErgebnis([{ codeNachgetragen: true }])).toBe("code");
+		expect(zugErgebnis([{}, { codeNachgetragen: true }])).toBe("erfasst");
+	});
+
+	it("erfassungAus uebernimmt die Kennzeichnung nur, wenn der Worker sie nennt", () => {
+		const e = erfassungAus(
+			"4005209114554",
+			[
+				{ id: 7, releaseId: 20, spiel: { spielId: 10 }, absichtenErledigt: [], codeNachgetragen: true },
+				{ id: 8, releaseId: 21, spiel: { spielId: 11 }, absichtenErledigt: [] },
+			],
+			null,
+			null,
+		);
+		expect(e.discs.map((d) => d.codeNachgetragen === true)).toEqual([true, false]);
+	});
+
+	it("Rueckgaengig loescht die Disc nicht, sondern setzt ihren Code auf leer - und das Mapping wie vorher", () => {
+		expect(scanZurueck(zug({ codeNachgetragen: true }))).toEqual([
+			{ methode: "PATCH", pfad: "/api/physical-copies/7", koerper: { ean: null } },
+			{ methode: "DELETE", pfad: "/api/scan/4005209114554" },
+		]);
+		const s = scanZurueck(zug({ codeNachgetragen: true }, { releaseId: 99, mitDisc: true }));
+		expect(s).toEqual([
+			{ methode: "PATCH", pfad: "/api/physical-copies/7", koerper: { ean: null } },
+			{ methode: "PUT", pfad: "/api/scan/4005209114554", koerper: { releaseId: 99 } },
+		]);
+	});
+
+	it("in einer gemischten Huelle: die neue Disc weg, die alte behaelt sich selbst", () => {
+		const e: Erfassung = {
+			ean: "4005209114554",
+			vorherMapping: null,
+			discs: [
+				disc({ exemplarId: 7, releaseId: 20, codeNachgetragen: true }),
+				disc({ exemplarId: 8, releaseId: 21, absichtenErledigt: [{ id: 4 }], physischStatusGesetzt: true }),
+			],
+		};
+		expect(scanZurueck(e).map((x) => `${x.methode} ${x.pfad}`)).toEqual([
+			"PATCH /api/plans/4",
+			"PATCH /api/physical-copies/7",
+			"DELETE /api/physical-copies/8",
+			"DELETE /api/scan/4005209114554",
+			"PATCH /api/releases/21",
+		]);
 	});
 });

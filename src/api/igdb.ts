@@ -437,7 +437,7 @@ function bundleSpiele(zeilen: readonly SpielNachIgdbZeile[]) {
 		titel: string;
 		bild: string | null;
 		igdbId: number | null;
-		releases: Array<{ releaseId: number; plattform: string; exemplare: number }>;
+		releases: Array<{ releaseId: number; plattform: string; exemplare: number; ohneCode: number }>;
 	}> = [];
 	for (const z of zeilen) {
 		let s = spiele.find((x) => x.spielId === z.game_id);
@@ -446,7 +446,7 @@ function bundleSpiele(zeilen: readonly SpielNachIgdbZeile[]) {
 			spiele.push(s);
 		}
 		if (z.release_id !== null && z.platform !== null) {
-			s.releases.push({ releaseId: z.release_id, plattform: z.platform, exemplare: z.exemplare });
+			s.releases.push({ releaseId: z.release_id, plattform: z.platform, exemplare: z.exemplare, ohneCode: z.ohne_code });
 		}
 	}
 	return spiele;

@@ -267,6 +267,29 @@ export class OwnershipRepository {
 		];
 	}
 
+	/**
+	 * Die zwei Anweisungen "Code an eine Disc ohne Code haengen" (Nachtrag
+	 * f2a) - fuer den Scanner, der sie mit den uebrigen Discs einer Huelle in
+	 * EINEN Batch legt. Reihenfolge: das Ereignis `exemplar_geaendert` (Feld
+	 * `ean`, leer -> Code, Anlass `scan`) per `insertSelect` mit derselben
+	 * Bedingung wie das UPDATE und davor, dann das UPDATE. Traegt die Disc
+	 * inzwischen einen Code, schreiben beide nichts; `meta.changes` des
+	 * UPDATE (Index 1) sagt, ob der Code ankam. Kein Ereignis zur
+	 * Disc-Fassung: Die Disc stand schon, die Fassung fasst der Schritt nicht an.
+	 */
+	codeAnhaengenAnweisungen(discId: number, ean: string): D1PreparedStatement[] {
+		return [
+			this.events.insertSelect(
+				"SELECT 'nutzer', r.game_id, r.id, g.title || ' (' || r.platform || ')', 'exemplar_geaendert', 'ean', NULL, ?2, 'scan' " +
+					"FROM physical_copy p JOIN release r ON r.id = p.release_id JOIN game g ON g.id = r.game_id " +
+					"WHERE p.id = ?1 AND p.ean IS NULL",
+				discId,
+				ean,
+			),
+			this.db.prepare("UPDATE physical_copy SET ean = ?2 WHERE id = ?1 AND ean IS NULL").bind(discId, ean),
+		];
+	}
+
 	/** Nur die uebergebenen Felder aendern. Spaltennamen kommen aus SPALTEN, nie aus der Eingabe. */
 	async updatePhysicalCopy(id: number, felder: PhysicalCopyFelder): Promise<boolean> {
 		const keys = (Object.keys(felder) as Array<keyof PhysicalCopyFelder>).filter(

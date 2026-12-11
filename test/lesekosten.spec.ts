@@ -3185,12 +3185,15 @@ describe("Inhalt eines IGDB-Bundles (Nachtrag f1i)", () => {
 		// Ein Aufruf, nichts geschrieben; je Id ein Lookup ueber idx_game_igdb,
 		// je Spiel seine Releases (Autoindex game_id, platform), je Release
 		// seine Discs (idx_physical_copy_release) - kein Lauf ueber game.
-		// Gemessen am 28.11.2026: 23 Zeilen fuer vier Ids, 402 fuer 50.
+		// Gemessen am 28.11.2026: 23 Zeilen fuer vier Ids, 402 fuer 50. Seit
+		// Nachtrag f2a (11.12.2026) 25 und 502: `ohne_code` liest je Disc ihre
+		// Tabellenzeile (ean steht nicht in idx_physical_copy_release), zwei
+		// Zeilen mehr je Release mit Disc - linear, kein Lauf.
 		expect(route.aufrufe).toBe(1);
 		expect(route.geschrieben).toBe(0);
 		expect(route.gelesen).toBeLessThan(40);
 		expect(vier).toBeLessThan(40);
-		expect(fuenfzig).toBeLessThan(alle.length * 10);
+		expect(fuenfzig).toBeLessThan(alle.length * 12);
 
 		await env.DB.prepare("DELETE FROM physical_copy").run();
 	});
@@ -3268,8 +3271,9 @@ describe("Collections vollstaendig (Nachtrag f1j)", () => {
 		expect(bundle.gelesen).toBeLessThan(40);
 		// Je Schluessel ein Lookup ueber idx_game_sort_title - kein Lauf ueber game.
 		expect(titelVier).toBeLessThan(20);
-		// Gemessen am 29.11.2026: 351 Zeilen fuer 50 Treffer mit Release und Discs.
-		expect(titelFuenfzig).toBeLessThan(50 * 10);
+		// Gemessen am 29.11.2026: 351 Zeilen fuer 50 Treffer mit Release und Discs;
+		// seit Nachtrag f2a 551 - zwei Zeilen je Disc fuer `ohne_code`.
+		expect(titelFuenfzig).toBeLessThan(50 * 12);
 		expect(zielIgdb).toBeLessThan(10);
 		expect(zielIgdbNeu).toBeLessThan(5);
 		expect(naechste).toBeLessThan(5);
@@ -3289,6 +3293,79 @@ describe("Collections vollstaendig (Nachtrag f1j)", () => {
 			env.DB.prepare("DELETE FROM game WHERE id = ?").bind(neuesSpiel),
 			...grundzustand(),
 		]);
+	});
+});
+
+/**
+ * Code an eine Disc ohne Code (Nachtrag f2a): das Zuordnen, wenn am Ziel
+ * schon eine Disc ohne Code steht, allein und in einer Huelle mit einem
+ * neuen Ziel, dazu das Mapping-Setzen fuer Rueckgaengig und die Listen, die
+ * dem Scanner `ohneCode` nennen. Im Bestand der Produktion vom 11.12.2026:
+ * 126 Discs, 9 davon ohne Code.
+ */
+describe("Code an eine Disc ohne Code (Nachtrag f2a)", () => {
+	const ean = (n: number) => {
+		const basis = `4000000${String(n).padStart(5, "0")}`;
+		const summe = basis.split("").reduce((a, z, i) => a + Number(z) * (i % 2 ? 3 : 1), 0);
+		return basis + ((10 - (summe % 10)) % 10);
+	};
+
+	it("liest beim Zuordnen an eine Disc ohne Code nur die Ziele, und die Listen bleiben Index-Lookups", async () => {
+		const mitCode = env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (?, ?)");
+		const ohneCode = env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)");
+		await env.DB.batch([
+			...Array.from({ length: 117 }, (_, i) => mitCode.bind(releaseVon(i + 1), ean(i + 1))),
+			...Array.from({ length: 9 }, (_, i) => ohneCode.bind(releaseVon(151 + i))),
+		]);
+		try {
+			const discOhne = (r: number) => env.DB.prepare("SELECT id FROM physical_copy WHERE release_id = ?").bind(r).first<{ id: number }>();
+			// Die Lage aus dem Code: ein Release mit Disc ohne Code, eines mit Code.
+			const lageOhneCode = await zeilenGelesen(zielReleasesSql(1), releaseVon(151));
+			const lageMitCode = await zeilenGelesen(zielReleasesSql(1), releaseVon(1));
+			const lageSpielOhneCode = await zeilenGelesen(ZIEL_SPIEL_SQL, 152, plattformVon(151));
+
+			// Die Routen: ein Ziel mit Disc ohne Code (kein Absichten-Aufruf),
+			// eine Huelle aus Disc ohne Code und neuer Disc, das Mapping fuer Rueckgaengig.
+			const einzeln = await routeGemessen(`/api/scan/${ean(90201)}/assign`, { method: "POST", body: { releaseId: releaseVon(153) } });
+			const huelle = await routeGemessen(`/api/scan/${ean(90202)}/assign`, {
+				method: "POST",
+				body: { ziele: [{ releaseId: releaseVon(154) }, { releaseId: releaseVon(301) }] },
+			});
+			const mappingZurueck = await routeGemessen(`/api/scan/${ean(90201)}`, { method: "PUT", body: { releaseId: releaseVon(1) } });
+			// Die Listen mit `ohneCode`: eine Seite der Sammlung und die Suche des Scanners.
+			const sammlung = await routeGemessen("/api/games?limit=50");
+			const suche = await routeGemessen("/api/games?search=spiel%2001&limit=10");
+			console.info({ lageOhneCode, lageMitCode, lageSpielOhneCode, einzeln, huelle, mappingZurueck, sammlung, suche });
+
+			expect(await discOhne(releaseVon(153))).toBeTruthy();
+			expect(await env.DB.prepare("SELECT ean FROM physical_copy WHERE release_id = ?").bind(releaseVon(153)).first()).toEqual({ ean: ean(90201) });
+
+			// Je Release ein Lookup ueber idx_physical_copy_release - kein Lauf ueber die Discs.
+			expect(lageOhneCode).toBeLessThan(10);
+			expect(lageMitCode).toBeLessThan(10);
+			expect(lageSpielOhneCode).toBeLessThan(10);
+			// Nur Code nachtragen: Lage und Schreiben, der Absichten-Aufruf entfaellt.
+			expect(einzeln.aufrufe).toBe(2);
+			expect(einzeln.gelesen).toBeLessThan(50);
+			// Gemischte Huelle: Lage, Absichten (nur fuer die neue Disc), Schreiben.
+			expect(huelle.aufrufe).toBe(3);
+			expect(huelle.anweisungen).toBeLessThanOrEqual(50);
+			expect(huelle.gelesen).toBeLessThan(200);
+			expect(mappingZurueck.aufrufe).toBe(2);
+			expect(mappingZurueck.gelesen).toBeLessThan(10);
+			// `ohneCode` in der Sammlung: gemessen am 11.12.2026 im unberuehrten
+			// Stand 2 438 und 958 Zeilen, mit f2a 2 538 und 958 - zwei Zeilen je
+			// Release mit Disc auf der Seite.
+			expect(sammlung.gelesen).toBeLessThan(3_000);
+			expect(suche.gelesen).toBeLessThan(1_200);
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare("DELETE FROM physical_copy"),
+				env.DB.prepare("DELETE FROM ean_mapping"),
+				env.DB.prepare("DELETE FROM game_event"),
+				...grundzustand(),
+			]);
+		}
 	});
 });
 

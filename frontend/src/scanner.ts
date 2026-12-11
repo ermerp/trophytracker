@@ -84,32 +84,51 @@ export function signalFuer(e: Ergebnis): Signal {
 
 // --- Vorschlag für den Hauptknopf -------------------------------------------------
 
-export type KandidatRelease = { releaseId: number; plattform: ScanPlattform; exemplare: number }
+/**
+ * Ein Release, wie der Worker es dem Scanner nennt. `ohneCode`: Discs ohne
+ * Code (Nachtrag f2a) – fehlt der Schlüssel (ein älterer Worker), heißt das
+ * „keine", und das Release mit Disc bleibt gesperrt wie bisher.
+ */
+export type KandidatRelease = { releaseId: number; plattform: ScanPlattform; exemplare: number; ohneCode?: number }
 
 const rang = (p: ScanPlattform) => PLATTFORM_FOLGE.indexOf(p)
 
 /**
- * Das Release, auf das „Disc erfassen" zielt: eines ohne Disc, unter mehreren
- * das der neuesten Plattform. `null`, wenn auf jedem schon eine steht – dann
- * gibt es nichts zu erfassen, sondern nur die Aussage „steht schon im Regal".
+ * Steht an dem Release eine Disc, die keinen Code trägt (Nachtrag f2a)? Dann
+ * ist es trotz Disc wählbar: Zuordnen hängt den gescannten Code an diese
+ * Disc, eine zweite entsteht nicht. Von Hand erfasste Discs tragen oft keinen
+ * Code – manche Hüllen haben gar keinen, das ist kein Mangel.
+ */
+export const discOhneCode = (r: { exemplare: number; ohneCode?: number }): boolean => r.exemplare > 0 && (r.ohneCode ?? 0) >= r.exemplare
+
+/** Wählbar ist ein Release ohne Disc oder mit einer Disc ohne Code – je Release genau eine Disc. */
+export const waehlbar = (r: { exemplare: number; ohneCode?: number }): boolean => r.exemplare === 0 || discOhneCode(r)
+
+/**
+ * Das Release, auf das der Hauptknopf zielt. Zuerst eines mit einer Disc ohne
+ * Code (Nachtrag f2a): Wer eine Hülle scannt, deren Spiel schon als Disc ohne
+ * Code im Regal steht, hält meist genau diese Disc in der Hand (vom
+ * Nutzer bestätigt, nicht gemessen). Sonst eines ohne Disc, unter mehreren das der
+ * neuesten Plattform. `null`, wenn auf jedem schon eine Disc mit Code steht –
+ * dann gibt es nichts zu erfassen, sondern nur „steht schon im Regal".
  */
 export function hauptRelease(releases: readonly KandidatRelease[]): KandidatRelease | null {
-  const frei = releases.filter((r) => r.exemplare === 0)
+  const frei = releases.filter(waehlbar)
   if (frei.length === 0) return null
-  return [...frei].sort((a, b) => rang(a.plattform) - rang(b.plattform))[0]
+  return [...frei].sort((a, b) => Number(discOhneCode(b)) - Number(discOhneCode(a)) || rang(a.plattform) - rang(b.plattform))[0]
 }
 
 /**
  * Was „andere Plattform" anbietet: die übrigen Releases ohne Disc und jede
  * Plattform, die das Spiel noch nicht hat (das Release entsteht beim
  * Zuordnen, `releaseFuerPlattform`). Ein Release mit Disc steht nicht darin –
- * je Release genau eine Disc.
+ * je Release genau eine Disc –, außer die Disc trägt keinen Code (`waehlbar`).
  */
 export type PlattformWahl = { art: 'release'; releaseId: number; plattform: ScanPlattform } | { art: 'neu'; plattform: ScanPlattform }
 
 export function anderePlattformen(releases: readonly KandidatRelease[], haupt: KandidatRelease | null): PlattformWahl[] {
   const vorhanden: PlattformWahl[] = releases
-    .filter((r) => r.exemplare === 0 && r.releaseId !== haupt?.releaseId)
+    .filter((r) => waehlbar(r) && r.releaseId !== haupt?.releaseId)
     .sort((a, b) => rang(a.plattform) - rang(b.plattform))
     .map((r) => ({ art: 'release', releaseId: r.releaseId, plattform: r.plattform }))
   const neu: PlattformWahl[] = PLATTFORM_FOLGE.filter((p) => !releases.some((r) => r.plattform === p)).map((p) => ({ art: 'neu', plattform: p }))
@@ -149,9 +168,10 @@ export type Ziel = { releaseId: number } | { spielId: number; plattform: ScanPla
  * Ein gewähltes Spiel der Hülle – mit dem Ziel, auf das seine Disc kommt.
  * Ein Spiel, das erst angelegt wird (Ziel `igdbId`), hat noch keine Id; es
  * steht mit `-igdbId` darin (`neuesSpielId`), damit An- und Abwählen dieselbe
- * Regel behält.
+ * Regel behält. `codeAnDisc`: Am Ziel steht schon eine Disc ohne Code, sie
+ * bekommt den Code (Nachtrag f2a) – nur für die Beschriftung.
  */
-export type HuellenWahl = { spielId: number; titel: string; plattform: ScanPlattform; ziel: Ziel; releaseNeu: boolean }
+export type HuellenWahl = { spielId: number; titel: string; plattform: ScanPlattform; ziel: Ziel; releaseNeu: boolean; codeAnDisc?: boolean }
 
 /** Die Platzhalter-Id eines Spiels, das erst aus IGDB angelegt wird – negativ, keine echte Id ist es. */
 export const neuesSpielId = (igdbId: number) => -igdbId
@@ -161,17 +181,19 @@ export const HOECHSTENS_SPIELE = 6
 
 /**
  * Wohin die Disc eines Spiels auf einer Plattform kommt: an sein Release
- * dort, wenn es eines ohne Disc gibt, sonst an ein neues. `null`, wenn dort
- * schon eine Disc steht – je Release genau eine.
+ * dort, wenn es eines ohne Disc gibt, sonst an ein neues. Steht dort eine
+ * Disc ohne Code, bekommt sie den Code (Nachtrag f2a). `null`, wenn dort
+ * schon eine Disc mit Code steht – je Release genau eine.
  */
 export function zielAufPlattform(
   spielId: number,
   releases: readonly KandidatRelease[],
   plattform: ScanPlattform,
-): { ziel: Ziel; releaseNeu: boolean } | null {
+): { ziel: Ziel; releaseNeu: boolean; codeAnDisc?: boolean } | null {
   const r = releases.find((x) => x.plattform === plattform)
   if (!r) return { ziel: { spielId, plattform }, releaseNeu: true }
-  return r.exemplare > 0 ? null : { ziel: { releaseId: r.releaseId }, releaseNeu: false }
+  if (!waehlbar(r)) return null
+  return discOhneCode(r) ? { ziel: { releaseId: r.releaseId }, releaseNeu: false, codeAnDisc: true } : { ziel: { releaseId: r.releaseId }, releaseNeu: false }
 }
 
 /** Ein Spiel an- oder abwählen; dasselbe Spiel steht höchstens einmal darin, und die Grenze gilt. */
@@ -192,11 +214,13 @@ export function gleichesZiel(a: Ziel, b: Ziel): boolean {
  * Beschriftung des Hauptknopfs: „Disc erfassen · PS4" für ein Spiel,
  * „Disc für n Spiele erfassen" für eine Hülle – dort ohne Plattform: Mit ihr
  * bricht die Beschriftung bei 360 px um (gemessen am 28.11.2026), und die
- * Plattform steht an jedem gewählten Spiel darüber.
+ * Plattform steht an jedem gewählten Spiel darüber. Steht am einen Ziel schon
+ * eine Disc ohne Code: „Code an Disc hängen · PS4" (Nachtrag f2a); in einer
+ * gemischten Hülle bleibt die Beschriftung der Hülle.
  */
 export function hauptText(wahl: readonly HuellenWahl[]): { text: string; plattform: ScanPlattform | null } {
   if (wahl.length > 1) return { text: `Disc für ${wahl.length} Spiele erfassen`, plattform: null }
-  return { text: 'Disc erfassen', plattform: wahl[0]?.plattform ?? null }
+  return { text: wahl[0]?.codeAnDisc ? 'Code an Disc hängen' : 'Disc erfassen', plattform: wahl[0]?.plattform ?? null }
 }
 
 /** Die eine Plattform aller gewählten Spiele – `null`, wenn sie sich unterscheiden oder nichts gewählt ist. */
@@ -400,17 +424,36 @@ export function rahmenFuer(lage: KartenLage, blitz: Signal | null): Signal | nul
   }
 }
 
+// --- Nach dem Zuordnen (Nachtrag f2a) ------------------------------------------------
+
+/**
+ * Der Satz im Erfasst-Block: neue Discs, ein Code an einer Disc, die schon im
+ * Regal stand (Nachtrag f2a), oder beides in einer Hülle.
+ */
+export function erfasstText(discs: ReadonlyArray<{ codeNachgetragen?: boolean }>): string {
+  const n = discs.length
+  const code = discs.filter((d) => d.codeNachgetragen === true).length
+  if (code === 0) return n > 1 ? `Disc für ${n} Spiele erfasst.` : 'Disc erfasst.'
+  if (code === n) return n > 1 ? `Code an die ${n} Discs im Regal gehängt.` : 'Code an die Disc im Regal gehängt.'
+  return `Disc für ${n} Spiele erfasst – ${code === 1 ? 'eine stand schon im Regal und trägt jetzt den Code' : `${code} standen schon im Regal und tragen jetzt den Code`}.`
+}
+
+/** Was „Letzte Scans" zu einem Zug notiert: „Code ergänzt", wenn er nur Codes an Discs im Regal hängte, sonst „erfasst". */
+export function zugErgebnis(discs: ReadonlyArray<{ codeNachgetragen?: boolean }>): 'erfasst' | 'code' {
+  return discs.length > 0 && discs.every((d) => d.codeNachgetragen === true) ? 'code' : 'erfasst'
+}
+
 // --- Rückgängig ---------------------------------------------------------------------
 
 /** Ein Schreibzugriff des Rückwegs. `erwartet`: ein Status, der hier Erfolg heißt. */
 export type Schritt = {
-  methode: 'PATCH' | 'DELETE' | 'POST'
+  methode: 'PATCH' | 'DELETE' | 'POST' | 'PUT'
   pfad: string
   koerper?: Record<string, unknown>
   erwartet?: number
 }
 
-/** Eine Disc, die ein Zug angelegt hat – mit allem, was der Worker nebenbei schrieb. */
+/** Eine Disc, die ein Zug angelegt (oder mit Code versehen) hat – mit allem, was der Worker nebenbei schrieb. */
 export type ErfassteDisc = {
   exemplarId: number
   releaseId: number
@@ -422,6 +465,11 @@ export type ErfassteDisc = {
   spielNeu: boolean
   /** Das Release ist in diesem Zug entstanden („andere Plattform", „Release anhängen"). */
   releaseNeu: boolean
+  /**
+   * Die Disc stand schon und trug keinen Code; der Zug hat ihn angehängt
+   * (Nachtrag f2a). Rückgängig löscht sie dann nicht, sondern nimmt den Code zurück.
+   */
+  codeNachgetragen?: boolean
 }
 
 /**
@@ -436,7 +484,9 @@ export type Erfassung = {
   /**
    * Worauf der Code vorher zeigte (Fall 1 → „Ist ein anderes Spiel",
    * „+ weiteres Spiel dieser Hülle"): Zuordnen überschreibt das Mapping,
-   * Rückgängig muss es zurückbringen.
+   * Rückgängig muss es zurückbringen. `mitDisc` braucht der Rückweg seit
+   * Nachtrag f2a nicht mehr (`PUT /api/scan/:ean` setzt das Mapping auch an
+   * einem Release ohne Disc).
    */
   vorherMapping: { releaseId: number; mitDisc: boolean } | null
   /**
@@ -454,6 +504,8 @@ export type AntwortDisc = {
   releaseNeu?: boolean
   /** Das Spiel ist in diesem Zug aus IGDB entstanden (Nachtrag f1j). */
   spielNeu?: boolean
+  /** Die Disc stand schon, der Zug hat ihr den Code angehängt (Nachtrag f2a). */
+  codeNachgetragen?: boolean
   spiel: { spielId: number } | null
   absichtenErledigt: ReadonlyArray<{ id: number }>
 }
@@ -487,6 +539,7 @@ export function erfassungAus(
         physischStatusGesetzt: d.physischStatusGesetzt,
         spielNeu: d.spielNeu === true || (vorab?.spielNeu ?? false),
         releaseNeu: d.releaseNeu === true || (vorab?.releaseNeu ?? false),
+        ...(d.codeNachgetragen === true ? { codeNachgetragen: true } : {}),
       }
     }),
   }
@@ -499,40 +552,44 @@ export function erfassungAus(
  *
  * 1. **Erledigte Absichten wieder öffnen** – zuerst, damit ein Abbruch danach
  *    nie einen still erledigten Eintrag ohne Disc hinterlässt.
- * 2. **Discs löschen** (protokolliert je `exemplar_geloescht`).
+ * 2. **Discs löschen** (protokolliert je `exemplar_geloescht`) – eine Disc,
+ *    die schon stand und nur den Code bekam (Nachtrag f2a), bleibt: Ihr Code
+ *    geht zurück auf leer (`PATCH`, protokolliert als `exemplar_geaendert`).
  * 3. **Mapping**: Hat der Zug es stehen lassen (`mappingBlieb`), nichts.
- *    Zeigte der Code vorher auf ein Release außerhalb des Zugs
- *    mit Disc, zeigt er wieder dorthin – über dieselbe Route, die dafür 409
- *    antwortet und das Mapping trotzdem setzt (9.2). Zeigte er schon vorher
- *    auf das erste Release des Zugs, bleibt es. Sonst wird es gelöst.
+ *    Zeigte der Code schon vorher auf das erste Release des Zugs, bleibt es.
+ *    Zeigte er auf ein anderes Release, zeigt er wieder dorthin – über
+ *    `PUT /api/scan/:ean`, das nur das Mapping setzt (seit f2a; vorher das
+ *    Zuordnen mit erwartetem 409, das seitdem an einer Disc ohne Code den
+ *    Code anhängen würde). Gab es keines, wird es gelöst.
  * 4. **Was neu entstand, wieder weg**, je Disc: ein neues Spiel samt Release
  *    (`DELETE /api/games`, `spiel_geloescht`), sonst ein neues Release
  *    (`DELETE /api/releases`, `release_geloescht`), sonst die Disc-Fassung
  *    zurück auf „unbekannt", wenn das Erfassen sie gesetzt hat.
- *
- * Grenze: Zeigte der Code vorher auf ein Release **ohne** Disc, das nicht das
- * erste des Zugs ist, lässt sich das Mapping nicht wiederherstellen, ohne dort
- * eine Disc anzulegen – es wird gelöst, und ein erneuter Scan fragt neu.
- * `zieleOrdnen` stellt ein solches Release deshalb nach vorn.
  */
 export function scanZurueck(e: Erfassung): Schritt[] {
   const schritte: Schritt[] = e.discs.flatMap((d) =>
     d.absichtenErledigt.map((a): Schritt => ({ methode: 'PATCH', pfad: `/api/plans/${a.id}`, koerper: { status: 'offen' } })),
   )
-  for (const d of e.discs) schritte.push({ methode: 'DELETE', pfad: `/api/physical-copies/${d.exemplarId}` })
+  for (const d of e.discs) {
+    schritte.push(
+      d.codeNachgetragen
+        ? { methode: 'PATCH', pfad: `/api/physical-copies/${d.exemplarId}`, koerper: { ean: null } }
+        : { methode: 'DELETE', pfad: `/api/physical-copies/${d.exemplarId}` },
+    )
+  }
 
   const vorher = e.vorherMapping
   const jetzt = e.discs[0]?.releaseId ?? null
-  const imZug = (id: number) => e.discs.some((d) => d.releaseId === id)
   if (e.mappingBlieb) {
     // Angehängt: Das Mapping zeigt noch dorthin, wo es vorher stand.
-  } else if (vorher && !imZug(vorher.releaseId) && vorher.mitDisc) {
-    schritte.push({ methode: 'POST', pfad: `/api/scan/${e.ean}/assign`, koerper: { releaseId: vorher.releaseId }, erwartet: 409 })
-  } else if (!vorher || vorher.releaseId !== jetzt) {
+  } else if (!vorher) {
     schritte.push({ methode: 'DELETE', pfad: `/api/scan/${e.ean}` })
+  } else if (vorher.releaseId !== jetzt) {
+    schritte.push({ methode: 'PUT', pfad: `/api/scan/${e.ean}`, koerper: { releaseId: vorher.releaseId } })
   }
 
   for (const d of e.discs) {
+    if (d.codeNachgetragen) continue
     if (d.spielNeu && d.spielId !== null) {
       schritte.push({ methode: 'DELETE', pfad: `/api/games/${d.spielId}` })
     } else if (d.releaseNeu) {

@@ -42,7 +42,7 @@ Wenn eine Änderung sie verletzen würde, weise darauf hin, statt sie zu umgehen
 - **Eine Änderung an einer Auswahlregel erreicht nur, was danach frisch aufgelöst wird.** Wer eine korrigiert, sagt dazu, dass Altbestand sie nicht sieht, und baut einen Weg, sie zurückzunehmen.
 - **To-Do und Backlog sind mit `play_status` gekoppelt** (5.5) – jeder Schreibpfad läuft über `src/db/kopplung.ts`, der Sync nie. Wer einen neuen Weg auf eine der Listen oder zum Status baut, koppelt dort mit.
 - **Besitz erfassen erledigt Kauf und Wunsch** ohne Rückfrage (`absichtenErledigen`, `src/api/ownership.ts`, Abschnitt 5). Jeder neue Weg zu `physical_copy` oder `digital_entitlement` läuft dort durch.
-- **Je Release genau eine Disc:** Beide Wege fragen `hatExemplar` und antworten sonst `409`; der Scanner setzt das EAN-Mapping trotzdem. Das Schema erzwingt es nicht – ein Test hält die Regel.
+- **Je Release genau eine Disc:** Beide Wege fragen `hatExemplar` und antworten sonst `409`; der Scanner setzt das EAN-Mapping trotzdem. Trägt die vorhandene Disc keinen Code, hängt der Scanner den gescannten an sie, statt `409` zu antworten – „ohne Code" ist kein Mangel. Das Schema erzwingt es nicht – ein Test hält die Regel.
 - Ein Wunsch auf der Kaufliste ist eine **Kopie** (`origin='wunsch'`, der Wunsch bleibt offen) – die eine Stelle, an der ein Übergang kein Feld-Update ist.
 
 ### Jeder Schreibpfad protokolliert

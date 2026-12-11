@@ -23,9 +23,10 @@ import { liesJson } from "./validierung";
  * Stufe 17d nicht gespeichert (9.3).
  *
  * Zuordnen legt die Disc UND das Mapping an: Wer einen Code zuordnet, hat die
- * Disc in der Hand. Die Disc laeuft durch OwnershipRepository.addPhysicalCopy
+ * Disc in der Hand. Die Disc laeuft durch OwnershipRepository.exemplarAnweisungen
  * mit anlass 'scan' (Protokoll 8.5) und erledigt wie jedes Erfassen offene
- * Kauf- und Wunscheintraege (absichtenErledigen, Abschnitt 5).
+ * Kauf- und Wunscheintraege (absichtenErledigen, Abschnitt 5). Steht am
+ * Release schon eine Disc ohne Code, bekommt sie den Code (Nachtrag f2a).
  */
 
 function eanAus(roh: string): string | null {
@@ -192,6 +193,8 @@ export const scanRoutes = new Hono<AppEnv>()
 					releaseId: r.id,
 					plattform: r.platform,
 					exemplare: r.exemplare,
+					// Discs ohne Code (Nachtrag f2a): Das Release ist trotz Disc waehlbar.
+					ohneCode: r.ohne_code,
 				})),
 			});
 		}
@@ -217,18 +220,26 @@ export const scanRoutes = new Hono<AppEnv>()
 	 * Ablauf und was bei einem Fehler stillsteht:
 	 *
 	 * 1. Lage aller Ziele in einem Lese-Batch. Fehlt eines: 404. Steht an einem
-	 *    schon eine Disc (je Release genau eine, `hatExemplar`): 409 mit diesem
+	 *    schon eine Disc **mit** Code (je Release genau eine): 409 mit diesem
 	 *    Release, und es ist **nichts** geschrieben - bei einem einzigen Ziel
-	 *    ausser dem Mapping, wie bisher (der Code gehoert zu dem Release, und
-	 *    Rueckgaengig stellt so ein ueberschriebenes Mapping wieder her).
+	 *    ausser dem Mapping, wie bisher (der Code gehoert zu dem Release).
+	 *    Steht dort eine Disc **ohne** Code (Nachtrag f2a), ist das kein 409:
+	 *    Sie bekommt den Code, eine zweite Disc entsteht nicht.
 	 * 2. Seit Nachtrag f1j: Ziele `{igdbId, plattform}`, die die Sammlung
 	 *    noch nicht kennt, in EINER IGDB-Anfrage holen (nur die vier
 	 *    Plattformen). Fehlt der Zugang: 503, nichts geschrieben.
-	 * 3. Offene Absichten aller Releases in einem Lese-Batch.
+	 * 3. Offene Absichten der Releases, die eine neue Disc bekommen, in einem
+	 *    Lese-Batch - eine Disc, die schon stand, erledigt keinen Kauf und
+	 *    keinen Wunsch (der Besitz war erfasst); bekommen alle Ziele nur den
+	 *    Code, entfaellt der Aufruf.
 	 * 4. Ein Schreib-Batch: neue Spiele mit IGDB-Verknuepfung, neue Releases,
-	 *    Discs, erledigte Absichten, Mapping (`ScanRepository.huelleErfassen`,
-	 *    Ids vergeben aus der Lage). Scheitert er, ist nichts geschrieben.
+	 *    Discs oder Code an der Disc ohne Code, erledigte Absichten, Mapping
+	 *    (`ScanRepository.huelleErfassen`, Ids vergeben aus der Lage).
+	 *    Scheitert er, ist nichts geschrieben - auch kein Code an einer Disc.
 	 *    Mit `anhaengen: true` bleibt ein vorhandenes Mapping stehen.
+	 *
+	 * Die Antwort nennt je Disc `codeNachgetragen` - Rueckgaengig loescht eine
+	 * solche Disc nicht, sondern nimmt nur ihren Code zurueck (`scanZurueck`).
 	 */
 	.post("/:ean/assign", async (c) => {
 		const ean = eanAus(c.req.param("ean"));
@@ -275,8 +286,10 @@ export const scanRoutes = new Hono<AppEnv>()
 		// Huelle zweimal ueber den Leser gezogen. Bei einem Ziel wird das
 		// Mapping trotzdem gesetzt - der Code gehoert zu diesem Release, und
 		// beim naechsten Scan soll er sofort treffen. Bei mehreren bricht der
-		// ganze Zug ab, ohne etwas zu schreiben (Nachtrag f1h).
-		const belegt = lage.filter((l): l is ZielZeile => !("neu" in l) && l.disc === 1);
+		// ganze Zug ab, ohne etwas zu schreiben (Nachtrag f1h). Belegt ist ein
+		// Release nur mit einer Disc, die einen Code traegt: Eine Disc ohne
+		// Code bekommt ihn (Nachtrag f2a, Entscheidung des Nutzers vom 11.12.2026).
+		const belegt = lage.filter((l): l is ZielZeile => !("neu" in l) && l.disc === 1 && l.disc_ohne_code === null);
 		if (belegt.length > 0) {
 			const b = belegt[0];
 			// Beim Anhaengen bleibt das Mapping auch hier, wo es ist.
@@ -320,29 +333,52 @@ export const scanRoutes = new Hono<AppEnv>()
 		let releaseNaechste = naechste?.release ?? 0;
 		const neu: { releases: HuellenNeu["releases"][number][]; spiele: HuellenNeu["spiele"][number][] } = { releases: [], spiele: [] };
 		const heute = heuteIso();
-		const discs: Array<{ releaseId: number; gameId: number; titel: string; plattform: Plattform; bild: string | null; releaseNeu: boolean; spielNeu: boolean }> = [];
+		const discs: Array<{
+			releaseId: number;
+			gameId: number;
+			titel: string;
+			plattform: Plattform;
+			bild: string | null;
+			releaseNeu: boolean;
+			spielNeu: boolean;
+			/** Die Disc ohne Code, die den Code bekommt (Nachtrag f2a); null: Es entsteht eine neue. */
+			codeAn: number | null;
+		}> = [];
 		for (const l of lage) {
 			if ("neu" in l) {
 				const t = treffer.get(l.igdb_id)!;
 				const titel = anzeigeTitel(t.name);
 				const s = { id: spielId++, releaseId: releaseNaechste++, plattform: l.platform, titel, igdb: metadatenAus(t, heute) };
 				neu.spiele.push(s);
-				discs.push({ releaseId: s.releaseId, gameId: s.id, titel, plattform: l.platform, bild: t.coverUrl, releaseNeu: true, spielNeu: true });
+				discs.push({ releaseId: s.releaseId, gameId: s.id, titel, plattform: l.platform, bild: t.coverUrl, releaseNeu: true, spielNeu: true, codeAn: null });
 			} else if (l.release_id === null) {
 				const r = { id: releaseNaechste++, gameId: l.game_id, plattform: l.platform };
 				neu.releases.push(r);
-				discs.push({ releaseId: r.id, gameId: l.game_id, titel: l.title, plattform: l.platform, bild: l.cover_url, releaseNeu: true, spielNeu: false });
+				discs.push({ releaseId: r.id, gameId: l.game_id, titel: l.title, plattform: l.platform, bild: l.cover_url, releaseNeu: true, spielNeu: false, codeAn: null });
 			} else {
-				discs.push({ releaseId: l.release_id, gameId: l.game_id, titel: l.title, plattform: l.platform, bild: l.cover_url, releaseNeu: false, spielNeu: false });
+				discs.push({
+					releaseId: l.release_id,
+					gameId: l.game_id,
+					titel: l.title,
+					plattform: l.platform,
+					bild: l.cover_url,
+					releaseNeu: false,
+					spielNeu: false,
+					codeAn: l.disc_ohne_code,
+				});
 			}
 		}
 
-		const absichten = await absichtenFuerHuelle(c.var.repos, discs);
+		// Kauf und Wunsch erledigt nur eine neue Disc (Abschnitt 5) - an einer,
+		// die schon stand, war der Besitz erfasst.
+		const neueDiscs = discs.filter((d) => d.codeAn === null);
+		const gelesen = neueDiscs.length > 0 ? await absichtenFuerHuelle(c.var.repos, neueDiscs) : [];
+		const absichten = discs.map((d) => (d.codeAn === null ? gelesen[neueDiscs.indexOf(d)] : { erledigen: [], aufListe: false }));
 		let angelegt: Awaited<ReturnType<typeof c.var.repos.scan.huelleErfassen>>;
 		try {
 			angelegt = await c.var.repos.scan.huelleErfassen(
 				ean,
-				discs.map((d, i) => ({ releaseId: d.releaseId, erledigen: absichten[i].erledigen })),
+				discs.map((d, i) => (d.codeAn === null ? { releaseId: d.releaseId, erledigen: absichten[i].erledigen } : { releaseId: d.releaseId, codeAn: d.codeAn })),
 				discs[0].releaseId,
 				neu,
 				anhaengen,
@@ -358,6 +394,12 @@ export const scanRoutes = new Hono<AppEnv>()
 			physischStatusGesetzt: angelegt[i].physischStatusGesetzt,
 			releaseNeu: d.releaseNeu,
 			spielNeu: d.spielNeu,
+			// Die Disc stand schon und bekam den Code (Nachtrag f2a) - Rueckgaengig
+			// nimmt nur den Code zurueck und loescht sie nie. Nach der Lage, nicht
+			// nach `meta.changes`: Haette sie zwischen Lage und Batch einen Code
+			// bekommen (ein Nutzer, Millisekunden), darf Rueckgaengig sie erst recht
+			// nicht loeschen.
+			codeNachgetragen: d.codeAn !== null,
 			spiel: { spielId: d.gameId, titel: d.titel, plattform: d.plattform },
 			bild: d.bild,
 			absichtenErledigt: absichten[i].erledigen.map((e) => ({ id: e.id, art: e.kind, titel: e.titel })),
@@ -378,6 +420,25 @@ export const scanRoutes = new Hono<AppEnv>()
 			},
 			201,
 		);
+	})
+
+	/**
+	 * Nur das Mapping setzen, ohne Disc (Nachtrag f2a) - fuer Rueckgaengig im
+	 * Scanner, das ein ueberschriebenes Mapping zurueckbringt. Bis f2a lief das
+	 * ueber das Zuordnen, das an einem Release mit Disc 409 antwortete und das
+	 * Mapping trotzdem setzte; traegt die Disc dort keinen Code, haengte es ihn
+	 * seit f2a an - Rueckgaengig haette etwas geschrieben, das vorher nicht da war.
+	 */
+	.put("/:ean", async (c) => {
+		const ean = eanAus(c.req.param("ean"));
+		if (!ean) return c.json({ fehler: "Ungültige EAN." }, 400);
+		const k = await liesJson(c);
+		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
+		const releaseId = Number(k.releaseId);
+		if (!Number.isInteger(releaseId) || releaseId <= 0) return c.json({ fehler: "Feld 'releaseId' ist ungültig." }, 400);
+		if (!(await c.var.repos.scan.releaseKopf(releaseId))) return c.json({ fehler: "Release nicht gefunden." }, 404);
+		await c.var.repos.scan.zuordnen(ean, releaseId, "manuell");
+		return c.json({ ean, releaseId });
 	})
 
 	.delete("/:ean", async (c) => {

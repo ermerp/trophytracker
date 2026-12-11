@@ -734,6 +734,8 @@ describe("GET /api/igdb/bundle/:id/inhalt (Nachtrag f1i)", () => {
 
 	it("nennt die Spiele der Sammlung im Bundle mit Releases und Discs - eine IGDB-Anfrage", async () => {
 		await sammlung();
+		// Eine Disc ohne Code (Nachtrag f2a): Der Scanner bietet das Release trotz Disc an.
+		await env.DB.prepare("INSERT INTO physical_copy (release_id) SELECT id FROM release WHERE game_id = 2 AND platform = 'PSVITA'").run();
 		const { client, aufrufe } = fakeIgdb([inhalt]);
 		const antwort = await holen(client);
 		expect(antwort.status).toBe(200);
@@ -742,11 +744,11 @@ describe("GET /api/igdb/bundle/:id/inhalt (Nachtrag f1i)", () => {
 		expect(body.imBundle).toBe(3);
 		expect(body.spiele.map((s: any) => s.spielId)).toEqual([1, 4, 2]);
 		expect(body.spiele[0]).toMatchObject({ titel: "Fabelreich", bild: "https://bild/1.jpg", igdbId: 7101 });
-		expect(body.spiele[0].releases).toEqual([{ releaseId: expect.any(Number), plattform: "PS3", exemplare: 0 }]);
+		expect(body.spiele[0].releases).toEqual([{ releaseId: expect.any(Number), plattform: "PS3", exemplare: 0, ohneCode: 0 }]);
 		expect(body.spiele[1].releases).toEqual([]);
-		expect(body.spiele[2].releases.map((r: any) => [r.plattform, r.exemplare])).toEqual([
-			["PS3", 1],
-			["PSVITA", 0],
+		expect(body.spiele[2].releases.map((r: any) => [r.plattform, r.exemplare, r.ohneCode])).toEqual([
+			["PS3", 1, 0],
+			["PSVITA", 1, 1],
 		]);
 		// Ein Spiel ausserhalb des Bundles kommt nicht vor.
 		expect(body.spiele.some((s: any) => s.spielId === 3)).toBe(false);
@@ -795,7 +797,7 @@ describe("GET /api/igdb/bundle/:id/inhalt (Nachtrag f1i)", () => {
 				jahr: null,
 				typ: "Hauptspiel",
 				plattformen: ["PS4"],
-				gleichnamig: { spielId: 3, titel: "Anderes Spiel", bild: null, igdbId: 9999, releases: [{ releaseId: expect.any(Number), plattform: "PS4", exemplare: 0 }] },
+				gleichnamig: { spielId: 3, titel: "Anderes Spiel", bild: null, igdbId: 9999, releases: [{ releaseId: expect.any(Number), plattform: "PS4", exemplare: 0, ohneCode: 0 }] },
 			},
 			{
 				igdbId: 7104,
