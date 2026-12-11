@@ -54,6 +54,18 @@ describe("Die Fassungen einer Concept-Seite", () => {
 		expect(f?.probeversionen).toBe(1);
 	});
 
+	it("blendet einen Soundtrack aus, zaehlt ihn aber nicht als Probeversion (20j-g)", () => {
+		const ost = "EP9999-PPSA99001_00-ERFUNDENOST00000";
+		const f = fassungen(
+			fassungsSeite("1", [
+				{ id: PS5_GRUND, name: "Nebelwald" },
+				{ id: ost, name: "Nebelwald: Original-Soundtrack" },
+			]),
+		);
+		expect(ids(f)).toEqual([PS5_GRUND]);
+		expect(f?.probeversionen).toBe(0);
+	});
+
 	it("stellt das Grundspiel vorn, auch wenn eine Edition gerade billiger ist", () => {
 		// Ohne die Regel saesse die Deluxe vorn: Ihr GRUNDpreis ist niedriger
 		// als der des Grundspiels - nur die Grundspiel-Regel kann das umdrehen.

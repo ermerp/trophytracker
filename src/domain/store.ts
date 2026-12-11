@@ -302,7 +302,8 @@ export function plattformenSammeln(daten: unknown, ziel: Map<string, readonly st
  *
  * Vor allen drei Stufen fallen die Probespiele heraus (`PROBE_WOERTER`,
  * 20j-b) - "verwandt" allein haelt eine Demo nicht auf, deren Name den
- * Spieltitel enthaelt.
+ * Spieltitel enthaelt - und ebenso die Beigaben wie ein Soundtrack
+ * (`BEIGABE_WOERTER`, 20j-g).
  *
  * Alles andere bleibt ungefragt. Lieber "unbekannt" als der Preis eines
  * fremden Produkts - dieselbe Linie wie beim Titelabgleich in 7.3.
@@ -338,11 +339,37 @@ export function plattformenSammeln(daten: unknown, ziel: Map<string, readonly st
  */
 export const PROBE_WOERTER = ["demo", "trial", "testversion", "probeversion", "beta", "prologue", "prolog"] as const;
 
-const PROBE_MUSTER = new RegExp(`(?<![\\p{L}\\p{N}])(${PROBE_WOERTER.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+/**
+ * Woerter, an denen eine Beigabe zum Spiel zu erkennen ist - kein Spiel,
+ * also nie der Preis (Nachtrag 20j-g). Dieselbe Regel wie bei
+ * `PROBE_WOERTER` (ganzes Wort, ausser der Spieltitel traegt es), aber eine
+ * eigene Liste: Ein Soundtrack ist kein Probespiel, und die Fassungsliste
+ * zaehlt nur die Probespiele als ausgeblendet.
+ *
+ * Anlass (11.12.2026): Der Store-Lauf hing an RESOGUN (PS4) das Produkt
+ * "RESOGUN™: Original-Soundtrack" - das Spiel selbst wird nicht mehr
+ * verkauft, und der Rueckfall "verwandt" nahm den Soundtrack, weil der
+ * Spieltitel in seinem Namen steckt. Unter 331 Produktnamen der Produktion
+ * der einzige Soundtrack; kein anderer Name traegt "soundtrack" oder "ost"
+ * als ganzes Wort (nur in Wortteilen wie Ghost, Frostpunk, Lost Judgment).
+ * Ein Buendel "Spiel + Soundtrack" fiele ebenso heraus - unter den 331
+ * keines.
+ */
+export const BEIGABE_WOERTER = ["soundtrack", "ost"] as const;
+
+/** Ganzes Wort: weder Buchstabe noch Ziffer davor oder danach - "Original-Soundtrack" ja, "Ghost" nein. */
+const wortMuster = (woerter: readonly string[]) =>
+	new RegExp(`(?<![\\p{L}\\p{N}])(${woerter.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+
+const PROBE_MUSTER = wortMuster(PROBE_WOERTER);
+const BEIGABE_MUSTER = wortMuster(BEIGABE_WOERTER);
+
+const merkmale = (name: string, muster: RegExp): Set<string> =>
+	new Set([...name.matchAll(muster)].map((m) => m[1]!.toLowerCase()));
 
 /** Die Probe-Woerter eines Namens, klein geschrieben. */
 export function probeMerkmale(name: string): Set<string> {
-	return new Set([...name.matchAll(PROBE_MUSTER)].map((m) => m[1]!.toLowerCase()));
+	return merkmale(name, PROBE_MUSTER);
 }
 
 /**
@@ -399,14 +426,31 @@ export function aufPlattform(produktId: string, plattform: Plattform, plattforme
 	return (PLATTFORM_PRAEFIX[plattform] ?? []).some((pre) => produktId.includes(`-${pre}`));
 }
 
+const wortFilter = (spielTitel: string, muster: RegExp): ((p: ProduktRoh) => boolean) => {
+	const imTitel = merkmale(spielTitel, muster);
+	return (p) => p.name !== null && [...merkmale(p.name, muster)].some((w) => !imTitel.has(w));
+};
+
 /**
  * Ist das ein Probespiel? Ein Wort aus `PROBE_WOERTER` im Namen, das der
- * Spieltitel nicht selbst traegt (20j-b). Fuer die Produktwahl und die
- * Fassungsliste (20j-c) dieselbe Regel.
+ * Spieltitel nicht selbst traegt (20j-b). Allein zum Zaehlen der
+ * ausgeblendeten Probeversionen - ausgeschlossen wird ueber
+ * `ausschlussFilter`.
  */
 export function probeFilter(spielTitel: string): (p: ProduktRoh) => boolean {
-	const titelMerkmale = probeMerkmale(spielTitel);
-	return (p) => p.name !== null && [...probeMerkmale(p.name)].some((w) => !titelMerkmale.has(w));
+	return wortFilter(spielTitel, PROBE_MUSTER);
+}
+
+/**
+ * Faellt das Produkt vor jeder Wahl heraus? Ein Probespiel (`PROBE_WOERTER`,
+ * 20j-b) oder eine Beigabe (`BEIGABE_WOERTER`, 20j-g), jeweils ausser der
+ * Spieltitel traegt das Wort selbst. Fuer die Produktwahl und die
+ * Fassungsliste (20j-c) dieselbe Regel.
+ */
+export function ausschlussFilter(spielTitel: string): (p: ProduktRoh) => boolean {
+	const istProbe = wortFilter(spielTitel, PROBE_MUSTER);
+	const istBeigabe = wortFilter(spielTitel, BEIGABE_MUSTER);
+	return (p) => istProbe(p) || istBeigabe(p);
 }
 
 export function produktReihe(
@@ -415,10 +459,10 @@ export function produktReihe(
 	plattform: Plattform,
 	standardId: string | null,
 ): ProduktRoh[] {
-	// Probespiele raus, bevor gruppiert wird - es sei denn, der Titel traegt
-	// dasselbe Merkmal (20j-b).
-	const istProbe = probeFilter(spielTitel);
-	const kandidaten = produkte.filter((p) => aufPlattform(p.id, plattform, p.plattformen) && !istProbe(p));
+	// Probespiele (20j-b) und Beigaben (20j-g) raus, bevor gruppiert wird -
+	// es sei denn, der Titel traegt dasselbe Wort.
+	const raus = ausschlussFilter(spielTitel);
+	const kandidaten = produkte.filter((p) => aufPlattform(p.id, plattform, p.plattformen) && !raus(p));
 	const schluessel = vergleichsSchluessel(spielTitel);
 	const gleich = kandidaten.filter((p) => p.name !== null && vergleichsSchluessel(p.name) === schluessel);
 	const verwandt = (p: ProduktRoh) => {
@@ -600,7 +644,11 @@ export type StoreFassung = {
 
 export type StoreFassungen = {
 	fassungen: StoreFassung[];
-	/** Wie viele Probespiele der Plattform ausgeblendet sind (`PROBE_WOERTER`). */
+	/**
+	 * Wie viele Probespiele der Plattform ausgeblendet sind (`PROBE_WOERTER`).
+	 * Beigaben (`BEIGABE_WOERTER`, 20j-g) fehlen in der Liste ebenso, zaehlen
+	 * hier aber nicht mit - die Oberflaeche sagt "Probeversionen".
+	 */
 	probeversionen: number;
 };
 
@@ -626,12 +674,15 @@ export class FassungsSammler {
 	/** Nur die Kaufknoepfe aller Bloecke, als ein zusammengefuehrter Cache - fuer `ctasAus`. */
 	private readonly knoepfe: CacheRoh = {};
 	private readonly istProbe: (p: ProduktRoh) => boolean;
+	/** Probespiele und Beigaben - was die Liste nicht zeigt (20j-g). */
+	private readonly raus: (p: ProduktRoh) => boolean;
 
 	constructor(
 		private readonly spielTitel: string,
 		private readonly plattform: Plattform,
 	) {
 		this.istProbe = probeFilter(spielTitel);
+		this.raus = ausschlussFilter(spielTitel);
 	}
 
 	aufnehmen(daten: unknown): void {
@@ -677,7 +728,7 @@ export class FassungsSammler {
 
 	/**
 	 * Ist alles da? Der Concept-Block ist gesehen, und jede Fassung der
-	 * Plattform - ohne Probespiele - hat einen Kaufpreis. Eine Fassung ohne
+	 * Plattform - ohne Probespiele und Beigaben - hat einen Kaufpreis. Eine Fassung ohne
 	 * Kaufknopf (ein reines PS-Plus-Produkt) haelt den Leser bis zum
 	 * Seitenende oder zur Lesegrenze auf; das ist der seltene Fall.
 	 *
@@ -691,7 +742,7 @@ export class FassungsSammler {
 		const produkte = this.produkte();
 		if (!produkte.every((p) => this.plattformen.has(p.id))) return false;
 		return produkte
-			.filter((p) => aufPlattform(p.id, this.plattform, p.plattformen) && !this.istProbe(p))
+			.filter((p) => aufPlattform(p.id, this.plattform, p.plattformen) && !this.raus(p))
 			.every((p) => this.kaufpreis(p.id) !== null);
 	}
 
@@ -708,9 +759,9 @@ export class FassungsSammler {
 	fassungen(): StoreFassungen | null {
 		if (this.concept === null) return null;
 		const eigene = this.produkte().filter((p) => aufPlattform(p.id, this.plattform, p.plattformen));
-		const ohneProbe = eigene.filter((p) => !this.istProbe(p));
+		const gezeigt = eigene.filter((p) => !this.raus(p));
 		const grundId = produktReihe(this.produkte(), this.spielTitel, this.plattform, this.concept.standardId)[0]?.id ?? null;
-		const fassungen = ohneProbe.map(
+		const fassungen = gezeigt.map(
 			(p): StoreFassung => ({
 				produktId: p.id,
 				name: p.name,
@@ -725,7 +776,7 @@ export class FassungsSammler {
 		fassungen.sort(
 			(a, b) => rang(a) - rang(b) || grund(a) - grund(b) || (a.name ?? "").localeCompare(b.name ?? "", "de"),
 		);
-		return { fassungen, probeversionen: eigene.length - ohneProbe.length };
+		return { fassungen, probeversionen: eigene.filter((p) => this.istProbe(p)).length };
 	}
 }
 

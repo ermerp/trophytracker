@@ -190,6 +190,28 @@ describe("Die Wahl des Produkts auf einer Concept-Seite", () => {
 		expect(reihe([{ id, name: "Trials Rising Gold Edition" }], "Trials Rising", "PS4")).toEqual([id]);
 	});
 
+	it("nimmt keinen Soundtrack, wenn das Spiel selbst fehlt - auch nicht als Sonys Standard (20j-g)", () => {
+		// Der Fall vom 11.12.2026, mit erfundenem Namen: Das Spiel wird nicht
+		// mehr verkauft, uebrig ist sein Soundtrack, und der Rueckfall
+		// "verwandt" nahm ihn, weil der Spieltitel in seinem Namen steckt.
+		const ost = "EP9999-CUSA99003_00-NEBELFEUEROST001";
+		expect(reihe([{ id: ost, name: "NEBELFEUER™: Original-Soundtrack" }], "Nebelfeuer", "PS4")).toEqual([]);
+		expect(reihe([{ id: ost, name: "NEBELFEUER™: Original-Soundtrack" }], "Nebelfeuer", "PS4", ost)).toEqual([]);
+		expect(reihe([{ id: ost, name: "Nebelfeuer OST" }], "Nebelfeuer", "PS4")).toEqual([]);
+		expect(reihe([{ id: ost, name: "Nebelfeuer (Soundtrack)" }], "Nebelfeuer", "PS4")).toEqual([]);
+	});
+
+	it("verwechselt bei Beigaben keine Wortteile und laesst ein Spiel mit 'Soundtrack' im Titel zu (20j-g)", () => {
+		const id = "EP9999-CUSA99004_00-ERFUNDENSPIEL000";
+		// "ost" steckt in Ghost, Frost, Lost - kein ganzes Wort. Der Wortteil
+		// steht nur im Produktnamen, sonst griffe schon die Titel-Ausnahme.
+		expect(reihe([{ id, name: "Nebelfeuer: Ghost Edition" }], "Nebelfeuer", "PS4")).toEqual([id]);
+		expect(reihe([{ id, name: "Nebelfeuer - Frostbite Edition" }], "Nebelfeuer", "PS4")).toEqual([id]);
+		expect(reihe([{ id, name: "Nebelfeuer: Lost Tales" }], "Nebelfeuer", "PS4")).toEqual([id]);
+		// Traegt der Spieltitel das Wort selbst, ist es kein Ausschluss.
+		expect(reihe([{ id, name: "Soundtrack Racer™" }], "Soundtrack Racer", "PS4")).toEqual([id]);
+	});
+
 	describe("Grundspiel bevorzugen (20j-b, Entscheidung des Nutzers vom 04.12.2026)", () => {
 		it("zaehlt eine Plattformangabe im Namen nicht mit - Atomic Heart", () => {
 			// "(PS4 & PS5)" machte den Schluessel zu "atomic heart ps4": Das
