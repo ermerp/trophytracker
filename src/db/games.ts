@@ -145,6 +145,8 @@ export type ReleaseZeile = {
 	/** null = keine Zeile. Wird so ausgegeben, nicht als 'nicht_gespielt' verkleidet. */
 	play_status: PlayStatus | null;
 	exemplare: number;
+	/** Discs ohne Code (Nachtrag f2a) - der Scanner haengt einen gescannten Code daran. */
+	ohne_code: number;
 	/** Kommagetrennte Quellen, z. B. "kauf,plus" - oder null. */
 	digital: string | null;
 };
@@ -253,6 +255,14 @@ export type ReleaseFelder = {
 export const SPIELE_NACH_IGDB_HOECHSTENS = 90;
 
 /**
+ * Discs ohne Code an einem Release (Nachtrag f2a): Der Scanner bietet ein
+ * Release, dessen Discs alle keinen Code tragen, zum Zuordnen an - die Disc
+ * bekommt dann den gescannten Code. Eine Unterabfrage ueber
+ * idx_physical_copy_release, neben `exemplare`.
+ */
+export const OHNE_CODE = "(SELECT COUNT(*) - COUNT(p.ean) FROM physical_copy p WHERE p.release_id = r.id) AS ohne_code";
+
+/**
  * Spiele der Sammlung mit ihren Releases und der Zahl der Exemplare je
  * Release, nach IGDB-Id - fuer den Inhalt eines Bundles im Scanner
  * (Nachtrag f1i). Je Id ein Lookup ueber `idx_game_igdb`, je Spiel die
@@ -263,7 +273,8 @@ export const SPIELE_NACH_IGDB_HOECHSTENS = 90;
  */
 export const spieleNachIgdbSql = (n: number) =>
 	"SELECT g.id AS game_id, g.title, g.cover_url, g.igdb_id, r.id AS release_id, r.platform, " +
-	"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare " +
+	"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare, " +
+	`${OHNE_CODE} ` +
 	"FROM game g LEFT JOIN release r ON r.game_id = g.id " +
 	`WHERE g.igdb_id IN (${Array.from({ length: n }, () => "?").join(",")}) ` +
 	"ORDER BY g.sort_title, g.id, r.id";
@@ -277,7 +288,8 @@ export const spieleNachIgdbSql = (n: number) =>
  */
 export const spieleNachTitelSql = (n: number) =>
 	"SELECT g.id AS game_id, g.title, g.cover_url, g.igdb_id, g.sort_title, r.id AS release_id, r.platform, " +
-	"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare " +
+	"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare, " +
+	`${OHNE_CODE} ` +
 	"FROM game g LEFT JOIN release r ON r.game_id = g.id " +
 	`WHERE g.sort_title IN (${Array.from({ length: n }, () => "?").join(",")}) ` +
 	"ORDER BY g.sort_title, g.id, r.id";
@@ -290,6 +302,8 @@ export type SpielNachIgdbZeile = {
 	release_id: number | null;
 	platform: Plattform | null;
 	exemplare: number;
+	/** Discs ohne Code (Nachtrag f2a). */
+	ohne_code: number;
 };
 
 /** Ein Release zu einem Titelschluessel; `hatKauf`/`kaufNicht` nur mit `mitKauf` (18k-b, f1o). */
@@ -956,6 +970,7 @@ aeenliste haengt
 				        t.progress_pct, t.defined_platinum, t.earned_platinum, t.last_played_at,
 				        ps.status AS play_status,
 				        (SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare,
+				        ${OHNE_CODE},
 				        (SELECT GROUP_CONCAT(d.source || ':' || d.herkunft) FROM digital_entitlement d WHERE d.release_id = r.id) AS digital
 				 FROM release r LEFT JOIN trophy_progress t ON t.release_id = r.id
 				 LEFT JOIN play_status ps ON ps.release_id = r.id
@@ -1145,15 +1160,16 @@ aeenliste haengt
 	 */
 	async releasesFuerScan(
 		gameId: number,
-	): Promise<Array<{ id: number; platform: string; cover_url: string | null; exemplare: number }>> {
+	): Promise<Array<{ id: number; platform: string; cover_url: string | null; exemplare: number; ohne_code: number }>> {
 		const { results } = await this.db
 			.prepare(
 				"SELECT r.id, r.platform, g.cover_url, " +
-					"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare " +
+					"(SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare, " +
+					`${OHNE_CODE} ` +
 					"FROM release r JOIN game g ON g.id = r.game_id WHERE r.game_id = ? ORDER BY r.id",
 			)
 			.bind(gameId)
-			.all<{ id: number; platform: string; cover_url: string | null; exemplare: number }>();
+			.all<{ id: number; platform: string; cover_url: string | null; exemplare: number; ohne_code: number }>();
 		return results;
 	}
 

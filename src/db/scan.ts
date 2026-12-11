@@ -21,14 +21,25 @@ export const HUELLE_SQL =
 	"ORDER BY ist_mapping DESC, g.sort_title, r.platform";
 
 /**
+ * Die Disc ohne Code an einem Release (Nachtrag f2a): ihre Id, wenn dort
+ * Discs stehen und keine einen Code traegt, sonst NULL - ohne Disc auch
+ * NULL (MIN ueber keine Zeile). Eine Unterabfrage ueber
+ * idx_physical_copy_release; `release` ist der Ausdruck fuer die Release-Id.
+ */
+const discOhneCode = (release: string) =>
+	`(SELECT CASE WHEN COUNT(p.ean) = 0 THEN MIN(p.id) END FROM physical_copy p WHERE p.release_id = ${release}) AS disc_ohne_code`;
+
+/**
  * Lage der Ziele eines Zuordnens, bevor etwas geschrieben wird (Nachtrag
- * f1h): je Release Spiel, Titel und ob schon eine Disc steht. Ueber den
+ * f1h): je Release Spiel, Titel, ob schon eine Disc steht und - seit
+ * Nachtrag f2a - welche Disc dort keinen Code traegt. Ueber den
  * Primaerschluessel und idx_physical_copy_release. Exportiert fuer
  * `test/lesekosten.spec.ts`.
  */
 export const zielReleasesSql = (n: number) =>
 	"SELECT r.id AS release_id, r.game_id, g.title, r.platform, g.cover_url, " +
-	"EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = r.id) AS disc " +
+	"EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = r.id) AS disc, " +
+	`${discOhneCode("r.id")} ` +
 	`FROM release r JOIN game g ON g.id = r.game_id WHERE r.id IN (${Array.from({ length: n }, () => "?").join(",")})`;
 
 /**
@@ -41,7 +52,8 @@ export const ZIEL_SPIEL_SQL =
 	"SELECT g.id AS game_id, g.title, g.cover_url, " +
 	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1) AS release_id, " +
 	"EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = " +
-	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)) AS disc " +
+	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)) AS disc, " +
+	`${discOhneCode("(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)")} ` +
 	"FROM game g WHERE g.id = ?1";
 
 /**
@@ -54,7 +66,8 @@ export const ZIEL_IGDB_SQL =
 	"SELECT g.id AS game_id, g.title, g.cover_url, " +
 	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1) AS release_id, " +
 	"EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = " +
-	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)) AS disc " +
+	"(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)) AS disc, " +
+	`${discOhneCode("(SELECT r.id FROM release r WHERE r.game_id = g.id AND r.platform = ?2 AND r.edition IS NULL AND r.region IS NULL ORDER BY r.id LIMIT 1)")} ` +
 	"FROM game g WHERE g.igdb_id = ?1 ORDER BY g.id LIMIT 1";
 
 /**
@@ -71,7 +84,8 @@ export const NAECHSTE_IDS_SQL =
 /**
  * Mehr Anweisungen schickt ein Zuordnen nicht in einen Batch: D1 dokumentiert
  * 50 Abfragen je Aufruf auf dem Free Tier (CLAUDE.md). Ein neues Spiel aus
- * IGDB kostet mit seiner Disc elf, ein vorhandenes Release vier.
+ * IGDB kostet mit seiner Disc elf, ein vorhandenes Release vier, ein Code
+ * an einer Disc ohne Code zwei (Nachtrag f2a).
  */
 export const HOECHSTENS_ANWEISUNGEN = 50;
 
@@ -98,6 +112,8 @@ export type ZielZeile = {
 	platform: Plattform;
 	cover_url: string | null;
 	disc: number;
+	/** Die Disc des Release, die keinen Code traegt (Nachtrag f2a) - null: keine Disc oder eine mit Code. */
+	disc_ohne_code: number | null;
 };
 
 /** Ein Ziel "IGDB-Eintrag", den die Sammlung noch nicht kennt - das Spiel entsteht beim Zuordnen (Nachtrag f1j). */
@@ -108,8 +124,12 @@ export type ZielEingabe =
 	| { spielId: number; plattform: Plattform }
 	| { igdbId: number; plattform: Plattform };
 
-/** Eine Disc, die `huelleErfassen` anlegt, mit den Absichten, die sie erledigt. */
-export type HuellenDisc = { releaseId: number; erledigen: readonly PlanKurz[] };
+/**
+ * Eine Disc eines Zugs: entweder eine, die `huelleErfassen` anlegt, mit den
+ * Absichten, die sie erledigt - oder (Nachtrag f2a) eine, die schon steht und
+ * keinen Code traegt (`codeAn`: ihre Id); sie bekommt den Code, sonst nichts.
+ */
+export type HuellenDisc = { releaseId: number; erledigen: readonly PlanKurz[] } | { releaseId: number; codeAn: number };
 
 /**
  * Was ein Zug ausser den Discs anlegt (Nachtrag f1j), mit vergebenen Ids
@@ -244,15 +264,21 @@ export class ScanRepository {
 	 * 2. je neues Release an einem vorhandenen Spiel das Release und
 	 *    `release_angelegt` (wie `releaseFuerPlattform`, Detail `scan`);
 	 * 3. je Release die Disc mit Code und Protokoll (`exemplarAnweisungen`,
-	 *    mit Disc-Fassung `unbekannt -> ja`);
-	 * 4. je Release das Erledigen seiner Kauf- und Wunscheintraege mit Ereignis;
+	 *    mit Disc-Fassung `unbekannt -> ja`) - oder, steht dort schon eine
+	 *    Disc ohne Code (Nachtrag f2a), deren Ereignis und der Code an ihr
+	 *    (`codeAnhaengenAnweisungen`, nur solange sie keinen traegt);
+	 * 4. je neue Disc das Erledigen ihrer Kauf- und Wunscheintraege mit
+	 *    Ereignis - eine Disc, die schon stand, erledigt nichts: Ihr Besitz
+	 *    war schon erfasst;
 	 * 5. das Mapping auf `mappingRelease` - mit `mappingBehalten` nur, wenn der
 	 *    Code noch keines hat (`ON CONFLICT DO NOTHING`, "+ weiteres Spiel
 	 *    dieser Huelle", Nachtrag f1j).
 	 *
 	 * Ein Batch ist eine Transaktion: Scheitert eine Anweisung, entsteht
 	 * nichts davon - kein Spiel ohne Disc, keine Disc ohne ihre erledigten
-	 * Absichten, kein Mapping ohne Disc. Bis f1i legte die Route ein fehlendes
+	 * Absichten, kein Mapping ohne Disc, kein nachgetragener Code ohne die
+	 * uebrigen Discs des Zugs. Hat eine Disc zwischen Lage und Batch einen
+	 * Code bekommen, schreibt nur ihr Schritt nichts (`codeNachgetragen: false`). Bis f1i legte die Route ein fehlendes
 	 * Release vorher an; es blieb nach einem Fehlschlag ohne Disc stehen.
 	 * Braeuchte der Zug mehr als `HOECHSTENS_ANWEISUNGEN`, wird nichts
 	 * geschickt (`ZuVieleAnweisungen`).
@@ -263,7 +289,7 @@ export class ScanRepository {
 		mappingRelease: number,
 		neu: HuellenNeu = { releases: [], spiele: [] },
 		mappingBehalten = false,
-	): Promise<Array<{ releaseId: number; id: number; physischStatusGesetzt: boolean; erledigt: number }>> {
+	): Promise<Array<{ releaseId: number; id: number; physischStatusGesetzt: boolean; erledigt: number; codeNachgetragen: boolean }>> {
 		const anweisungen: D1PreparedStatement[] = [];
 		for (const s of neu.spiele) {
 			anweisungen.push(
@@ -282,11 +308,13 @@ export class ScanRepository {
 		const ab: number[] = [];
 		for (const d of discs) {
 			ab.push(anweisungen.length);
-			anweisungen.push(...this.ownership.exemplarAnweisungen(d.releaseId, { ean }, "scan"));
+			anweisungen.push(
+				...("codeAn" in d ? this.ownership.codeAnhaengenAnweisungen(d.codeAn, ean) : this.ownership.exemplarAnweisungen(d.releaseId, { ean }, "scan")),
+			);
 		}
 		const erledigtAb: Array<{ ab: number; n: number }> = [];
 		for (const d of discs) {
-			const a = this.plan.erledigenAnweisungen(d.erledigen, "besitz");
+			const a = "codeAn" in d ? [] : this.plan.erledigenAnweisungen(d.erledigen, "besitz");
 			erledigtAb.push({ ab: anweisungen.length, n: a.length / 2 });
 			anweisungen.push(...a);
 		}
@@ -298,7 +326,11 @@ export class ScanRepository {
 			// Nur die UPDATEs zaehlen (jede zweite Anweisung), nicht die Protokollzeilen.
 			let erledigt = 0;
 			for (let j = 0; j < e.n; j++) erledigt += ergebnisse[e.ab + 2 * j + 1].meta.changes ?? 0;
-			return { releaseId: d.releaseId, ...exemplarErgebnis(ergebnisse, ab[i]), erledigt };
+			// Code an einer Disc, die schon stand: nur das UPDATE zaehlt (Index 1), nicht das Ereignis davor.
+			if ("codeAn" in d) {
+				return { releaseId: d.releaseId, id: d.codeAn, physischStatusGesetzt: false, erledigt, codeNachgetragen: (ergebnisse[ab[i] + 1].meta.changes ?? 0) > 0 };
+			}
+			return { releaseId: d.releaseId, ...exemplarErgebnis(ergebnisse, ab[i]), erledigt, codeNachgetragen: false };
 		});
 	}
 

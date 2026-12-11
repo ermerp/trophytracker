@@ -164,6 +164,8 @@ function releaseAntwort(r: ReleaseZeile) {
 		zuletztGespielt: r.last_played_at,
 		status: r.play_status,
 		exemplare: r.exemplare,
+		// Discs ohne Code (Nachtrag f2a) - der Scanner bietet das Release trotz Disc an.
+		ohneCode: r.ohne_code,
 		// "kauf:psn,plus:nutzer" - die Herkunft entscheidet, ob die Oberflaeche
 		// ein Loeschkreuz anbietet (7.7, Stufe 18c).
 		digital: r.digital

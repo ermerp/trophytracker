@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { PLATTFORMEN, anfrage, type Plattform } from './api'
 import { PlattformChip } from './SpielTeile'
 import { Zeichen } from './Symbole'
-import { gleichesZiel, type HuellenWahl } from './scanner'
+import { discOhneCode, gleichesZiel, waehlbar, type HuellenWahl } from './scanner'
 
 /**
  * Einen Barcode einem Spiel der Sammlung zuordnen (Stufe 3 der Kette,
@@ -12,7 +12,9 @@ import { gleichesZiel, type HuellenWahl } from './scanner'
  * Seit Nachtrag f1g nur noch die Suche – das Anlegen eines neuen Spiels hat
  * im Scanner seine eigene Karte (Fall 3), und „Überspringen" ist das Kreuz
  * der Karte. Je Spiel ein Knopf je Release (mit Disc gesperrt: je Release
- * genau eine) und „andere Plattform" für Releases, die es noch nicht gibt.
+ * genau eine – außer die Disc trägt keinen Code, dann bekommt sie den
+ * gescannten, Nachtrag f2a) und „andere Plattform" für Releases, die es noch
+ * nicht gibt.
  *
  * Seit Nachtrag f1h **wählt** ein Tipp, statt sofort zuzuordnen: Eine
  * Collection-Disc enthält mehrere Spiele, die in der Sammlung einzeln stehen,
@@ -25,7 +27,8 @@ import { gleichesZiel, type HuellenWahl } from './scanner'
  * sucht weitere Spiele dazu, und die Wahl bleibt.
  */
 
-type SuchRelease = { id: number; plattform: Plattform; exemplare: number; digital: string[] }
+/** `ohneCode`: Discs ohne Code (Nachtrag f2a); fehlt bei einem älteren Worker. */
+type SuchRelease = { id: number; plattform: Plattform; exemplare: number; ohneCode?: number; digital: string[] }
 export type SuchSpiel = { id: number; titel: string; bild: string | null; releases: SuchRelease[] }
 
 export const istPlattform = (w: string | null | undefined): w is Plattform =>
@@ -116,22 +119,37 @@ export function ScanAuswahl({
                 <span className="scan-wahl-knoepfe">
                   {s.releases.map((r) => {
                     const an = gewaehlt(s.id, { releaseId: r.id })
+                    const ohneCode = discOhneCode(r)
+                    const gesperrt = !waehlbar(r)
                     return (
                       <button
                         key={r.id}
                         type="button"
                         className={an ? 'knopf gewaehlt' : 'knopf'}
                         aria-pressed={an}
-                        disabled={laeuft || r.exemplare > 0}
-                        title={r.exemplare > 0 ? 'Steht schon im Regal' : `Für diese Hülle wählen (${r.plattform})`}
-                        aria-label={r.exemplare > 0 ? `${r.plattform}: schon im Regal` : `${s.titel} (${r.plattform}) für diese Hülle wählen`}
+                        disabled={laeuft || gesperrt}
+                        title={gesperrt ? 'Steht schon im Regal' : ohneCode ? `Disc im Regal ohne Code – sie bekommt diesen (${r.plattform})` : `Für diese Hülle wählen (${r.plattform})`}
+                        aria-label={
+                          gesperrt
+                            ? `${r.plattform}: schon im Regal`
+                            : ohneCode
+                              ? `${s.titel} (${r.plattform}): Code an die Disc im Regal hängen`
+                              : `${s.titel} (${r.plattform}) für diese Hülle wählen`
+                        }
                         onClick={() =>
-                          onUmschalten({ spielId: s.id, titel: s.titel, plattform: r.plattform, ziel: { releaseId: r.id }, releaseNeu: false })
+                          onUmschalten({
+                            spielId: s.id,
+                            titel: s.titel,
+                            plattform: r.plattform,
+                            ziel: { releaseId: r.id },
+                            releaseNeu: false,
+                            ...(ohneCode ? { codeAnDisc: true } : {}),
+                          })
                         }
                       >
                         {an && <Zeichen name="haken" groesse={14} />}
                         <PlattformChip plattform={r.plattform} />
-                        {r.exemplare > 0 && ' im Regal'}
+                        {gesperrt ? ' im Regal' : ohneCode ? ' ohne Code' : null}
                       </button>
                     )
                   })}

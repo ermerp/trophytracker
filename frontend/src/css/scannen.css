@@ -668,7 +668,8 @@ button.scan-wahl.gewaehlt,
   color: var(--text-leise);
 }
 
-.scan-ergebnis.erfasst {
+.scan-ergebnis.erfasst,
+.scan-ergebnis.code {
   color: var(--scan-erfasst);
 }
 

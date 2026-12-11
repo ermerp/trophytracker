@@ -15,7 +15,8 @@
  * Liste – ein kaputter Speicher darf den Scanner nie lahmlegen.
  */
 
-export type ScanErgebnis = 'erfasst' | 'regal' | 'abgebrochen' | 'zurueckgenommen'
+/** `code`: Der Zug hängte den Code an eine Disc im Regal, die keinen trug (Nachtrag f2a). */
+export type ScanErgebnis = 'erfasst' | 'code' | 'regal' | 'abgebrochen' | 'zurueckgenommen'
 
 export type ScanEintrag = {
   /** Eindeutig je Eintrag – derselbe Code kann mehrmals in der Liste stehen. */
@@ -35,6 +36,7 @@ export const GRENZE = 50
 
 export const ERGEBNIS_TEXT: Readonly<Record<ScanErgebnis, string>> = {
   erfasst: 'erfasst',
+  code: 'Code ergänzt',
   regal: 'im Regal',
   abgebrochen: 'abgebrochen',
   zurueckgenommen: 'zurückgenommen',
@@ -92,7 +94,7 @@ export function aendern(
 }
 
 /**
- * Rückgängig macht aus „erfasst" ein „zurückgenommen". War das Spiel in
+ * Rückgängig macht aus „erfasst" (oder „Code ergänzt") ein „zurückgenommen". War das Spiel in
  * diesem Zug erst entstanden, ist es danach weg – der Eintrag verliert dann
  * seinen Link, sonst öffnete ein Tipp ein gelöschtes Spiel.
  */

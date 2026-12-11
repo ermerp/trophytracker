@@ -244,7 +244,8 @@ describe("POST /api/scan/:ean/assign mit mehreren Zielen (Nachtrag f1h)", () => 
 
 	it("ein Ziel als Liste verhaelt sich wie der Einzelkoerper - auch beim 409 mit Mapping", async () => {
 		await release(1);
-		await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (1)").run();
+		// Eine Disc MIT Code - eine ohne bekaeme den gescannten (Nachtrag f2a).
+		await env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (1, '4000000000006')").run();
 		const a = await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 1 }] });
 		expect(a.status).toBe(409);
 		expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
@@ -575,6 +576,215 @@ describe("POST /api/scan/:ean/assign mit IGDB-Zielen und Anhaengen (Nachtrag f1j
 			expect((await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }] })).status).toBe(201);
 			expect(await mappings()).toEqual([{ ean: EAN, release_id: 2, source: "manuell" }]);
 		});
+	});
+});
+
+/**
+ * Code an eine Disc ohne Code (Nachtrag f2a, Entscheidung des Nutzers vom
+ * 11.12.2026): Steht am Ziel schon eine Disc, die keinen Code traegt, bekommt
+ * sie den gescannten - keine zweite Disc, kein 409. Eine Disc mit Code bleibt
+ * ein 409 wie bisher.
+ */
+describe("POST /api/scan/:ean/assign an eine Disc ohne Code (Nachtrag f2a)", () => {
+	const ANDERER = "4000000000006";
+	const discs = () => env.DB.prepare("SELECT id, release_id, ean FROM physical_copy ORDER BY id").all().then((x) => x.results);
+	const discOhneCode = (r: number) => env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?) RETURNING id").bind(r).first<{ id: number }>();
+	const eintrag = (kind: string, ziel: { release?: number; game?: number }) =>
+		env.DB.prepare("INSERT INTO plan_entry (kind, release_id, game_id, origin, status) VALUES (?, ?, ?, 'manuell', 'offen') RETURNING id")
+			.bind(kind, ziel.release ?? null, ziel.game ?? null)
+			.first<{ id: number }>();
+	/** Jede Tabelle, die der Zug beruehrt, ausser dem Protokoll. */
+	const zustand = async () => {
+		const alle = (sql: string) => env.DB.prepare(sql).all().then((r) => r.results);
+		return {
+			release: await alle("SELECT id, game_id, platform, physical_release_status, physical_source FROM release ORDER BY id"),
+			physical_copy: await alle("SELECT id, release_id, ean FROM physical_copy ORDER BY id"),
+			ean_mapping: await alle("SELECT ean, release_id, source FROM ean_mapping ORDER BY ean"),
+			plan_entry: await alle("SELECT id, kind, release_id, status FROM plan_entry ORDER BY id"),
+		};
+	};
+	async function zurueck(ean: string, antwort: any, vorherMapping: { releaseId: number; mitDisc: boolean } | null) {
+		for (const schritt of scanZurueck(erfassungAus(ean, antwort.discs, null, vorherMapping))) {
+			const r = await SELF.fetch(`${B}${schritt.pfad}`, {
+				method: schritt.methode,
+				headers: { "content-type": "application/json" },
+				body: schritt.koerper ? JSON.stringify(schritt.koerper) : undefined,
+			});
+			expect([200, 201], `${schritt.methode} ${schritt.pfad}`).toContain(r.status);
+		}
+	}
+
+	it("haengt den Code an die Disc - keine zweite Disc, Mapping, Ereignis, keine Absicht erledigt, Disc-Fassung unberuehrt", async () => {
+		const r = await release(1, "PS4");
+		const d = await discOhneCode(r);
+		// Die Fassung bewusst 'unbekannt': Der Schritt fasst sie nicht an.
+		await env.DB.prepare("UPDATE release SET physical_release_status = 'unbekannt' WHERE id = ?").bind(r).run();
+		const wunsch = await eintrag("wunsch", { game: 1 });
+		const kauf = await eintrag("kauf", { release: r });
+
+		const a = await sende("POST", `/api/scan/${EAN}/assign`, { releaseId: r });
+		expect(a.status).toBe(201);
+		const antwort = (await a.json()) as any;
+		expect(antwort).toMatchObject({ id: d!.id, releaseId: r, physischStatusGesetzt: false, absichtenErledigt: [] });
+		expect(antwort.discs).toEqual([
+			expect.objectContaining({ id: d!.id, releaseId: r, codeNachgetragen: true, releaseNeu: false, spielNeu: false, absichtenErledigt: [] }),
+		]);
+
+		expect(await discs()).toEqual([{ id: d!.id, release_id: r, ean: EAN }]);
+		expect(await mappings()).toEqual([{ ean: EAN, release_id: r, source: "manuell" }]);
+		expect(await env.DB.prepare("SELECT physical_release_status FROM release WHERE id = ?").bind(r).first()).toEqual({ physical_release_status: "unbekannt" });
+		expect(await env.DB.prepare("SELECT id, status FROM plan_entry ORDER BY id").all().then((x) => x.results)).toEqual([
+			{ id: wunsch!.id, status: "offen" },
+			{ id: kauf!.id, status: "offen" },
+		]);
+		const ereignisse = await env.DB.prepare("SELECT source, release_id, kind, field, old_value, new_value, detail FROM game_event").all().then((x) => x.results);
+		expect(ereignisse).toEqual([
+			{ source: "nutzer", release_id: r, kind: "exemplar_geaendert", field: "ean", old_value: null, new_value: EAN, detail: "scan" },
+		]);
+		const texte = ((await hole("/api/games/1/events")).ereignisse as Array<{ text: string }>).map((e) => e.text);
+		expect(texte).toContain(`Disc – EAN: leer → ${EAN} (per Barcode)`);
+	});
+
+	it("eine Disc mit Code bleibt ein 409 - auch wenn daneben eine ohne Code steht", async () => {
+		const r = await release(1);
+		await env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (?, ?)").bind(r, ANDERER).run();
+		expect((await sende("POST", `/api/scan/${EAN}/assign`, { releaseId: r })).status).toBe(409);
+		await discOhneCode(r);
+		const vorher = await discs();
+		expect((await sende("POST", `/api/scan/${EAN2}/assign`, { releaseId: r })).status).toBe(409);
+		expect(await discs()).toEqual(vorher);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM game_event").first()).toEqual({ n: 0 });
+	});
+
+	it("auch ueber spielId + plattform: das vorhandene Release mit Disc ohne Code bekommt den Code", async () => {
+		await release(1, "PS3");
+		const d = await discOhneCode(1);
+		const a = await sende("POST", `/api/scan/${EAN}/assign`, { spielId: 1, plattform: "PS3" });
+		expect(a.status).toBe(201);
+		expect(((await a.json()) as any).discs[0]).toMatchObject({ id: d!.id, codeNachgetragen: true });
+		expect(await discs()).toEqual([{ id: d!.id, release_id: 1, ean: EAN }]);
+	});
+
+	it("Huelle: neue Disc und Code an der Disc ohne Code in EINEM Schreib-Batch; Absichten nur fuer die neue", async () => {
+		await release(1, "PS3");
+		await release(2, "PS3");
+		await release(3, "PS4"); // ohne PS3-Release
+		const d = await discOhneCode(1);
+		const kauf1 = await eintrag("kauf", { release: 1 });
+		const wunsch2 = await eintrag("wunsch", { game: 2 });
+		const { db, batches } = batchProtokoll(env.DB);
+		const app = createApp(
+			() => erstellePsnClient(fakeFetch([]).fetch),
+			() => fakeIgdb([[]], { zugang: null }).client,
+		);
+		const a = await app.request(
+			`/api/scan/${EAN}/assign`,
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ ziele: [{ releaseId: 1 }, { releaseId: 2 }, { spielId: 3, plattform: "PS3" }] }),
+			},
+			{ ...env, DB: db },
+		);
+		expect(a.status).toBe(201);
+		const antwort = (await a.json()) as any;
+		expect(antwort.discs.map((x: any) => [x.releaseId === 1 ? "r1" : x.releaseId === 2 ? "r2" : "neu", x.codeNachgetragen, x.releaseNeu, x.absichtenErledigt.map((e: any) => e.id)])).toEqual([
+			["r1", true, false, []],
+			["r2", false, false, [wunsch2!.id]],
+			["neu", false, true, []],
+		]);
+		expect(antwort.discs[0].id).toBe(d!.id);
+
+		const alle = (await discs()) as Array<{ id: number; release_id: number; ean: string }>;
+		expect(alle).toHaveLength(3);
+		expect(alle.every((x) => x.ean === EAN)).toBe(true);
+		expect(alle.filter((x) => x.release_id === 1)).toEqual([{ id: d!.id, release_id: 1, ean: EAN }]);
+		expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+		expect(await env.DB.prepare("SELECT status FROM plan_entry WHERE id = ?").bind(kauf1!.id).first()).toEqual({ status: "offen" });
+		expect(await env.DB.prepare("SELECT status FROM plan_entry WHERE id = ?").bind(wunsch2!.id).first()).toEqual({ status: "erledigt" });
+
+		const schreibend = batches.filter((b) => b.some((sql) => /^(INSERT|UPDATE|DELETE)/.test(sql)));
+		expect(schreibend).toHaveLength(1);
+		const b = schreibend[0];
+		expect(b.filter((sql) => sql.startsWith("INSERT INTO physical_copy"))).toHaveLength(2);
+		expect(b.filter((sql) => sql.startsWith("UPDATE physical_copy SET ean"))).toHaveLength(1);
+		// Das Ereignis des Codes steht VOR seinem UPDATE (dieselbe Bedingung, alter Wert noch da).
+		const ereignis = b.findIndex((sql) => sql.includes("'exemplar_geaendert', 'ean'"));
+		expect(ereignis).toBeGreaterThanOrEqual(0);
+		expect(ereignis).toBeLessThan(b.findIndex((sql) => sql.startsWith("UPDATE physical_copy SET ean")));
+		expect(einzelnGeschrieben(db)).toEqual([]);
+	});
+
+	it("Huelle mit einem Ziel, dessen Disc einen Code traegt: 409, nichts geschrieben - auch kein Code an der Disc ohne Code", async () => {
+		await release(1, "PS3");
+		await release(2, "PS3");
+		await discOhneCode(1);
+		await env.DB.prepare("INSERT INTO physical_copy (release_id, ean) VALUES (2, ?)").bind(ANDERER).run();
+		const vorher = await zustand();
+		const a = await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 1 }, { releaseId: 2 }] });
+		expect(a.status).toBe(409);
+		expect(await a.json()).toMatchObject({ releaseId: 2, belegt: [2] });
+		expect(await zustand()).toEqual(vorher);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM game_event").first()).toEqual({ n: 0 });
+	});
+
+	it("Rueckgaengig stellt den Stand vorher her: Code leer, Disc bleibt, neue Disc weg, Mapping zurueck", async () => {
+		await release(1, "PS3");
+		await release(2, "PS3");
+		await release(3, "PS4");
+		await discOhneCode(1);
+		await eintrag("wunsch", { game: 2 });
+		// Der Code zeigte vorher auf ein anderes Release mit Disc ohne Code -
+		// Rueckgaengig darf dort keinen Code anhaengen (PUT statt Zuordnen).
+		await discOhneCode(3);
+		await env.DB.prepare("INSERT INTO ean_mapping (ean, release_id) VALUES (?, 3)").bind(EAN).run();
+		const vorher = await zustand();
+
+		const a = await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 1 }, { releaseId: 2 }] });
+		expect(a.status).toBe(201);
+		expect(await zustand()).not.toEqual(vorher);
+		await zurueck(EAN, await a.json(), { releaseId: 3, mitDisc: true });
+		expect(await zustand()).toEqual(vorher);
+		// Die Disc ist dieselbe Zeile wie vorher, nicht geloescht und neu angelegt.
+		const texte = ((await hole("/api/games/1/events")).ereignisse as Array<{ text: string }>).map((e) => e.text);
+		expect(texte).toContain(`Disc – EAN: ${EAN} → leer`);
+		expect(texte.some((t) => t.startsWith("Disc entfernt"))).toBe(false);
+	});
+
+	it("anhaengen: der Code kommt an die Disc ohne Code, das Mapping bleibt", async () => {
+		await release(1, "PS3");
+		await release(2, "PS3");
+		expect((await sende("POST", `/api/scan/${EAN}/assign`, { releaseId: 1 })).status).toBe(201);
+		const d = await discOhneCode(2);
+		const a = await sende("POST", `/api/scan/${EAN}/assign`, { ziele: [{ releaseId: 2 }], anhaengen: true });
+		expect(a.status).toBe(201);
+		expect(await mappings()).toEqual([{ ean: EAN, release_id: 1, source: "manuell" }]);
+		expect(await env.DB.prepare("SELECT ean FROM physical_copy WHERE id = ?").bind(d!.id).first()).toEqual({ ean: EAN });
+	});
+});
+
+describe("PUT /api/scan/:ean - nur das Mapping (Nachtrag f2a)", () => {
+	const setze = (ean: string, koerper: unknown) =>
+		SELF.fetch(`${B}/api/scan/${ean}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) });
+
+	it("setzt oder ueberschreibt das Mapping und legt keine Disc an", async () => {
+		await release(1);
+		await release(2);
+		await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (2)").run();
+		expect((await setze(EAN, { releaseId: 1 })).status).toBe(200);
+		expect((await setze(EAN, { releaseId: 2 })).status).toBe(200);
+		expect(await mappings()).toEqual([{ ean: EAN, release_id: 2, source: "manuell" }]);
+		// Die Disc ohne Code bekommt dabei keinen.
+		expect(await env.DB.prepare("SELECT release_id, ean FROM physical_copy ORDER BY id").all().then((x) => x.results)).toEqual([{ release_id: 2, ean: null }]);
+	});
+
+	it("prueft EAN, Koerper und Release", async () => {
+		await release(1);
+		expect((await setze("12", { releaseId: 1 })).status).toBe(400);
+		expect((await setze(EAN, {})).status).toBe(400);
+		expect((await setze(EAN, { releaseId: "x" })).status).toBe(400);
+		expect((await setze(EAN, { releaseId: 99 })).status).toBe(404);
+		expect(await mappings()).toEqual([]);
 	});
 });
 

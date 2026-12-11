@@ -263,7 +263,8 @@ export function beschreibeEreignis(e: Ereignis): string {
 		case "exemplar_angelegt":
 			return mitAnlass(e.new_value ? `Disc erfasst, Zustand ${e.new_value}` : "Disc erfasst", e.detail);
 		case "exemplar_geaendert":
-			return `Disc – ${wert(e.field, EXEMPLAR_FELD)}: ${uebergang(e)}`;
+			// Anlass `scan` (Nachtrag f2a): der Scanner hat den Code an eine Disc ohne Code gehaengt.
+			return mitAnlass(`Disc – ${wert(e.field, EXEMPLAR_FELD)}: ${uebergang(e)}`, e.detail);
 		case "exemplar_geloescht":
 			return mitDetail("Disc entfernt", e.detail);
 		case "berechtigung_angelegt":

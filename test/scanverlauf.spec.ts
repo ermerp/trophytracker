@@ -46,6 +46,11 @@ describe("lesen", () => {
 		expect(lesen(roh).map((e) => e.id)).toEqual(["a", "c"]);
 	});
 
+	it("kennt seit Nachtrag f2a das Ergebnis 'code' (Code an eine Disc im Regal gehaengt)", () => {
+		expect(lesen(JSON.stringify([eintrag("a", { ergebnis: "code", spielId: 5 })]))[0].ergebnis).toBe("code");
+		expect(zuruecknehmen([eintrag("a", { ergebnis: "code", spielId: 5 })], "a", false)[0]).toMatchObject({ ergebnis: "zurueckgenommen", spielId: 5 });
+	});
+
 	it("falsch getypte Nebenfelder werden null statt die Zeile zu verwerfen", () => {
 		const roh = JSON.stringify([{ ...eintrag("a"), spielId: "5", titel: 3, plattform: ["PS4"], bild: {} }]);
 		expect(lesen(roh)[0]).toMatchObject({ spielId: null, titel: null, plattform: null, bild: null });
