@@ -124,3 +124,41 @@
   Stunden 09.12. 15–17 UTC (48 612 / 107 807 / 130 687), Deploy und Prüfung von f1r (Merge 17:04 UTC): Laut
   Stichprobe (`d1QueriesAdaptiveGroups`) Statuszählung und Plattformtabelle des Dashboards, die Lücken-Liste
   (`v_luecken`, „Disc unklar") und die Backlog-Kandidaten – Nutzung der App, keine einzelne große Abfrage.
+
+#### Nacht zum 11.12.2026
+
+60 Cron-Aufrufe, alle ok, 10 Standorte, ein Leerlauf über 10 ms. Ausgewertet am 11.12.2026 um 11:00 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 11.12. | 11 (5–16), 6 / 2 (n = 11) | **19 (DEN)**, `spitze`, 25 Spiele | 4 / 4 | 18 329 / 25 204 |
+
+- **Vier Aufrufe über 15 ms:** Sync 00:10 (DEN, 16, Abruf) und 00:45 (DEN, 16, Normalisierung), Spielzeit 00:55
+  (DEN, 19, mit Anmeldung; Vornächte in DEN 17 und 21) und **Trophäen 01:00 (OTP, 19)** – die bisher teuerste
+  Trophäenliste (69 Trophäen, 3 Gruppen; Vornächte 7–11 ms für 55 Trophäen in einer Gruppe). Über 10 ms außerdem
+  Sync 00:00 (AMS, 12, mit Anmeldung), 00:25 (OTP, 11), 00:30 (HKG, 12), 00:40 (ORD, 15) und Trophäen 01:10 (ORD,
+  12, 84 Trophäen, 5 Gruppen). Arbeitende Aufrufe (n = 19): **Median 10, P90 19** – Budget verfehlt, deutlicher
+  als in den Vornächten (10.12.: Median 7), weil drei Trophäenlisten eingereiht waren. **Keine Optimierung**
+  (Entscheidung des Nutzers vom 06.12.: erst nach der Disc-Messung um den 16.12.).
+- **Leerlauf über 10 ms:** 01:20 DEN 12 (PSN); DEN-Leerlauf sonst 2–10.
+- **Sync:** fertig 00:50, 432 Titel, **3 eingereiht** – daher drei Trophäen-Aufrufe (01:00–01:10). Level 6 (ORD).
+- **Wartung:** `jahre` 5 (FRA), `spielzeit_zuordnen` 7 (61 geprüft, 0 zugeordnet), `igdb_physisch` 4 (1 angefragt,
+  0 gesetzt), kein `igdb_auffrischen`; Leerlauf 1–9 ms.
+- **Anmeldung:** zwei `refresh` (00:00, 00:55). Frist **16.12. 01:45 UTC**.
+- **Preisläufe vom 10.12.:** Gebrauchtpreise 06:36 (9:52 min) und 07:39 (30 s), Store 06:49 (5:22 min) und 07:48 –
+  **Verspätung 16 h 01 bis 17 h 19**, wieder mehr als am Vortag (14 h 09 bis 14 h 52); alle nach dem Ende der
+  Cron-Fenster (Stunde 06: 30 657 Zeilen).
+- `rows_read_24h` am 11.12. um 11:00 UTC **2 063 769**, `rows_written_24h` 6 237 – über einer Million, aber ohne
+  Befund: Die Stunden ab 10.12. 11 UTC ergeben die Summe genau, und davon entfallen **1 983 996 auf 10.12. 11–21 UTC**
+  (Stunden 11/12/14/16/20: 347 510 / 351 696 / 226 167 / 495 643 / 322 188) – die Sitzungen des 10.12. mit neun
+  Merges (20j-f bis f1z), ihren Produktionsprüfungen und der Arbeit des Nutzers in der App (Block B, Umzug).
+  Nacht und Preisläufe zusammen rund 80 000.
+
+**Store-Lauf vom 10.12.** (Start 11.12. 06:49 UTC, der erste nach den 141 Entscheidungen aus Block B, [16-4-pruefbericht.md](16-4-pruefbericht.md)):
+
+- **388 geprüft** in 39 Portionen, **295 s**, 366 Anfragen (09.12.: 325 in 308 s) – erwartet waren 371 Ziele;
+  die 17 mehr sind nicht aufgeschlüsselt. 304 mit Preis, 84 ohne, **47 neu zugeordnet** (erwartet aus Block B:
+  42 PS4/PS5 ohne Store-Zuordnung), 0 übersprungen, 0 offen, 0 Preisalarme, 0 entfallen.
+- **Keine Warnung `store_leer`:** `/api/betrieb/warnungen` am 11.12. um 11:00 UTC leer.
+- **„Store nachtragen" (`/api/sync/store/offen`): 3 offen, alle PS4**, 3 als „nicht im Store" vermerkt – im
+  Prüfbericht vor Block B 0 offen. Abarbeiten in `/store-nachtragen` ist Sache des Nutzers.
