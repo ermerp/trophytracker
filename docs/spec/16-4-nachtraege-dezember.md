@@ -111,12 +111,16 @@ Zwei Entscheidungen des Nutzers vom 07.12.2026 ([entscheidungen.md](../entscheid
 
 **Anlass** (ein Fall am 07.12.2026): Ein nur über PS Plus besessener, nie gespielter Release fiel seit f1e-b wegen seines offenen Wunsches aus den Kandidaten; nach dem Verwerfen stand er in der Glocke. **Regel** (Entscheidung des Nutzers vom 07.12.2026, steht in 5.4): Ein verworfener Wunsch am selben Release nimmt ihn heraus, solange `nur_plus` gilt; Disc oder Kauf machen ihn wieder zum Kandidaten. Nur `BACKLOG_KANDIDATEN`, keine Migration. **Lesekosten** (Testbestand um 5 Plus- und 5 Disc-Releases mit verworfenem Wunsch erweitert): Route 2 364 Zeilen, ohne f1q 2 359, vorher im alten Bestand 2 339 (Grenzen 3 000/3 200 unverändert).
 
-#### f2a – Code an eine Disc ohne Code hängen (gebaut am 11.12.2026, Branch `stufe-f2a-code-an-disc`)
+#### f2a – Code an eine Disc ohne Code hängen (**deployt am 11.12.2026**, Merge `5721f72`)
 
 **Anlass:** Der Scanner sperrte ein Release mit Disc („steht schon im Regal"), auch wenn die Disc keinen Code trug; am 10.12.2026 musste der Nutzer bei der Doppelbox aus f1x eine Disc löschen und neu scannen. Am 10.12.2026 trugen 11 Discs keinen Code, 5 davon seit dem Scanner (28.11.); am 11.12.2026 von 126 Discs 9, davon 6 laut Nutzer ohne Code auf der Hülle, 3 könnten einen bekommen; keine davon hatte ein Mapping (lesend gezählt). **„Ohne Code" ist ein legitimer Zustand** – keine Warnung, keine Liste. **Entscheidung** (11.12.2026): nur der Scanner-Weg (Variante A), kein Eintippen von Hand.
 
 **Gebaut:** Regel und Ablauf in [9](09-barcode.md) („Je Release genau eine Disc") und [9.1](09-1-scanner-am-handy.md) (Rückgängig, Letzte Scans). Schreibpfad `codeAnhaengenAnweisungen` (`src/db/ownership.ts`) in `huelleErfassen`, die Lage nennt `disc_ohne_code` im selben Lese-Batch. Lesekosten im Testbestand (126 Discs, 9 ohne Code): Zuordnen an eine Disc ohne Code 2 Aufrufe / 13 Zeilen, gemischte Hülle 3 / 30, `PUT /api/scan/:ean` 2 / 4; `ohneCode` kostet je Release mit Disc zwei Zeilen – Sammlungsseite 2 438 → 2 538, Bundle-Inhalt mit 50 Ids 402 → 502, Titel-Lookup mit 50 Schlüsseln 351 → 551.
 
-**Offen:** Ein Mapping, das auf ein Release mit Disc ohne Code zeigt (heute keines), zeigt in Fall 1 „steht schon im Regal" und bietet das Anhängen nicht an. Dass die Disc ohne Code beim Vorschlag vor der neuesten Plattform ohne Disc steht, hat der Nutzer am 11.12.2026 bestätigt; die Lockerung der Lesekosten-Grenzen (Bundle-Inhalt und Titel-Lookup, 10 → 12 Zeilen je Id) ebenso, statt eines Index auf `physical_copy(release_id, ean)`.
+**Bestätigt** (11.12.2026): Die Disc ohne Code steht beim Vorschlag vor der neuesten Plattform ohne Disc; die Lesekosten-Grenzen für Bundle-Inhalt und Titel-Lookup sind gelockert (10 → 12 Zeilen je Id) statt eines Index auf `physical_copy(release_id, ean)`.
+
+**In der Produktion** (11.12.2026, Lauf 48778927107): `ohneCode` an allen Releases von `/api/games`, `PUT /api/scan/:ean` antwortet. Der Nutzer hat die drei Hüllen mit Code gescannt: drei Ereignisse `exemplar_geaendert` (Feld `ean`, per Barcode), drei neue Mappings, danach 6 von 126 Discs ohne Code – alle ohne Code auf der Hülle. Ein falsch gelesener Code, abgebrochen, hinterließ nichts.
+
+**Offen:** Ein Mapping, das auf ein Release mit Disc ohne Code zeigt (heute keines), zeigt in Fall 1 „steht schon im Regal" und bietet das Anhängen nicht an.
 
 Die Durchsicht der Wünsche vom 07.12.2026 und die kleinen offenen Punkte stehen in [16-4-offen-dezember.md](16-4-offen-dezember.md).
