@@ -1323,6 +1323,11 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		// Trophaeenfortschritt und 'am_spielen'; Kandidaten sind die Releases ohne
 		// Liste und 20 der 40 zusaetzlichen (10 haben einen offenen Wunsch, 5
 		// Spielzeit, 5 nur PS Plus mit verworfenem Wunsch).
+		// Nachtrag f2g: Die 40 zusaetzlichen sind je ein zweites Release der
+		// Spiele ohne Liste (LISTEN + i), damit der Geschwister-Zweig laeuft.
+		// Heraus fallen damit die 11 zweiten Releases (ZWEITE, Geschwister mit
+		// Liste) und die 5 ersten Releases neben einem zusaetzlichen mit
+		// Spielzeit (Geschwister mit Spielzeit, ohne Liste).
 		await env.DB.prepare("DELETE FROM plan_entry").run();
 		const disc = env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)");
 		const digital = env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (?, 'kauf')");
@@ -1340,7 +1345,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			"INSERT INTO plan_entry (kind, release_id, origin, status, resolved_at) VALUES ('wunsch', ?, 'import', 'verworfen', '2026-12-07')",
 		);
 		for (let i = 1; i <= 40; i++) {
-			anweisungen.push(release.bind(zusaetzlich + i, i), i <= 20 ? disc.bind(zusaetzlich + i) : plus.bind(zusaetzlich + i));
+			anweisungen.push(release.bind(zusaetzlich + i, LISTEN + i), i <= 20 ? disc.bind(zusaetzlich + i) : plus.bind(zusaetzlich + i));
 			if (i > 30) anweisungen.push(wunsch.bind(zusaetzlich + i));
 			// Nachtrag f1q: ein verworfener Wunsch an 5 der Plus-Releases (die
 			// fallen heraus) und an 5 mit Disc (die bleiben Kandidaten).
@@ -1410,7 +1415,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		}
 		const antwort = await SELF.fetch(`${B}/api/backlog-candidates`);
 		const k = (await antwort.json()) as { anzahl: number; kandidaten: Array<{ nurPlus: boolean }> };
-		expect(k.anzahl).toBe(30 - 5 - 5 + OHNE_LISTE);
+		expect(k.anzahl).toBe(30 - 5 - 5 + OHNE_LISTE - ZWEITE.length - 5);
 		expect(k.kandidaten.filter((x) => x.nurPlus)).toHaveLength(5);
 		// Die ganze Route (Kandidaten und Zahl der Abgelehnten), Nachtrag f1e-b.
 		const route = await routeGelesen("/api/backlog-candidates");

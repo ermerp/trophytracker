@@ -685,6 +685,77 @@ describe("To-Do, Backlog und Kandidaten (Stufe 12)", () => {
 		});
 	});
 
+	// Nachtrag f2g (5.4, Entscheidung vom 13.12.2026): Ist ein ANDERES Release
+	// desselben Spiels gespielt - Trophaeenliste, auch bei 0 %, oder Spielzeit
+	// ueber 0 (NICHT_GESPIELT, f1n) -, ist der besessene Release kein Kandidat.
+	// Das Geschwister selbst ist nie im Besitz, damit nur diese Regel greift.
+	describe("gespieltes Geschwister-Release (Nachtrag f2g)", () => {
+		const kandidaten = async () =>
+			(await hole<{ kandidaten: Array<{ releaseId: number }> }>(app(), "/api/backlog-candidates")).kandidaten.map((k) => k.releaseId);
+		const zweiFassungen = async (id = 1) => {
+			const [ps4, ps5] = await spiel(id, `Spiel ${id}`, ["PS4", "PS5"]);
+			await env.DB.prepare("INSERT INTO physical_copy (release_id) VALUES (?)").bind(ps4).run();
+			return { ps4, ps5 };
+		};
+		const liste = (release: number, pct: number) =>
+			env.DB.prepare(
+				"INSERT INTO trophy_progress (np_communication_id, np_service_name, title_name, platform, progress_pct, synced_at, release_id) " +
+					"VALUES (?, 'trophy', 'x', 'PS5', ?, '2026-12-01', ?)",
+			)
+				.bind(`NPWR-F2G-${release}`, pct, release)
+				.run();
+		const spielzeit = (release: number, sekunden: number) =>
+			env.DB.prepare(
+				"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, release_id, synced_at) VALUES (?, 'x', 'PS5', ?, ?, '2026-12-01')",
+			)
+				.bind(`PPSA-F2G-${release}`, sekunden, release)
+				.run();
+
+		beforeEach(async () => {
+			await env.DB.prepare("DELETE FROM psn_played_title").run();
+		});
+
+		it("ohne gespieltes Geschwister bleibt der Release Kandidat", async () => {
+			const { ps4 } = await zweiFassungen();
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+
+		it("eine Trophaeenliste am Geschwister nimmt ihn heraus, auch bei 0 %", async () => {
+			const { ps5 } = await zweiFassungen();
+			await liste(ps5, 0);
+			expect(await kandidaten()).toEqual([]);
+		});
+
+		it("Spielzeit ueber 0 am Geschwister nimmt ihn heraus", async () => {
+			const { ps5 } = await zweiFassungen();
+			await spielzeit(ps5, 3600);
+			expect(await kandidaten()).toEqual([]);
+		});
+
+		it("Spielzeit 0 ohne Liste am Geschwister ist nicht gespielt", async () => {
+			const { ps4, ps5 } = await zweiFassungen();
+			await spielzeit(ps5, 0);
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+
+		it("ein gespieltes Release eines ANDEREN Spiels laesst ihn Kandidat sein", async () => {
+			// Haelt fest, dass die Regel nicht weiter greift als das eigene Spiel.
+			const { ps4 } = await zweiFassungen(1);
+			const [fremd] = await spiel(2, "Spiel 2", ["PS5"]);
+			await liste(fremd, 100);
+			expect(await kandidaten()).toEqual([ps4]);
+		});
+
+		it("'Auf eine Liste' legt den Release trotzdem ins Backlog (die Ausnahme)", async () => {
+			const { ps4, ps5 } = await zweiFassungen();
+			await liste(ps5, 100);
+			const a = app();
+			const p = await sende(a, "POST", "/api/plans", { art: "backlog", releaseId: ps4 });
+			expect(p.status).toBe(201);
+			expect(await p.json()).toMatchObject({ art: "backlog", releaseId: ps4, status: "offen" });
+		});
+	});
+
 	it("raeumt beim Loeschen Release und Spiel auf, die nur fuer den Eintrag entstanden", async () => {
 		const client = fakeIgdb([[spielRoh()]]).client;
 		const a = app(client);
