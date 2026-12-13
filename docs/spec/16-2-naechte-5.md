@@ -1,6 +1,6 @@
-← [Inhaltsverzeichnis](README.md) · [16.2 CPU-Grenze](16-2-cpu-und-betrieb.md) · [Nächte bis 06.12.](16-2-naechte-4.md)
+← [Inhaltsverzeichnis](README.md) · [16.2 CPU-Grenze](16-2-cpu-und-betrieb.md) · [Nächte bis 06.12.](16-2-naechte-4.md) · [ab 13.12.](16-2-naechte-6.md)
 
-## 16. Nachtmessungen ab dem 07.12.2026
+## 16. Nachtmessungen vom 07. bis 12.12.2026
 
 #### Nacht zum 07.12.2026
 
@@ -162,3 +162,25 @@
 - **Keine Warnung `store_leer`:** `/api/betrieb/warnungen` am 11.12. um 11:00 UTC leer.
 - **„Store nachtragen" (`/api/sync/store/offen`): 3 offen, alle PS4**, 3 als „nicht im Store" vermerkt – im
   Prüfbericht vor Block B 0 offen. Abarbeiten in `/store-nachtragen` ist Sache des Nutzers.
+
+#### Nacht zum 12.12.2026
+
+60 Cron-Aufrufe, alle ok, 10 Standorte, kein Leerlauf über 10 ms. Ausgewertet am 13.12.2026 um 20:00 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 12.12. | 9 (7–12), 3 / 0 (n = 11) | 14 (AMS), `spitze`, 25 Spiele | 4 / 4 | 17 757 / 30 547 |
+
+- **Kein Aufruf über 15 ms.** Über 10 ms: Sync 00:05 (ORD, 11), 00:30 (AMS, 12, Normalisierung), 00:40 (DEN, 11)
+  und Spielzeit 00:55 (AMS, 14, mit Anmeldung). Arbeitende Aufrufe (n = 18): **Median 8,5, P90 12** – Budget knapp
+  verfehlt, deutlich ruhiger als am 11.12. (Median 10, P90 19), weil keine Trophäenliste eingereiht war. **Keine
+  Optimierung** (Entscheidung des Nutzers vom 06.12.: erst nach der Disc-Messung um den 16.12.).
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. Level 7 (OTP).
+- **Wartung:** `jahre` 6 (EWR), `igdb_auffrischen` vier Aufrufe 5–8 ms (FRA/EWR, 157 Spiele, 0 ohne Antwort) –
+  daher Stunde 03 mit 28 411 Zeilen; Leerlauf 2–9 ms.
+- **Anmeldung:** zwei `refresh` (00:00, 00:55). Frist **16.12. 01:45 UTC**.
+- **Preisläufe vom 11.12.:** Gebrauchtpreise 06:33 (9:21 min) und 07:44 (21 s), Store 06:45 (4:52 min) und 07:52 –
+  **Verspätung 16 h 05 bis 17 h 16** (10.12.: 16 h 01 bis 17 h 19); alle nach dem Ende der Cron-Fenster.
+- **Stunde 11.12. 20 UTC: 108 154 Zeilen** – nach dem Ende der Sitzungen (letzter Merge 17:29 UTC) und vor den
+  Preisläufen. Laut Stichprobe (`d1QueriesAdaptiveGroups`) die Sammlungsliste (8 Aufrufe, 58 096) mit ihrer
+  Zählung (18 Aufrufe, 46 782), dazu Dashboard und Scanner – Nutzung der App, keine einzelne große Abfrage.
