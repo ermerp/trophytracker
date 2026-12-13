@@ -13,7 +13,7 @@ Deshalb trägt Stufe 1 die Usability-Arbeit an den Arbeitsansichten mit, und Stu
 
 #### 1. Die Sammlung finalisieren
 
-Stand, nächster Schritt und alle Befunde: [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md) (aufgeteilt am 10.12.2026, die Datei lag über 15 KB).
+**Abgeschlossen am 13.12.2026**; was bewusst offen blieb, und alle Befunde: [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md). **Als Nächstes Stufe 2.**
 
 #### 2. Oberfläche und Bedienbarkeit
 
