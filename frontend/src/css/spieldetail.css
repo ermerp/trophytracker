@@ -144,6 +144,24 @@
   flex: none;
 }
 
+/* Vermerk „geschnitten" (Nachtrag f2f): dieselbe Bauart wie das
+   Plattform-Kennzeichen, im Warnton (tokens.css: Meldungen) – der Nutzer
+   möchte die ungeschnittene Fassung. Steht hier, weil der Vermerk im
+   Spieldetail gesetzt wird; Wunsch- und Kaufliste zeigen ihn in ihrer
+   Meta-Zeile mit derselben Klasse. */
+.schnittmarke {
+  flex: none;
+  color: var(--warnung);
+  font-family: var(--schrift-display);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--warnung) 45%, transparent);
+  border-radius: var(--r1);
+}
+
 .releasekopf .menueanker {
   flex: none;
 }

@@ -1,0 +1,32 @@
+-- Migration 0052: Vermerk "geschnitten" am Release (Nachtrag f2f, Abschnitt 3 und 16.4)
+--
+-- Der Nutzer moechte die ungeschnittenen Fassungen; eine Quelle, die das
+-- automatisch beantwortet, gibt es nicht (16.4, "Schnittfassungen"). Er setzt
+-- deshalb von Hand einen Vermerk am Release - im Release-Menue ueber
+-- PATCH /api/releases/:id (`geschnitten`), mit `release_geaendert`
+-- (field='geschnitten') im selben Batch (8.5). Kein Lauf setzt oder loescht
+-- ihn.
+--
+-- Bewusst ZWEIWERTIG (0/1), kein dreiwertiges Feld wie
+-- physical_release_status (Entscheidung des Nutzers vom 11.12.2026): 1 heisst
+-- "der Nutzer hat geschnitten vermerkt", 0 heisst "kein Vermerk" - und die
+-- Oberflaeche sagt dort NICHTS, nie "ungeschnitten", nie "unbekannt". Keine
+-- Reichweite (DE/Europa).
+--
+-- Eine Spalte statt einer eigenen Tabelle wie ohne_besitz_vermerk (0051):
+-- Der Vermerk ist eine Eigenschaft der Fassung, er wird nicht beim Lesen
+-- ausgeblendet und braucht keinen Zeitpunkt. Die Listen lesen ihn aus dem
+-- `release r`, das sie ohnehin joinen - keine zusaetzliche gelesene Zeile.
+--
+-- **Kein CHECK** - gemessen an 0049 (Abschnitt 3): Ein CHECK an einer per
+-- ADD COLUMN angefuegten Spalte kostete die Kaufliste-Seite aus
+-- test/lesekosten.spec.ts lokal rund 50 gelesene Zeilen je Lauf mehr. Die
+-- Werte haelt der Code: Die Route nimmt nur true/false/null an,
+-- `releaseAendern` schreibt nur 0 oder 1.
+--
+-- Nur ADD COLUMN mit Standardwert, keine Daten: abwaertskompatibel, der alte
+-- Worker liest und schreibt die Spalte nicht. Keine View liest `release.*`
+-- (am 13.12.2026 gegen sqlite_master geprueft: alle sieben Views nennen ihre
+-- Spalten), keine View muss neu angelegt werden. Die Sicherung nimmt die
+-- Spalte von selbst mit (`SELECT *` in src/db/export.ts).
+ALTER TABLE release ADD COLUMN geschnitten INTEGER NOT NULL DEFAULT 0;

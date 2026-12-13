@@ -143,6 +143,8 @@ export function eintragAntwort(z: PlanZeile) {
 		aufKaufliste: z.kauf_id,
 		/** Disc oder digitale Berechtigung am Release - der Eintrag ist damit eigentlich erfuellt. */
 		imBesitz: z.im_besitz === 1,
+		/** Vermerk "geschnitten" am Release (Nachtrag f2f); false heisst "kein Vermerk", nie "ungeschnitten". */
+		geschnitten: z.geschnitten === 1,
 		/** Gebrauchtpreis am Eintrag (Stufe 20e); null heisst unbekannt, nie 0. */
 		preisCents: z.preis_cents,
 		preisAnbieter: z.preis_anbieter,

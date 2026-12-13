@@ -378,6 +378,8 @@ export type PlanEintrag = {
   preisVerworfen: number
   /** Disc oder digitale Berechtigung am Release – der Eintrag ist damit eigentlich erfüllt. */
   imBesitz: boolean
+  /** Vermerk „geschnitten" am Release (Nachtrag f2f); false: kein Vermerk, nie „ungeschnitten". */
+  geschnitten: boolean
   /** Store-Preis (Stufe 21); null heißt „nicht gefragt oder kein Kaufknopf". */
   store: StorePreis | null
 }

@@ -232,6 +232,11 @@ export function beschreibeEreignis(e: Ereignis): string {
 					? "Vermerk „nicht im Store“ zurückgenommen (Store-Adresse eingetragen)"
 					: "Vermerk „nicht im Store“ zurückgenommen";
 			}
+			// Vermerk "geschnitten" (Nachtrag f2f): zweiwertig, "1" gesetzt, "0"
+			// zurueckgenommen - der Satz nennt nie "ungeschnitten".
+			if (e.field === "geschnitten") {
+				return e.new_value === "1" ? "Als geschnitten vermerkt" : "Vermerk „geschnitten“ zurückgenommen";
+			}
 			if (e.field === "preis_grenze_cents") {
 				return `${RELEASE_FELD.preis_grenze_cents}: ${wert(euroText(e.old_value))} → ${wert(euroText(e.new_value))}`;
 			}
