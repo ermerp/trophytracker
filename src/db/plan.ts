@@ -189,12 +189,23 @@ export const KAUF_KANDIDATEN =
  * `nur_plus` - kein OR. Das unaere + an kind und status ist zwingend wie in
  * OHNE_DISC_UND_KAUF (src/db/stats.ts, Nachtrag 24d): Sonst nimmt D1 in der
  * Produktion idx_plan_offen. Gerechnet je Abfrage, nichts gespeichert.
+ *
+ * Ist ein ANDERES Release desselben Spiels gespielt, ist der Release kein
+ * Kandidat (Nachtrag f2g, Entscheidung des Nutzers vom 13.12.2026) - wer
+ * die PS5-Fassung durchgespielt hat, will die nachgekaufte PS4-Fassung nicht
+ * im Backlog. "Gespielt" ist dieselbe Definition (NICHT_GESPIELT, verneint
+ * wie GESPIELT in src/db/erfuellt.ts), keine Abschrift. Ein NOT EXISTS ueber
+ * idx_release_game, darin die zwei Lookups von NICHT_GESPIELT - kein OR in
+ * einer WHERE-Klausel, die einen Index waehlt. Wer beide Fassungen im
+ * Backlog will, legt die zweite ueber "Auf eine Liste" im Spieldetail dazu.
  */
 export const BACKLOG_KANDIDATEN =
 	"SELECT k.game_id, k.title, k.cover_url, k.critic_score, g.user_score, k.release_id, k.platform, " +
 	"(NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = k.release_id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement d WHERE d.release_id = k.release_id AND d.source <> 'plus')) AS nur_plus " +
 	`FROM v_backlog_kandidaten k JOIN game g ON g.id = k.game_id WHERE ${NICHT_GESPIELT("k.release_id")} ` +
+	"AND NOT EXISTS (SELECT 1 FROM release rg WHERE rg.game_id = k.game_id AND rg.id <> k.release_id " +
+	`AND NOT ${NICHT_GESPIELT("rg.id")}) ` +
 	"AND NOT EXISTS (SELECT 1 FROM plan_entry wv WHERE wv.release_id = k.release_id " +
 	"AND +wv.kind = 'wunsch' AND +wv.status = 'verworfen' " +
 	"AND NOT EXISTS (SELECT 1 FROM physical_copy pv WHERE pv.release_id = k.release_id) " +
