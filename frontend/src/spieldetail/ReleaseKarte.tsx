@@ -14,7 +14,7 @@ import {
   storeUrlAndereRegion,
   type ErfasstAntwort,
 } from '../api'
-import { PlattformChip, TrophaeenStufen, zustandsFarbe } from '../SpielTeile'
+import { PlattformChip, SchnittMarke, TrophaeenStufen, zustandsFarbe } from '../SpielTeile'
 import { Preis } from '../Preis'
 import { StoreZeile } from './StoreZeile'
 import { Trophaeenliste } from '../Trophaeenliste'
@@ -50,6 +50,7 @@ export function ReleaseKarte({
   onVermerkAblehnen,
   onOhneBesitz,
   onUmstellen,
+  onGeschnitten,
 }: {
   release: Release
   spiel: Spiel
@@ -65,6 +66,8 @@ export function ReleaseKarte({
   onOhneBesitz: (vermerken: boolean) => void
   /** Plattform umstellen per Umzug (Nachtrag f1z). */
   onUmstellen: (ziel: UmzugZiel) => void
+  /** Vermerk „geschnitten" setzen (true) oder zurücknehmen (false) – Nachtrag f2f. */
+  onGeschnitten: (setzen: boolean) => void
 }) {
   const [menue, setMenue] = useState(false)
   const [zustand, setZustand] = useState(false)
@@ -164,10 +167,21 @@ export function ReleaseKarte({
               onOhneBesitz={() => onOhneBesitz(true)}
               spiel={spiel}
               onUmstellen={onUmstellen}
+              onGeschnitten={onGeschnitten}
             />
           )}
         </span>
       </div>
+
+      {/* Vermerk „geschnitten" (Nachtrag f2f): eine Marke unter dem Kopf, nicht
+          in ihm – die Kopfzeile ist bei 360 px mit Kennzeichen, zwei
+          Besitzknöpfen und Menü schon voll. Ohne Vermerk steht nichts da.
+          Gesetzt und zurückgenommen wird im Punktmenü. */}
+      {r.geschnitten && (
+        <p className="still">
+          <SchnittMarke />
+        </p>
+      )}
 
       {/* Gespielt ohne Besitz (Nachtrag f1u): ein Vermerk des Nutzers, nach
           dem Muster der Cross-Gen-Zeile darunter. Der Worker liefert ihn nur

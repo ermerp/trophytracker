@@ -28,7 +28,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 	/**
 	 * Stufe 14: Disc-Fassung von Hand (ja / nein / unbekannt, Quelle
 	 * 'manuell') und PSN-Produkt-Id; seit 20g die Grenze des Preisalarms in
-	 * Cent. Nur die genannten Felder aendern sich. Seit f1p erledigt der
+	 * Cent, seit f2f der Vermerk `geschnitten` (true/false, null wie false).
+	 * Nur die genannten Felder aendern sich. Seit f1p erledigt der
 	 * Wechsel auf `nein` Kauf und Wunsch, die ein Kauf oder gespieltes PS Plus
 	 * am Release erfuellt (`absichtenErledigt`, Abschnitt 5).
 	 */
@@ -39,7 +40,7 @@ export const releaseRoutes = new Hono<AppEnv>()
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
 
-		const felder: { discFassung?: DiscFassung; psnProductId?: string | null; preisGrenzeCents?: number | null } = {};
+		const felder: { discFassung?: DiscFassung; psnProductId?: string | null; preisGrenzeCents?: number | null; geschnitten?: boolean } = {};
 		if (k.discFassung !== undefined) {
 			if (typeof k.discFassung !== "string" || !(DISC_FILTER as readonly string[]).includes(k.discFassung)) {
 				return c.json({ fehler: `discFassung muss eines von ${DISC_FILTER.join(", ")} sein.` }, 400);
@@ -59,8 +60,21 @@ export const releaseRoutes = new Hono<AppEnv>()
 			else if (typeof g === "number" && Number.isInteger(g) && g > 0 && g <= 1_000_000) felder.preisGrenzeCents = g;
 			else return c.json({ fehler: "preisGrenzeCents muss eine ganze Zahl von 1 bis 1000000 oder null sein." }, 400);
 		}
-		if (felder.discFassung === undefined && felder.psnProductId === undefined && felder.preisGrenzeCents === undefined) {
-			return c.json({ fehler: "Nichts zu ändern: discFassung, psnProductId oder preisGrenzeCents angeben." }, 400);
+		// Vermerk "geschnitten" (Nachtrag f2f): Ein fehlender Schluessel laesst
+		// ihn, wie er ist; true setzt, false und ein ausdrueckliches null nehmen
+		// ihn zurueck - zweiwertig, "kein Vermerk" ist der eine andere Wert.
+		if (k.geschnitten !== undefined) {
+			if (k.geschnitten === null || k.geschnitten === false) felder.geschnitten = false;
+			else if (k.geschnitten === true) felder.geschnitten = true;
+			else return c.json({ fehler: "geschnitten muss true, false oder null sein." }, 400);
+		}
+		if (
+			felder.discFassung === undefined &&
+			felder.psnProductId === undefined &&
+			felder.preisGrenzeCents === undefined &&
+			felder.geschnitten === undefined
+		) {
+			return c.json({ fehler: "Nichts zu ändern: discFassung, psnProductId, preisGrenzeCents oder geschnitten angeben." }, 400);
 		}
 
 		const r = await c.var.repos.games.releaseAendern(id, felder);
@@ -71,6 +85,7 @@ export const releaseRoutes = new Hono<AppEnv>()
 			discQuelle: r.physical_source,
 			psnProductId: r.psn_product_id,
 			preisGrenzeCents: r.preis_grenze_cents,
+			geschnitten: r.geschnitten === 1,
 			// Nachtrag f1p: Kauf- und Wunscheintraege, die die Disc-Fassung
 			// `nein` erfuellt hat (Abschnitt 5) - die Oberflaeche sagt es.
 			absichtenErledigt: r.erledigt.map((e) => ({ id: e.id, art: e.kind })),

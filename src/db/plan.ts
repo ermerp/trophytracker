@@ -107,6 +107,8 @@ export type PlanZeile = {
 	kauf_id: number | null;
 	/** Disc oder digitale Berechtigung am Release (1/0); am Spiel oder bei Freitext 0. */
 	im_besitz: number;
+	/** Vermerk "geschnitten" am Release (Nachtrag f2f): 1 gesetzt, 0 kein Vermerk, NULL ohne Release. */
+	geschnitten: number | null;
 	/** Gebrauchtpreis am Eintrag (Stufe 20e); null heisst unbekannt, nie 0. */
 	preis_cents: number | null;
 	preis_anbieter: string | null;
@@ -229,7 +231,10 @@ export const PLAN_AUSWAHL =
 	// also keine zusaetzliche gelesene Zeile (gemessen in
 	// test/lesekosten.spec.ts).
 	"r.store_price_cents, r.store_base_price_cents, r.store_is_sale, r.store_plus, " +
-	"r.store_produkt_name, r.psn_product_id, r.store_hoeher_id " +
+	"r.store_produkt_name, r.psn_product_id, r.store_hoeher_id, " +
+	// Vermerk "geschnitten" (Nachtrag f2f) - ebenfalls aus dem schon
+	// gejointen `release r`.
+	"r.geschnitten " +
 	"FROM plan_entry pe " +
 	"LEFT JOIN release r ON r.id = pe.release_id " +
 	"LEFT JOIN game g ON g.id = COALESCE(pe.game_id, r.game_id) " +

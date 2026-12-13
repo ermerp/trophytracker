@@ -81,6 +81,20 @@ export function PlattformChip({ plattform, gross }: { plattform: Plattform | str
 }
 
 /**
+ * Vermerk „geschnitten" am Release (Nachtrag f2f): ein Kennzeichen in der
+ * Bauart des Plattform-Kennzeichens, im Warnton – der Nutzer möchte die
+ * ungeschnittene Fassung, die Marke warnt vor dieser. Ohne Vermerk steht
+ * nichts da, nie „ungeschnitten" (16.4).
+ */
+export function SchnittMarke() {
+	return (
+		<span className="schnittmarke" title="vermerkt: geschnittene Fassung">
+			geschnitten
+		</span>
+	)
+}
+
+/**
  * Der Fortschrittsbalken trägt die Zustandsfarbe: Ein Element leistet damit
  * beides, statt die Kachel zusätzlich einzufärben. Ohne Trophäenliste gibt es
  * ihn nicht – 0 % und „keine Liste" sind verschiedene Aussagen.

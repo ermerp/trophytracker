@@ -30,6 +30,8 @@ export type SammlungZeile = {
 	status: string | null;
 	rating: number | null;
 	last_played_at: string | null;
+	/** Vermerk "geschnitten" (Nachtrag f2f): 1 gesetzt, 0 kein Vermerk. */
+	geschnitten: number;
 };
 
 export type TrophaeenZeile = {
@@ -58,6 +60,8 @@ export type PlanZeile = {
 	origin: string | null;
 	status: string;
 	created_at: string;
+	/** Vermerk "geschnitten" am Release (f2f); NULL ohne Release (Freitext). */
+	geschnitten: number | null;
 };
 
 export type LueckeZeile = {
@@ -135,7 +139,7 @@ export class ExportRepository {
 				        (SELECT COUNT(*) FROM physical_copy p WHERE p.release_id = r.id) AS exemplare,
 				        (SELECT GROUP_CONCAT(d.source) FROM digital_entitlement d WHERE d.release_id = r.id) AS digital,
 				        t.progress_pct, t.defined_platinum, t.earned_platinum, t.last_played_at,
-				        ps.status, ps.rating
+				        ps.status, ps.rating, r.geschnitten
 				 FROM release r
 				 JOIN game g ON g.id = r.game_id
 				 LEFT JOIN trophy_progress t ON t.release_id = r.id
@@ -175,7 +179,7 @@ export class ExportRepository {
 			.prepare(
 				`SELECT COALESCE(g.title, pe.title_raw) AS titel, r.platform,
 				        pe.is_favorite, pe.position, pe.note, pe.origin,
-				        pe.status, pe.created_at
+				        pe.status, pe.created_at, r.geschnitten
 				 FROM plan_entry pe
 				 LEFT JOIN release r ON r.id = pe.release_id
 				 LEFT JOIN game g ON g.id = COALESCE(pe.game_id, r.game_id)

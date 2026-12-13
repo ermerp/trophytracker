@@ -124,6 +124,11 @@ export type Release = {
    * solange am Release kein Besitz steht; null: nicht vermerkt.
    */
   ohneBesitzAm: string | null
+  /**
+   * Vermerk „geschnitten" des Nutzers (Nachtrag f2f). false heißt „kein
+   * Vermerk" – die Oberfläche sagt dann nichts, nie „ungeschnitten".
+   */
+  geschnitten: boolean
 }
 
 export type IgdbZustand = {

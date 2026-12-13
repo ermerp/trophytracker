@@ -5,7 +5,7 @@ import { PLAN_STATUSTEXT, PLATTFORMEN, anfrage, datum, umhaengenZuruecknehmen, t
 import { SORTIERBAR, SORTIERTEXT, SORTIER_NATUERLICH, VERGLEICH, type Richtung, type Sortierung } from './vergleich'
 import type { Ansichtsart } from './Ansicht'
 import type { ChipGruppe } from './Chips'
-import { Cover, PlattformChip, ZustandsZeile } from './SpielTeile'
+import { Cover, PlattformChip, SchnittMarke, ZustandsZeile } from './SpielTeile'
 import { Zeichen, type ZeichenName } from './Symbole'
 import { PREIS_FILTER, PREIS_FILTER_TEXT, preisFilterAusParam } from './preisliste'
 
@@ -460,6 +460,9 @@ export function PlanKarte({ e, liste, art, knoepfe, liRef, style, className, zie
           {e.plattform ? <PlattformChip plattform={e.plattform} /> : <span className="plattform leer">Plattform wählen</span>}
         </button>
       )}
+      {/* Vermerk „geschnitten" (Nachtrag f2f): nur auf Wunsch- und Kaufliste –
+          dort entscheidet er über den Kauf; ohne Vermerk steht nichts da. */}
+      {(e.art === 'wunsch' || e.art === 'kauf') && e.geschnitten && <SchnittMarke />}
       {e.art !== 'wunsch' && e.eigenerStatus && <ZustandsZeile status={e.eigenerStatus} klein />}
       <span className="ruhig klein">
         {e.spielId === null ? 'ohne IGDB-Eintrag' : `Wertung ${e.spieler ?? 'unbekannt'}`}

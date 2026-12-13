@@ -32,7 +32,7 @@ import {
 import { AngebotMenue, Preis } from './Preis'
 import { QuellenTafel } from './spieldetail/QuellenTafel'
 import { useEscape } from './spieldetail/useEscape'
-import { Cover, PlattformChip } from './SpielTeile'
+import { Cover, PlattformChip, SchnittMarke } from './SpielTeile'
 import { Zeichen } from './Symbole'
 
 /**
@@ -516,6 +516,9 @@ export function PlanPreisZeile({ e, liste, weg }: { e: PlanEintrag; liste: PlanL
       />
     ),
   ]
+  // Vermerk „geschnitten" (Nachtrag f2f) gleich hinter der Plattform, an
+  // deren Release er hängt. Ohne Vermerk steht nichts da.
+  if (e.geschnitten) meta.splice(1, 0, <SchnittMarke />)
   if (e.art === 'wunsch' && offen && e.aufKaufliste !== null) {
     meta.push(
       <span className="wagenzeichen" title="steht auf der Kaufliste" aria-label="steht auf der Kaufliste">

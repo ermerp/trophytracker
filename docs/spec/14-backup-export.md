@@ -79,12 +79,14 @@ Der vollständige Ablauf mit Befehlen steht in der README. Er endet nicht beim E
 
 | Liste | Kopfzeile |
 |---|---|
-| `sammlung` (eine Zeile je Release) | Titel; Plattform; Disc-Fassung; Exemplare; Digital; Fortschritt %; Platin; Status; Bewertung; Zuletzt gespielt |
+| `sammlung` (eine Zeile je Release) | Titel; Plattform; Disc-Fassung; Exemplare; Digital; Fortschritt %; Platin; Status; Bewertung; Zuletzt gespielt; Geschnitten |
 | `trophaeen` | Rohtitel; Plattform(en); Titel (zugeordnet); Fortschritt %; Bronze erspielt; Bronze definiert; Silber erspielt; Silber definiert; Gold erspielt; Gold definiert; Platin erspielt; Platin definiert; Zuletzt gespielt; Zugeordnet |
-| `wunsch`, `todo`, `backlog`, `kauf` | Titel; Plattform; Favorit; Position; Notiz; Herkunft; Status; Angelegt am |
+| `wunsch`, `todo`, `backlog`, `kauf` | Titel; Plattform; Favorit; Position; Notiz; Herkunft; Status; Angelegt am; Geschnitten |
 | `luecken` | Titel; Plattform; Fortschritt %; Platin erspielt; Status; Bester Gebrauchtpreis; Verworfen |
 
 „Platin" in `sammlung` ist dreiwertig als Text (`erspielt` / `offen` / `nicht vorgesehen`) – 93 der 431 Listen haben gar keine Platin-Trophäe, dort wäre „offen" falsch. In `trophaeen` und `luecken` stehen stattdessen die Zahlen beziehungsweise das binäre `hat_platin` der View; die Spalte heisst dort deshalb „Platin erspielt" und behauptet nichts über Verfügbarkeit.
+
+`Geschnitten` (f2f, hinten angehängt): „ja" oder leer, nie „nein" (Abschnitt 3).
 
 `Status` bleibt leer, wenn es **keine** `play_status`-Zeile gibt. Die Sammlungsansicht behandelt sie beim Filtern als `nicht_gespielt`; im Export wäre das eine Behauptung statt einer Angabe.
 

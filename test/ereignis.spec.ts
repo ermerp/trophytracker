@@ -114,6 +114,15 @@ describe("beschreibeEreignis", () => {
 		);
 	});
 
+	/** Vermerk "geschnitten" (Nachtrag f2f): Setzen und Zuruecknehmen, nie "ungeschnitten" und nie die Rohwerte 0/1. */
+	it("nennt den Vermerk 'geschnitten' und seine Ruecknahme (f2f)", () => {
+		const feld = { kind: "release_geaendert" as const, field: "geschnitten" };
+		expect(beschreibeEreignis(ereignis({ ...feld, old_value: "0", new_value: "1" }))).toBe("Als geschnitten vermerkt");
+		const zurueck = beschreibeEreignis(ereignis({ ...feld, old_value: "1", new_value: "0" }));
+		expect(zurueck).toBe("Vermerk „geschnitten“ zurückgenommen");
+		expect(zurueck).not.toContain("ungeschnitten");
+	});
+
 	it("uebersetzt Statuswerte und nennt alt → neu", () => {
 		expect(beschreibeEreignis(ereignis({ kind: "status_geaendert", old_value: "am_spielen", new_value: "durchgespielt" }))).toBe(
 			"Status: am Spielen → durchgespielt",

@@ -7,7 +7,7 @@ import { plattformName, spielzeitHinweis, umzugSperre, umzugZiele, type UmzugZie
 import type { Release, Spiel } from './typen'
 import { useEscape } from './useEscape'
 
-/** Das Punktmenü des Release: Disc-Fassung, Store-Fassung, Entfernen, Löschen. */
+/** Das Punktmenü des Release: Disc-Fassung, Schnittfassung, Store-Fassung, Entfernen, Löschen. */
 export function ReleaseMenue({
   release: r,
   titel,
@@ -20,6 +20,7 @@ export function ReleaseMenue({
   onOhneBesitz,
   spiel,
   onUmstellen,
+  onGeschnitten,
 }: {
   release: Release
   /** Der Titel des Spiels, für „Im Store suchen" (20j-c-b). */
@@ -38,6 +39,8 @@ export function ReleaseMenue({
   spiel: Spiel
   /** Plattform umstellen per Umzug (Nachtrag f1z, 7.2); fragt selbst nach. */
   onUmstellen: (ziel: UmzugZiel) => void
+  /** Vermerk „geschnitten" setzen (true) oder zurücknehmen (false) – Nachtrag f2f. */
+  onGeschnitten: (setzen: boolean) => void
 }) {
   useEscape(schliessen)
   const ziele = umzugZiele(r, spiel.releases, spiel.plaene)
@@ -157,6 +160,26 @@ export function ReleaseMenue({
           </select>
         </label>
         {r.discQuelle && <span className="still"> {DISCQUELLE[r.discQuelle] ?? r.discQuelle}</span>}
+      </p>
+
+      {/* Schnittfassung (Nachtrag f2f): ein Vermerk des Nutzers, zweiwertig.
+          Ohne ihn behauptet die Zeile nichts – kein „ungeschnitten". */}
+      <div className="tafelname">Schnittfassung</div>
+      <p className="menuezeile">
+        {/* Kurz gehalten: Bei 360 px brach „Als geschnitten vermerkt" den Knopf
+            „zurücknehmen" in eine eigene Zeile (Bild vom 13.12.2026). */}
+        <span>{r.geschnitten ? 'Geschnitten' : 'Geschnittene Fassung'}</span>
+        <button
+          type="button"
+          className="knopf"
+          disabled={laeuft}
+          onClick={() => {
+            schliessen()
+            onGeschnitten(!r.geschnitten)
+          }}
+        >
+          {r.geschnitten ? 'zurücknehmen' : 'vermerken'}
+        </button>
       </p>
 
       {/* PS3 und Vita führt der Web-Store nicht (21d): Für sie bleibt das

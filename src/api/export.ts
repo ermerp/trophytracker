@@ -56,6 +56,7 @@ const KOPF_SAMMLUNG = [
 	"Status",
 	"Bewertung",
 	"Zuletzt gespielt",
+	"Geschnitten",
 ];
 
 const KOPF_TROPHAEEN = [
@@ -84,6 +85,7 @@ const KOPF_PLAN = [
 	"Herkunft",
 	"Status",
 	"Angelegt am",
+	"Geschnitten",
 ];
 
 const KOPF_LUECKEN = [
@@ -98,6 +100,15 @@ const KOPF_LUECKEN = [
 
 export const CSV_LISTEN = ["sammlung", ...PLAN_ARTEN, "luecken", "trophaeen"] as const;
 export type CsvListe = (typeof CSV_LISTEN)[number];
+
+/**
+ * Vermerk "geschnitten" (Nachtrag f2f): "ja" oder das LEERE Feld - nie
+ * "nein" und nie "0". Der Vermerk ist zweiwertig und behauptet ohne sich
+ * nichts; ein "nein" in der Spalte hiesse "ungeschnitten", und das weiss
+ * niemand. Deshalb nicht der boolean-Weg von `csvFeld` ("ja"/"nein").
+ * Die Spalte steht hinten, damit bestehende Auswertungen ihre Spalten behalten.
+ */
+const geschnittenText = (wert: number | null): string | null => (wert === 1 ? "ja" : null);
 
 function istCsvListe(wert: string): wert is CsvListe {
 	return (CSV_LISTEN as readonly string[]).includes(wert);
@@ -143,6 +154,7 @@ async function csvFuerListe(
 				statusText(z.status),
 				z.rating,
 				z.last_played_at,
+				geschnittenText(z.geschnitten),
 			]),
 		);
 	}
@@ -198,6 +210,7 @@ async function csvFuerListe(
 			z.origin,
 			z.status,
 			z.created_at,
+			geschnittenText(z.geschnitten),
 		]),
 	);
 }

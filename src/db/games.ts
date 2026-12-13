@@ -203,6 +203,8 @@ export type SpielDetail = {
 		store_nicht_im_store_am: string | null;
 		/** Vermerk "Gespielt ohne Besitz" (Nachtrag f1u); null: nicht vermerkt. Die Route blendet ihn hinter Besitz aus. */
 		ohne_besitz_am: string | null;
+		/** Vermerk "geschnitten" (Nachtrag f2f): 1 gesetzt, 0 kein Vermerk. */
+		geschnitten: number;
 		preis_cents: number | null;
 		preis_anbieter: string | null;
 		preis_zustand: string | null;
@@ -249,6 +251,8 @@ export type ReleaseFelder = {
 	physical_source: string | null;
 	psn_product_id: string | null;
 	preis_grenze_cents: number | null;
+	/** Vermerk "geschnitten" (Nachtrag f2f): 1 vom Nutzer gesetzt, 0 kein Vermerk - nie "ungeschnitten". */
+	geschnitten: number;
 };
 
 /** D1 erlaubt 100 gebundene Werte je Statement; ein Bundle hat hoechstens 50 Spiele (`BUNDLE_HOECHSTENS`). */
@@ -318,6 +322,10 @@ export type KandidatRelease = { id: number; platform: string; hatKauf?: boolean;
  */
 const WAISE =
 	"physical_source IS NOT 'manuell' " +
+	// Der Vermerk "geschnitten" (Nachtrag f2f) ist ein Urteil des Nutzers ueber
+	// die Fassung wie ein manueller Physisch-Status - ein Release, das ihn
+	// traegt, geht nicht still mit einem geloeschten Wunsch verloren.
+	"AND geschnitten = 0 " +
 	"AND NOT EXISTS (SELECT 1 FROM trophy_progress WHERE release_id = release.id) " +
 	"AND NOT EXISTS (SELECT 1 FROM physical_copy WHERE release_id = release.id) " +
 	"AND NOT EXISTS (SELECT 1 FROM digital_entitlement WHERE release_id = release.id) " +
@@ -1004,7 +1012,7 @@ aeenliste haengt
 					"r.psn_product_id, r.markt_geprueft_am, r.markt_rohangebote, " +
 					"r.store_price_cents, r.store_base_price_cents, r.store_is_sale, r.store_plus, " +
 					"r.store_produkt_name, r.store_befund, r.store_geprueft_am, r.store_nicht_im_store_am, " +
-					"r.store_hoeher_id, r.store_hoeher_name, r.store_eigen_cents, r.store_eigen_grundspiel, " +
+					"r.store_hoeher_id, r.store_hoeher_name, r.store_eigen_cents, r.store_eigen_grundspiel, r.geschnitten, " +
 					"t.np_communication_id, t.title_name, t.platform AS trophy_platform, t.icon_url, t.progress_pct, " +
 					"t.defined_bronze, t.defined_silver, t.defined_gold, t.defined_platinum, " +
 					"t.earned_bronze, t.earned_silver, t.earned_gold, t.earned_platinum, t.last_played_at, " +
@@ -1327,7 +1335,8 @@ aeenliste haengt
 
 	/**
 	 * Release von Hand aendern (Stufe 14): Disc-Fassung und PSN-Produkt-Id,
-	 * seit Stufe 20g die Grenze des Preisalarms.
+	 * seit Stufe 20g die Grenze des Preisalarms, seit f2f der Vermerk
+	 * "geschnitten".
 	 *
 	 * `ja` und `nein` sind das Urteil des Nutzers und tragen Quelle
 	 * 'manuell' - kein automatischer Prozess (IGDB, spaeter Feed) ueberschreibt
@@ -1337,12 +1346,12 @@ aeenliste haengt
 	 */
 	async releaseAendern(
 		id: number,
-		felder: { discFassung?: DiscFassung; psnProductId?: string | null; preisGrenzeCents?: number | null },
+		felder: { discFassung?: DiscFassung; psnProductId?: string | null; preisGrenzeCents?: number | null; geschnitten?: boolean },
 	): Promise<(ReleaseFelder & { erledigt: Array<{ id: number; kind: string }> }) | null> {
 		const lesen = () =>
 			this.db
 				.prepare(
-					"SELECT physical_release_status, physical_source, psn_product_id, preis_grenze_cents FROM release WHERE id = ?",
+					"SELECT physical_release_status, physical_source, psn_product_id, preis_grenze_cents, geschnitten FROM release WHERE id = ?",
 				)
 				.bind(id)
 				.first<ReleaseFelder>();
@@ -1404,6 +1413,25 @@ aeenliste haengt
 					neu: felder.preisGrenzeCents === null ? null : String(felder.preisGrenzeCents),
 				}),
 			);
+		}
+		// Vermerk "geschnitten" (Nachtrag f2f): nur vom Nutzer, zweiwertig.
+		// Derselbe Wert noch einmal laesst Zeile und Protokoll, wie sie sind.
+		if (felder.geschnitten !== undefined) {
+			const neu = felder.geschnitten ? 1 : 0;
+			if (neu !== vorher.geschnitten) {
+				setzungen.push("geschnitten = ?");
+				werte.push(neu);
+				ereignisse.push(
+					this.events.statement({
+						source: "nutzer",
+						kind: "release_geaendert",
+						releaseId: id,
+						field: "geschnitten",
+						alt: String(vorher.geschnitten),
+						neu: String(neu),
+					}),
+				);
+			}
 		}
 		// Eine eingetragene Store-Fassung loescht den Vermerk "nicht im Store"
 		// (Nachtrag 20j-c-b) - hier am Schritt, damit Adressfeld, Fassungswahl
