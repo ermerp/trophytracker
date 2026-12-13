@@ -13,25 +13,26 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 - **Leerer Zustand:** jede Ansicht in einer lokalen D1 ohne Fachzeilen. Erwartet: ein Satz, der sagt, warum nichts da ist und wie etwas dazukommt – kein leerer Rahmen, keine „0" als Wert ([13.2](13-2-darstellungsregeln.md)).
 - **Offline:** jede Ansicht einmal online laden, dann das Netz im Browser abschalten (DevTools-Protokoll) und neu öffnen. Erwartet: Daten aus dem Cache `api`, der Offline-Balken, keine Schreibaktion, die scheinbar gelingt ([13.3](13-3-gestaltung-und-pwa.md)). Auf dem Handy prüft der Nutzer selbst im Flugmodus.
 - **Sichere Bereiche:** headless sind `env(safe-area-inset-*)` null. Nachgestellt werden 37 px oben und 17 px unten, indem die `env()`-Regeln durch feste Pixelwerte ersetzt werden; geprüft werden Kopfzeile, untere Navigation, Tafeln, „nach oben" und der Offline-Balken.
+- **Der Nutzer geht jede Ansicht selbst durch** (Entscheidung vom 13.12.2026), nach den Messungen und mit deren Bildern, auf dem Handy mit seinen echten Daten: Die Messung ersetzt den Alltag nicht. Je Ansicht wird festgehalten: ok, Befund oder bewusst so belassen – Spalte „Nutzer".
 - **Drei Fragen je Ansicht:** Findet man, was die Ansicht verspricht, ohne es zu wissen? Versteht man jede Zahl und jede Marke ohne Erklärung? Wie viele Handgriffe bis zur häufigsten Aktion?
 
 ### Die Ansichten
 
 Ergebnis je Feld: **ok** mit Datum, oder **B<n>** – ein Befund unten. Leer heißt: noch nicht geprüft.
 
-| Ansicht | Pfad | 360 / 390 | 1280 / 2030 | leer | offline | sichere Bereiche | drei Fragen |
-|---|---|---|---|---|---|---|---|
-| Start | `/start` | | | | | | |
-| Sammlung | `/sammlung` | | | | | | |
-| Spieldetail | `/spiel/:id` | | | – | | | |
-| Wunschliste | `/wunschliste` | | | | | | |
-| To-Do | `/todo` | | | | | | |
-| Backlog | `/backlog` | | | | | | |
-| Kaufliste | `/kaufliste` | | | | | | |
-| Lücken (Block A) | `/luecken` | | | | | | |
-| Erscheint bald | `/erscheint-bald` | | | | | | |
-| Änderungen | `/aenderungen` | | | | | | |
-| Einstellungen | `/einstellungen` | | | – | | | |
+| Ansicht | Pfad | 360 / 390 | 1280 / 2030 | leer | offline | sichere Bereiche | drei Fragen | Nutzer |
+|---|---|---|---|---|---|---|---|---|
+| Start | `/start` | | | | | | | |
+| Sammlung | `/sammlung` | | | | | | | |
+| Spieldetail | `/spiel/:id` | | | – | | | | |
+| Wunschliste | `/wunschliste` | | | | | | | |
+| To-Do | `/todo` | | | | | | | |
+| Backlog | `/backlog` | | | | | | | |
+| Kaufliste | `/kaufliste` | | | | | | | |
+| Lücken (Block A) | `/luecken` | | | | | | | |
+| Erscheint bald | `/erscheint-bald` | | | | | | | |
+| Änderungen | `/aenderungen` | | | | | | | |
+| Einstellungen | `/einstellungen` | | | – | | | | |
 
 Das Spieldetail und die Einstellungen haben keinen leeren Zustand im Sinn einer Liste; im Spieldetail werden stattdessen ein Spiel ohne Trophäenliste, ohne Release und ohne Preis geprüft.
 
