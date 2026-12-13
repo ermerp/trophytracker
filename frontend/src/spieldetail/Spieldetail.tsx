@@ -78,6 +78,8 @@ export function Spieldetail() {
   const [ohneBesitzZurueck, setOhneBesitzZurueck] = useState<{ releaseId: number; vorher: string | null } | null>(null)
   // Nach dem Plattform-Umzug (f1z): die Antwort des Worker – sie nennt, was umzog, für „Rückgängig".
   const [umzugZurueck, setUmzugZurueck] = useState<Umzug | null>(null)
+  // Nach „geschnitten" vermerken oder zurücknehmen (f2f): das Release und der Wert davor, für „Rückgängig".
+  const [schnittZurueck, setSchnittZurueck] = useState<{ releaseId: number; vorher: boolean } | null>(null)
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -116,6 +118,7 @@ export function Spieldetail() {
     setVermerkZurueck(null)
     setOhneBesitzZurueck(null)
     setUmzugZurueck(null)
+    setSchnittZurueck(null)
     try {
       const ergebnis = await aktion()
       const eigene =
@@ -237,6 +240,28 @@ export function Spieldetail() {
       setOhneBesitzZurueck({ releaseId, vorher: a.vermerktAm })
       setMeldung('Vermerk „gespielt ohne Besitz" entfernt.')
     })
+  }
+
+  /**
+   * Vermerk „geschnitten" setzen oder zurücknehmen (Nachtrag f2f) – über
+   * `PATCH /api/releases/:id`, das Ereignis schreibt der Worker. „Rückgängig"
+   * schickt den Wert von vorher.
+   */
+  function geschnitten(releaseId: number, setzen: boolean) {
+    return tue(async () => {
+      await anfrage(`/api/releases/${releaseId}`, { methode: 'PATCH', koerper: { geschnitten: setzen } })
+      setSchnittZurueck({ releaseId, vorher: !setzen })
+      setMeldung(setzen ? 'Als geschnitten vermerkt.' : 'Vermerk „geschnitten" zurückgenommen.')
+    })
+  }
+
+  function schnittRueckgaengig() {
+    if (!schnittZurueck) return
+    const z = schnittZurueck
+    return tue(
+      () => anfrage(`/api/releases/${z.releaseId}`, { methode: 'PATCH', koerper: { geschnitten: z.vorher } }),
+      z.vorher ? 'Vermerk wiederhergestellt.' : 'Vermerk zurückgenommen.',
+    )
   }
 
   function ohneBesitzRueckgaengig() {
@@ -511,6 +536,12 @@ export function Spieldetail() {
                 <button type="button" disabled={laeuft} onClick={() => void ohneBesitzRueckgaengig()}>Rückgängig</button>
               </>
             )}
+            {schnittZurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void schnittRueckgaengig()}>Rückgängig</button>
+              </>
+            )}
           </p>
         )}
 
@@ -547,6 +578,7 @@ export function Spieldetail() {
               onVermerkAblehnen={(kauf) => void vermerkAblehnen(kauf)}
               onOhneBesitz={(vermerken) => void ohneBesitz(r.id, vermerken)}
               onUmstellen={(ziel) => void umstellen(r, ziel)}
+              onGeschnitten={(setzen) => void geschnitten(r.id, setzen)}
             />
           ))}
 

@@ -628,6 +628,8 @@ export const gameRoutes = new Hono<AppEnv>()
 					besitz.exemplare.some((e) => e.release_id === r.id) || besitz.digital.some((d) => d.release_id === r.id)
 						? null
 						: r.ohne_besitz_am,
+				/** Vermerk "geschnitten" des Nutzers (Nachtrag f2f); false heisst "kein Vermerk", nie "ungeschnitten". */
+				geschnitten: r.geschnitten === 1,
 			})),
 		});
 	})

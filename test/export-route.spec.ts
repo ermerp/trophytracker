@@ -129,7 +129,7 @@ describe("GET /api/export/:liste.csv", () => {
 	it("schreibt die deutsche Kopfzeile", async () => {
 		const text = await (await hole("/api/export/sammlung.csv")).text();
 		expect(text.split("\r\n")[0]).toBe(
-			"Titel;Plattform;Disc-Fassung;Exemplare;Digital;Fortschritt %;Platin;Status;Bewertung;Zuletzt gespielt",
+			"Titel;Plattform;Disc-Fassung;Exemplare;Digital;Fortschritt %;Platin;Status;Bewertung;Zuletzt gespielt;Geschnitten",
 		);
 	});
 
@@ -138,7 +138,7 @@ describe("GET /api/export/:liste.csv", () => {
 		const text = await (await hole("/api/export/sammlung.csv")).text();
 		const zeile = text.split("\r\n")[1];
 		expect(zeile).toBe(
-			"God of War Ragnarök;PS5;unbekannt;1;PS Plus;100;erspielt;komplettiert;9;2025-03-01T10:00:00Z",
+			"God of War Ragnarök;PS5;unbekannt;1;PS Plus;100;erspielt;komplettiert;9;2025-03-01T10:00:00Z;",
 		);
 	});
 
@@ -154,7 +154,34 @@ describe("GET /api/export/:liste.csv", () => {
 			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (2, 2, 'PS3')"),
 		]);
 		const text = await (await hole("/api/export/sammlung.csv")).text();
-		expect(text.split("\r\n")[1]).toBe("Ohne Liste;PS3;unbekannt;0;;;;;;");
+		expect(text.split("\r\n")[1]).toBe("Ohne Liste;PS3;unbekannt;0;;;;;;;");
+	});
+
+	/**
+	 * Vermerk "geschnitten" (Nachtrag f2f): mit Vermerk "ja", ohne das LEERE
+	 * Feld - nie "nein" und nie "0", der Vermerk behauptet ohne sich nichts.
+	 */
+	it("schreibt den Vermerk 'geschnitten' als ja und ohne ihn leer (f2f)", async () => {
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (3, 'Mit Schnitt', 'mit schnitt')"),
+			env.DB.prepare("INSERT INTO release (id, game_id, platform, geschnitten) VALUES (3, 3, 'PS3', 1)"),
+			env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (4, 'Ohne Vermerk', 'ohne vermerk')"),
+			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (4, 4, 'PS3')"),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin) VALUES ('wunsch', 3, 'manuell')"),
+			env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin) VALUES ('wunsch', 4, 'manuell')"),
+			env.DB.prepare("INSERT INTO plan_entry (kind, title_raw, origin) VALUES ('wunsch', 'Freitext', 'manuell')"),
+		]);
+		const sammlung = (await (await hole("/api/export/sammlung.csv")).text()).split("\r\n");
+		expect(sammlung[1]).toBe("Mit Schnitt;PS3;unbekannt;0;;;;;;;ja");
+		expect(sammlung[2]).toBe("Ohne Vermerk;PS3;unbekannt;0;;;;;;;");
+
+		const wunsch = (await (await hole("/api/export/wunsch.csv")).text()).split("\r\n");
+		expect(wunsch[0].endsWith(";Angelegt am;Geschnitten")).toBe(true);
+		expect(wunsch[1].startsWith("Mit Schnitt;PS3;") && wunsch[1].endsWith(";ja")).toBe(true);
+		expect(wunsch[2].startsWith("Ohne Vermerk;PS3;") && wunsch[2].endsWith(";")).toBe(true);
+		// Freitext hat kein Release - auch dort leer, nicht "nein".
+		expect(wunsch[3].startsWith("Freitext;;") && wunsch[3].endsWith(";")).toBe(true);
+		for (const z of [...sammlung, ...wunsch]) expect(z).not.toMatch(/;nein$|;0$/);
 	});
 
 	it("gibt die Trophaeenliste mit Zuordnungskennzeichen aus", async () => {

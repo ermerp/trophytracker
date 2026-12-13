@@ -120,6 +120,7 @@ CREATE TABLE release (
 
   UNIQUE (game_id, platform, edition, region)
 );
+-- Seit 0052 (f2f): geschnitten INTEGER NOT NULL DEFAULT 0 (ohne CHECK)
 
 CREATE TABLE physical_copy (
   id            INTEGER PRIMARY KEY,
@@ -215,6 +216,8 @@ die Bewertung über den Primärschlüssel (`EXPLAIN QUERY PLAN` gegen die Produk
 `PLATTFORM_SQL` las dort vor und nach f1p 4 372 Zeilen).
 
 **Gespielt ohne Besitz** (f1u, Migration 0051): `ohne_besitz_vermerk` ist eine Aussage des Nutzers über den Besitz, eine je Release, ohne Grund; keine Automatik setzt oder nimmt sie, und bei Besitz gilt sie nicht (Lesebedingung). Ansicht: [13.1](13-1-ansichten-listen-und-werkzeuge.md).
+
+**Geschnitten** (f2f, 0052): Vermerk des Nutzers, **zweiwertig** – 0 heißt „kein Vermerk“, nie „ungeschnitten“; hält ein Release in `WAISE`, zieht beim Umzug nicht mit; [16.4](16-4-sammlung-finalisieren.md).
 
 ---
 
