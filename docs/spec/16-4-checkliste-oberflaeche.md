@@ -1,0 +1,76 @@
+← [Inhaltsverzeichnis](README.md) · [16.4 Finale Stufen](16-4-finale-stufen.md)
+
+## 16.4 Finale Stufe 2 – Checkliste der Leseansichten
+
+Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** geprüft wird und **was** dabei herauskam. Geprüft wird nicht, ob etwas funktioniert – das tun die automatischen Tests –, sondern ob es **auffindbar**, **verständlich** und **kurz zu erreichen** ist ([16.4](16-4-finale-stufen.md), Stufe 2). Die Arbeitsansichten gehörten zu Stufe 1 und stehen hier nicht.
+
+### Wie geprüft wird
+
+- **Bestand:** lokale D1 mit erfundenen Zeilen (`scripts/testdaten.mjs`), nie die Produktion – die Bilder zeigten sonst die Sammlung des Nutzers.
+- **Breiten:** 360 × 800 (Gerät des Nutzers), 390 × 844, 1280 × 900 und die Fensterbreite des Nutzers am Desktop, rund 2 030 CSS-px. Ab 48 rem ist das Layout ein anderes.
+- **Überstand gemessen, nicht angesehen:** `document.documentElement.scrollWidth` gegen die Fensterbreite, und jedes Element, dessen rechter Rand über seinen Block ragt. Dass etwas genau passt, ist kein Bestand.
+- **Aufgeklapptes** (Menüs, Tafeln, Sortierung, Filter) über `scripts/bilder.mjs`, jeder Handgriff ein eigener Schritt.
+- **Leerer Zustand:** jede Ansicht in einer lokalen D1 ohne Fachzeilen. Erwartet: ein Satz, der sagt, warum nichts da ist und wie etwas dazukommt – kein leerer Rahmen, keine „0" als Wert ([13.2](13-2-darstellungsregeln.md)).
+- **Offline:** jede Ansicht einmal online laden, dann das Netz im Browser abschalten (DevTools-Protokoll) und neu öffnen. Erwartet: Daten aus dem Cache `api`, der Offline-Balken, keine Schreibaktion, die scheinbar gelingt ([13.3](13-3-gestaltung-und-pwa.md)). Auf dem Handy prüft der Nutzer selbst im Flugmodus. **Chrome 151 setzt die Offline-Emulation der Seite bei jedem `Page.navigate` zurück** (`navigator.onLine` wieder true, kein Balken) – sie wird nach jeder Navigation neu gesetzt, auf Seite und Service-Worker-Ziel, und der Server läuft dabei nicht.
+- **Sichere Bereiche:** headless sind `env(safe-area-inset-*)` null. Nachgestellt werden 37 px oben und 17 px unten, indem die `env()`-Regeln durch feste Pixelwerte ersetzt werden; geprüft werden Kopfzeile, untere Navigation, Tafeln, „nach oben" und der Offline-Balken.
+- **Der Nutzer geht jede Ansicht selbst durch** (Entscheidung vom 13.12.2026), nach den Messungen und mit deren Bildern, auf dem Handy mit seinen echten Daten: Die Messung ersetzt den Alltag nicht. Je Ansicht wird festgehalten: ok, Befund oder bewusst so belassen – Spalte „Nutzer".
+- **Drei Fragen je Ansicht:** Findet man, was die Ansicht verspricht, ohne es zu wissen? Versteht man jede Zahl und jede Marke ohne Erklärung? Wie viele Handgriffe bis zur häufigsten Aktion?
+
+### Die Ansichten
+
+**Messdurchgang am 13.12.2026** (Agent, lokal mit erfundenen Zeilen: 430 Spiele, 0 Einzeltrophäen, keine Cover; leerer Zustand in einer eigenen D1 über `--persist-to`). Ergebnis je Feld: **ok** oder **B<n>** – ein Befund unten. Die Spalte „Nutzer“ ist offen.
+
+| Ansicht | Pfad | 360 / 390 | 1280 / 2030 | leer | offline | sichere Bereiche | drei Fragen | Nutzer |
+|---|---|---|---|---|---|---|---|---|
+| Start | `/start` | ok | B21 | B4, B17 | ok | B1, B2, B9 | B11 | |
+| Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | |
+| Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | |
+| Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | |
+| To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | |
+| Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | |
+| Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | |
+| Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | |
+| Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | |
+| Änderungen | `/aenderungen` | B15 | B15 | B15 | ok | B16 | B15 | |
+| Einstellungen | `/einstellungen` | ok | ok | – (B17) | ok | B3 | B17 | |
+
+Das Spieldetail und die Einstellungen haben keinen leeren Zustand im Sinn einer Liste; im Spieldetail werden stattdessen ein Spiel ohne Trophäenliste, ohne Release und ohne Preis geprüft.
+
+**Bekannt vor dem Durchgang:** Die Sammlung sortiert nach Kritikerwertung und Erscheinungsdatum, zeigt aber keinen der beiden Werte (Vermerk vom 21.10.2026; für Wunsch-, Kaufliste und Lücken erledigt mit f2e). Gelöst wird er nach dem Durchgang am Prototyp (Entscheidung des Nutzers vom 13.12.2026).
+
+### Befunde
+
+Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downloads\f2-durchgang`), nicht im Repository. **[g]** gemessen, **[n]** gemessen in der Nachstellung der sicheren Bereiche (auf dem Gerät zu bestätigen), **[b]** beobachtet. Entscheidung des Nutzers: offen für alle.
+
+**Fehler**
+- **B1** [n] Untere Leiste rechnet den sicheren Bereich doppelt (`height: calc(64px + env())` und `padding-bottom: env()` bei `content-box`): mit 17 px 99 statt 82 px hoch, am Seitenende rund 10 px Inhalt darunter, „nach oben" 2 px überdeckt.
+- **B2** [n] Mit 37 px oben verdeckt die Kopfzeile (`margin-top: -37px`) die unteren 21 px des Offline-Balkens.
+- **B3** [g] Lücken, 360: „nach oben" verdeckt am Listenende das „⋯" der letzten Zeile ganz (32 × 33 px); in den Einstellungen 31 × 22 px vom Pfeil bei „Anzeige".
+- **B4** [g] Start, leerer Bestand: „unbekannt" in der Kachel „Trophäen" abgeschnitten (105 px Text, 62 px sichtbar bei 360).
+- **B5** [b] Leere Wunschliste sagt „Nichts passt zum Filter." ohne Filter, und nicht, wie ein Wunsch dazukommt.
+- **B6** [b] Offline scheitern Schreibversuche richtig, die Meldung ist aber das englische „Failed to fetch" – im Spieldetail weit weg vom Statusfeld.
+- **B7** [b] Offline zeigt ein online nie geöffnetes Spiel „Failed to fetch" (in der App) oder Chromes Fehlerseite (direkter Aufruf); ebenso die nie aufgeklappte Trophäenliste. Folge von Network-First, offen ist der Text.
+
+**Unklarheiten**
+- **B11** „kein Status" neben „nicht gespielt" (Sammlung, Start, Lücken); die Filtertafel kennt „kein Status" nicht.
+- **B12** „Wertung 94" in den Listenzeilen sagt nicht, welche (es ist die Spielerwertung).
+- **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt.
+- **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil.
+- **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
+- **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
+- **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt; Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
+- **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert.
+- **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum.
+
+**Kleinigkeiten**
+- **B8** [g] Backlog: vier Knöpfe zu 40 px in 146,8 px, der Mülleimer ragt bei 360 um 13,2 px über die Knopfleiste (auch 1280 und 2030; bei 390 passt es).
+- **B9** [g] Start: Die Glockentafel endet 10 px unter dem Beginn der Leiste (`max-height` ohne Polsterung), mit sicheren Bereichen 27 px; sie scrollt in sich.
+- **B10** [g] Release-Menü im Spieldetail und „⋯" der letzten Wunschzeile reichen bei 360 unter bzw. an die Leiste.
+- **B18** Leere Sätze uneinheitlich gesetzt (grau und klein gegen weiß und größer).
+- **B19** Spieldetail, 360: „nicht gespielt · auf Backlog" bricht neben „ändern" in zwei Zeilen.
+- **B21** Start, ab 1280: rund 100 px Leerraum in der Kachel „Trophäen-Level".
+- **B23** Titel werden nicht natürlich sortiert („13" vor „4") – ob echte Reihen betroffen sind, ist nicht geprüft.
+
+**Mit den Testdaten nicht prüfbar:** Cover offline, Einzeltrophäenliste, „Erscheint bald" gefüllt, ein Spiel ohne Release – das sieht der Nutzer beim eigenen Durchgang.
+
+**Nächster Schritt:** Der Nutzer geht die Ansichten nacheinander durch, beginnend mit Start, und entscheidet je Befund (bauen, so lassen, anders); für B1/B2 auf dem Handy das Ende einer langen Liste ansehen. Danach Prototyp Sortierwert, dann Nachträge.
