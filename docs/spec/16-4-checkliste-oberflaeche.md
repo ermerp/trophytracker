@@ -24,7 +24,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 |---|---|---|---|---|---|---|---|---|
 | Start | `/start` | ok | B21 | B4, B17 | ok | B1, B2, B9 | B11 | 14.12.: bauen B4 (als „–“), B9; nicht belegt B1, B2, B21; so lassen B17; B11 bei der Sammlung |
 | Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | 14.12.: bauen B7, B11 (als „nicht gespielt“), B22 (als „Erschienen“); so lassen B13, B23 |
-| Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | |
+| Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | 14.12.: bauen B6, B7, B10 (Menü ganz ins Bild scrollen); B19, B20 gehen in die **Überarbeitung** (unten) |
 | Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | |
 | To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | |
 | Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | |
@@ -59,7 +59,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
 - **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
 - **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt (Start → **so lassen**, 14.12.); Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
-- **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert.
+- **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert. → In die Überarbeitung des Spieldetails (14.12.).
 - **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum. → Sortierung: **„Erschienen“** statt „Release“ (14.12.); „Verworfen“ bei der Wunschliste.
 
 **Kleinigkeiten**
@@ -67,10 +67,17 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B9** [g] Start: Die Glockentafel endet 10 px unter dem Beginn der Leiste (`max-height` ohne Polsterung), mit sicheren Bereichen 27 px; sie scrollt in sich. → **Bauen** (14.12.; gemessen auch ohne sichere Bereiche, auf dem Gerät nicht prüfbar, weil die Glocke leer war).
 - **B10** [g] Release-Menü im Spieldetail und „⋯" der letzten Wunschzeile reichen bei 360 unter bzw. an die Leiste. → **Bauen, anders** (Vorschlag des Nutzers, 14.12.): Beim Öffnen über „⋯“ scrollt die Seite so weit, dass das ganze Menü über der Leiste sichtbar ist.
 - **B18** Leere Sätze uneinheitlich gesetzt (grau und klein gegen weiß und größer).
-- **B19** Spieldetail, 360: „nicht gespielt · auf Backlog" bricht neben „ändern" in zwei Zeilen.
+- **B19** Spieldetail, 360: „nicht gespielt · auf Backlog" bricht neben „ändern" in zwei Zeilen. → In die Überarbeitung des Spieldetails (14.12.).
 - **B21** Start, ab 1280: rund 100 px Leerraum in der Kachel „Trophäen-Level". → **Nicht belegt** (14.12., Bild vom Desktop des Nutzers): Mit echten Daten füllen Level, Punkte und Fortschrittsbalken die Kachel; die Testdaten haben kein Trophäen-Level.
 - **B23** Titel werden nicht natürlich sortiert („13" vor „4") – ob echte Reihen betroffen sind, ist nicht geprüft. → **So lassen** (14.12.): unter 739 echten Spielen eine Stelle („1943“ vor „3“).
 
 **Mit den Testdaten nicht prüfbar:** Cover offline, Einzeltrophäenliste, „Erscheint bald" gefüllt, ein Spiel ohne Release – das sieht der Nutzer beim eigenen Durchgang.
+
+**Überarbeitung des Spieldetails** (Wunsch des Nutzers vom 14.12.2026, nach dem Durchgang; erst Prototyp mit echten Summen, dann Code): Die Ansicht hat noch keine eigene Gestaltungsrunde bekommen. Was den Nutzer stört bzw. was er möchte:
+- Preise: alle drei Kurven (Händler, Markt, Store) in **einem** Diagramm; der Preisabschnitt wirkt unaufgeräumt.
+- Reihenfolge nach Lage: Bei einem Release **in der Sammlung** zuerst Trophäen, Status, Spielzeit, dann Preise (heute umgekehrt). Bei einem **Wunsch** ist der Preis das Wichtigste und steht aufgeklappt oben; „Keine Trophäenliste – …“ und der Status wirken dort fehl am Platz.
+- Mehrere Releases: Ein nicht gespieltes und nicht gewolltes Release neben einem gespielten ist zu präsent.
+- „Verlauf“ (Ereignisse) wirkt am Desktop wie ein dünner Strich; die Seite ist am Desktop insgesamt leer.
+- Idee: ein Hintergrundbild hinter den Releases (IGDB-Artwork) – bräuchte ein neues Feld und einen IGDB-Abruf, also Migration und externe Schnittstelle: vorher planen; im Prototyp mit und ohne Bild zeigen.
 
 **Nächster Schritt:** Der Nutzer geht die Ansichten nacheinander durch, beginnend mit Start, und entscheidet je Befund (bauen, so lassen, anders); für B1/B2 auf dem Handy das Ende einer langen Liste ansehen. Danach Prototyp Sortierwert, dann Nachträge.
