@@ -33,3 +33,32 @@
   **Verspätung 14 h 19 bis 15 h 56**, etwas weniger als an den Vortagen; alle nach dem Ende der Cron-Fenster.
   Zwischen 12.12. 13 UTC und Mitternacht 0 gelesene Zeilen (keine Nutzung).
 - `rows_read_24h` am 13.12. um 20:05 UTC **149 917**, `rows_written_24h` 4 356.
+
+#### Nacht zum 14.12.2026
+
+60 Cron-Aufrufe, alle ok, 12 Standorte, zwei Leerlauf-Aufrufe über 10 ms (beide DEN). Keine Kaufliste (Wochenlauf
+erst zum 20.12.). Ausgewertet am 14.12.2026 um 14:35 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Kaufliste Median (min–max), über 10 / 15 | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|---|
+| 14.12. | 10 (6–18), 5 / 1 (n = 11) | **22 (DEN)**, `spitze`, 25 Spiele | – | 4 / 4 | 17 953 / 60 262 |
+
+- **Arbeitende Aufrufe (n = 20): Median 10, P90 15, zwei über 15** – Budget verfehlt. Über 15: Spielzeit 00:55
+  (22, DEN; 09.12. ebenfalls DEN 21) und Sync 00:05 (18, DEN, Abruf `offset=200`). Über 10 außerdem: Sync 00:00
+  (11 AMS, mit Anmeldung), 00:25 (11 ORD), 00:30 (11 NRT), 00:35 (11 DEN); `jahre` 03:00 (12 NRT),
+  `spielzeit_zuordnen` 03:05 (11 DFW, 61 geprüft, 0 zugeordnet), `igdb_auffrischen` 03:20 (15 HKG, 50 Spiele;
+  09.12. HKG 20). Keine Optimierung vor der Disc-Messung um den 16.12. (Entscheidung des Nutzers vom 06.12.).
+- **Leerlauf PSN über 10:** 01:35 (12) und 02:55 (14), beide DEN – P99 im PSN-Leerlauf damit über 10; die
+  übrigen 21 Leerlauf-Aufrufe 2–9 ms. Offener Punkt „DEN-Abweichung" (16.2).
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. Level 6 (ORD). Wartung: `igdb_auffrischen` 1 + 49 + 50 + 50,
+  `igdb_physisch` 1 gesetzt (6 ms DFW), danach `grenze 4/4`.
+- **Anmeldung:** zwei `refresh` (00:00, 00:55). Frist **16.12. 01:45 UTC**.
+- **Preisläufe vom 13.12.:** Gebrauchtpreise 04:24 (9:51 min) und 05:42 (22 s), Store 04:36 (6:06 min) und 05:55 –
+  **Verspätung 14 h 08 bis 15 h 07**; die beiden langen Läufe **erstmals seit dem 07.12. wieder im
+  Wartungsfenster**, daher Wartung 60 262 Zeilen (13.12.: 26 667; Stunden 03 und 04 je rund 30 000). Der
+  Wartungs-Leerlauf blieb dabei bei 1–7 ms.
+- **`rows_read_24h` am 14.12. um 14:35 UTC 966 325** (13.12.: 149 917), `rows_written_24h` 4 450. Getragen von
+  der **Stunde 13.12. 20 UTC mit 743 367 Zeilen: App-Nutzung**, belegt an der Telemetry (397 Ereignisse, darunter
+  23 × `PATCH /api/releases/:id` – die 23 Vermerke „geschnitten" –, 84 × `GET /api/plans`, 66 Spieldetails,
+  2 CSV-Exporte); größter Anteil in der Stichprobe (`d1QueriesAdaptiveGroups`) die Planlisten mit rund 2 500 Zeilen
+  je Abruf. Kein Import, kein Ausreißer einer Abfrage.
