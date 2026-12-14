@@ -18,21 +18,21 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 
 ### Die Ansichten
 
-**Messdurchgang am 13.12.2026** (Agent, lokal mit erfundenen Zeilen: 430 Spiele, 0 Einzeltrophäen, keine Cover; leerer Zustand in einer eigenen D1 über `--persist-to`). Ergebnis je Feld: **ok** oder **B<n>** – ein Befund unten. Die Spalte „Nutzer“ ist offen.
+**Messdurchgang am 13.12.2026** (Agent, lokal mit erfundenen Zeilen: 430 Spiele, 0 Einzeltrophäen, keine Cover; leerer Zustand in einer eigenen D1 über `--persist-to`). Ergebnis je Feld: **ok** oder **B<n>** – ein Befund unten. Die Spalte „Nutzer“ hat der Nutzer am 14.12.2026 gefüllt, mit seinen echten Daten und Bildern vom Gerät.
 
 | Ansicht | Pfad | 360 / 390 | 1280 / 2030 | leer | offline | sichere Bereiche | drei Fragen | Nutzer |
 |---|---|---|---|---|---|---|---|---|
-| Start | `/start` | ok | B21 | B4, B17 | ok | B1, B2, B9 | B11 | |
-| Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | |
-| Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | |
-| Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | |
-| To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | |
-| Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | |
-| Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | |
-| Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | |
-| Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | |
-| Änderungen | `/aenderungen` | B15 | B15 | B15 | ok | B16 | B15 | |
-| Einstellungen | `/einstellungen` | ok | ok | – (B17) | ok | B3 | B17 | |
+| Start | `/start` | ok | B21 | B4, B17 | ok | B1, B2, B9 | B11 | 14.12.: bauen B4 (als „–“), B9; nicht belegt B1, B2, B21; so lassen B17; B11 bei der Sammlung |
+| Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | 14.12.: bauen B7, B11 (als „nicht gespielt“), B22 (als „Erschienen“); so lassen B13, B23 |
+| Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | 14.12.: bauen B6, B7, B10 (Menü ganz ins Bild scrollen); B19, B20 gehen in die **Überarbeitung** (unten) |
+| Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | 14.12.: bauen B5, B6, B10, B22 (als „Verwerfen“), B24; so lassen B12 |
+| To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | 14.12.: bauen B14 (Sanduhr für „ins Backlog“), B25; Einleitungssatz passt zu den echten Daten (4 Einträge, alle „am Spielen“) |
+| Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | 14.12.: bauen B6, B14 (neues Zeichen für „auf To-Do“), B18, B25 (erledigt B8); so lassen B12 |
+| Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | 14.12.: ok; Entscheidungen der Wunschliste gelten mit (B6, B10, B22, B24) |
+| Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | 14.12.: bauen B3 (auf dem Gerät bestätigt), B11 |
+| Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | 14.12.: bauen B16, B18; Zugang über den Link in Wunsch- und Kaufliste reicht (echte Daten: 1 Titel) |
+| Änderungen | `/aenderungen` | B15 | B15 | B15 | ok | B16 | B15 | 14.12.: bauen B15 (alle vier Teile), B16 |
+| Einstellungen | `/einstellungen` | ok | ok | – (B17) | ok | B3 | B17 | 14.12.: bauen B3; so lassen B17 |
 
 Das Spieldetail und die Einstellungen haben keinen leeren Zustand im Sinn einer Liste; im Spieldetail werden stattdessen ein Spiel ohne Trophäenliste, ohne Release und ohne Preis geprüft.
 
@@ -40,37 +40,8 @@ Das Spieldetail und die Einstellungen haben keinen leeren Zustand im Sinn einer 
 
 ### Befunde
 
-Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downloads\f2-durchgang`), nicht im Repository. **[g]** gemessen, **[n]** gemessen in der Nachstellung der sicheren Bereiche (auf dem Gerät zu bestätigen), **[b]** beobachtet. Entscheidung des Nutzers: offen für alle.
+Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md).
 
-**Fehler**
-- **B1** [n] Untere Leiste rechnet den sicheren Bereich doppelt (`height: calc(64px + env())` und `padding-bottom: env()` bei `content-box`): mit 17 px 99 statt 82 px hoch, am Seitenende rund 10 px Inhalt darunter, „nach oben" 2 px überdeckt.
-- **B2** [n] Mit 37 px oben verdeckt die Kopfzeile (`margin-top: -37px`) die unteren 21 px des Offline-Balkens.
-- **B3** [g] Lücken, 360: „nach oben" verdeckt am Listenende das „⋯" der letzten Zeile ganz (32 × 33 px); in den Einstellungen 31 × 22 px vom Pfeil bei „Anzeige".
-- **B4** [g] Start, leerer Bestand: „unbekannt" in der Kachel „Trophäen" abgeschnitten (105 px Text, 62 px sichtbar bei 360).
-- **B5** [b] Leere Wunschliste sagt „Nichts passt zum Filter." ohne Filter, und nicht, wie ein Wunsch dazukommt.
-- **B6** [b] Offline scheitern Schreibversuche richtig, die Meldung ist aber das englische „Failed to fetch" – im Spieldetail weit weg vom Statusfeld.
-- **B7** [b] Offline zeigt ein online nie geöffnetes Spiel „Failed to fetch" (in der App) oder Chromes Fehlerseite (direkter Aufruf); ebenso die nie aufgeklappte Trophäenliste. Folge von Network-First, offen ist der Text.
+**Durchgang abgeschlossen am 14.12.2026.** Zu bauen (Nachträge, Bau durch Agenten): B3, B4 (als „–“), B5, B6 + B7, B9, B10 (Menü ins Bild scrollen), B11 („nicht gespielt“), B14 (Sanduhr in To-Do, neues Zeichen für „auf To-Do“ im Backlog – Vorschläge beim Bau), B15 (vier Teile), B16, B18, B22 („Erschienen“, „Verwerfen“), B24 (Gebrauchtangebot direkt verwerfen), B25 (kein „entfernen“ an offenen To-Do-/Backlog-Einträgen). So belassen oder nicht belegt: B1, B2, B12, B13, B17, B21, B23; B8 erledigt mit B25. B19 und B20 gehen in die Überarbeitung des Spieldetails.
 
-**Unklarheiten**
-- **B11** „kein Status" neben „nicht gespielt" (Sammlung, Start, Lücken); die Filtertafel kennt „kein Status" nicht.
-- **B12** „Wertung 94" in den Listenzeilen sagt nicht, welche (es ist die Spielerwertung).
-- **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt.
-- **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil.
-- **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
-- **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
-- **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt; Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
-- **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert.
-- **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum.
-
-**Kleinigkeiten**
-- **B8** [g] Backlog: vier Knöpfe zu 40 px in 146,8 px, der Mülleimer ragt bei 360 um 13,2 px über die Knopfleiste (auch 1280 und 2030; bei 390 passt es).
-- **B9** [g] Start: Die Glockentafel endet 10 px unter dem Beginn der Leiste (`max-height` ohne Polsterung), mit sicheren Bereichen 27 px; sie scrollt in sich.
-- **B10** [g] Release-Menü im Spieldetail und „⋯" der letzten Wunschzeile reichen bei 360 unter bzw. an die Leiste.
-- **B18** Leere Sätze uneinheitlich gesetzt (grau und klein gegen weiß und größer).
-- **B19** Spieldetail, 360: „nicht gespielt · auf Backlog" bricht neben „ändern" in zwei Zeilen.
-- **B21** Start, ab 1280: rund 100 px Leerraum in der Kachel „Trophäen-Level".
-- **B23** Titel werden nicht natürlich sortiert („13" vor „4") – ob echte Reihen betroffen sind, ist nicht geprüft.
-
-**Mit den Testdaten nicht prüfbar:** Cover offline, Einzeltrophäenliste, „Erscheint bald" gefüllt, ein Spiel ohne Release – das sieht der Nutzer beim eigenen Durchgang.
-
-**Nächster Schritt:** Der Nutzer geht die Ansichten nacheinander durch, beginnend mit Start, und entscheidet je Befund (bauen, so lassen, anders); für B1/B2 auf dem Handy das Ende einer langen Liste ansehen. Danach Prototyp Sortierwert, dann Nachträge.
+**Nächster Schritt:** die Bauliste in Nachträge schneiden und bauen; danach die Prototypen – [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) und Sortierwert der Sammlung.
