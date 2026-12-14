@@ -26,7 +26,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 | Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | 14.12.: bauen B7, B11 (als „nicht gespielt“), B22 (als „Erschienen“); so lassen B13, B23 |
 | Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | 14.12.: bauen B6, B7, B10 (Menü ganz ins Bild scrollen); B19, B20 gehen in die **Überarbeitung** (unten) |
 | Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | 14.12.: bauen B5, B6, B10, B22 (als „Verwerfen“), B24; so lassen B12 |
-| To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | |
+| To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | 14.12.: bauen B14 (Sanduhr für „ins Backlog“); Einleitungssatz passt zu den echten Daten (4 Einträge, alle „am Spielen“) |
 | Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | |
 | Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | |
 | Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | |
@@ -55,7 +55,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B11** „kein Status" neben „nicht gespielt" (Sammlung, Start, Lücken); die Filtertafel kennt „kein Status" nicht. → **Bauen:** überall **„nicht gespielt“** statt „kein Status“, wie Ring und Filter (`COALESCE`) es schon zählen; keine Datenänderung (14.12.). Mit den echten Daten (14.12., gelesen): 10 Releases der Sammlung ohne Status, alle besessen und ohne Trophäenliste, also nie gestartet; 0 ausdrücklich `nicht_gespielt`.
 - **B12** „Wertung 94" in den Listenzeilen sagt nicht, welche (es ist die Spielerwertung). → **So lassen** (14.12.).
 - **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt. → **So lassen** (14.12.): Der Nutzer versteht die Zeichen.
-- **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil.
+- **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil. → **Bauen** (14.12.): „ins Backlog“ bekommt die Sanduhr des Reiters „Backlog“; die übrigen Zeichen bleiben.
 - **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
 - **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
 - **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt (Start → **so lassen**, 14.12.); Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
