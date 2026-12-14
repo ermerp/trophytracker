@@ -48,7 +48,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B3** [g] Lücken, 360: „nach oben" verdeckt am Listenende das „⋯" der letzten Zeile ganz (32 × 33 px); in den Einstellungen 31 × 22 px vom Pfeil bei „Anzeige".
 - **B4** [g] Start, leerer Bestand: „unbekannt" in der Kachel „Trophäen" abgeschnitten (105 px Text, 62 px sichtbar bei 360). → **Bauen, als „–“** statt „unbekannt“ – bewusste Ausnahme von der Regel „unbekannt“ (13.2), nur für diese Kachel, weil der Fall nur bei leerer Sammlung eintritt (Entscheidung vom 14.12.).
 - **B5** [b] Leere Wunschliste sagt „Nichts passt zum Filter." ohne Filter, und nicht, wie ein Wunsch dazukommt.
-- **B6** [b] Offline scheitern Schreibversuche richtig, die Meldung ist aber das englische „Failed to fetch" – im Spieldetail weit weg vom Statusfeld.
+- **B6** [b] Offline scheitern Schreibversuche richtig, die Meldung ist aber das englische „Failed to fetch" – im Spieldetail weit weg vom Statusfeld. → **Bauen** (14.12.): deutscher Satz, zusammen mit B7.
 - **B7** [b] Offline zeigt ein online nie geöffnetes Spiel „Failed to fetch" (in der App) oder Chromes Fehlerseite (direkter Aufruf); ebenso die nie aufgeklappte Trophäenliste. Folge von Network-First, offen ist der Text. → **Bauen** (14.12.): deutscher Satz, der sagt, warum nichts vorliegt; zusammen mit B6.
 
 **Unklarheiten**
@@ -65,7 +65,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 **Kleinigkeiten**
 - **B8** [g] Backlog: vier Knöpfe zu 40 px in 146,8 px, der Mülleimer ragt bei 360 um 13,2 px über die Knopfleiste (auch 1280 und 2030; bei 390 passt es).
 - **B9** [g] Start: Die Glockentafel endet 10 px unter dem Beginn der Leiste (`max-height` ohne Polsterung), mit sicheren Bereichen 27 px; sie scrollt in sich. → **Bauen** (14.12.; gemessen auch ohne sichere Bereiche, auf dem Gerät nicht prüfbar, weil die Glocke leer war).
-- **B10** [g] Release-Menü im Spieldetail und „⋯" der letzten Wunschzeile reichen bei 360 unter bzw. an die Leiste.
+- **B10** [g] Release-Menü im Spieldetail und „⋯" der letzten Wunschzeile reichen bei 360 unter bzw. an die Leiste. → **Bauen, anders** (Vorschlag des Nutzers, 14.12.): Beim Öffnen über „⋯“ scrollt die Seite so weit, dass das ganze Menü über der Leiste sichtbar ist.
 - **B18** Leere Sätze uneinheitlich gesetzt (grau und klein gegen weiß und größer).
 - **B19** Spieldetail, 360: „nicht gespielt · auf Backlog" bricht neben „ändern" in zwei Zeilen.
 - **B21** Start, ab 1280: rund 100 px Leerraum in der Kachel „Trophäen-Level". → **Nicht belegt** (14.12., Bild vom Desktop des Nutzers): Mit echten Daten füllen Level, Punkte und Fortschrittsbalken die Kachel; die Testdaten haben kein Trophäen-Level.
