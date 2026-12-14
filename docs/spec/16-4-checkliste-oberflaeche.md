@@ -18,7 +18,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 
 ### Die Ansichten
 
-**Messdurchgang am 13.12.2026** (Agent, lokal mit erfundenen Zeilen: 430 Spiele, 0 Einzeltrophäen, keine Cover; leerer Zustand in einer eigenen D1 über `--persist-to`). Ergebnis je Feld: **ok** oder **B<n>** – ein Befund unten. Die Spalte „Nutzer“ ist offen.
+**Messdurchgang am 13.12.2026** (Agent, lokal mit erfundenen Zeilen: 430 Spiele, 0 Einzeltrophäen, keine Cover; leerer Zustand in einer eigenen D1 über `--persist-to`). Ergebnis je Feld: **ok** oder **B<n>** – ein Befund unten. Die Spalte „Nutzer“ hat der Nutzer am 14.12.2026 gefüllt, mit seinen echten Daten und Bildern vom Gerät.
 
 | Ansicht | Pfad | 360 / 390 | 1280 / 2030 | leer | offline | sichere Bereiche | drei Fragen | Nutzer |
 |---|---|---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 | Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | 14.12.: bauen B3 (auf dem Gerät bestätigt), B11 |
 | Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | 14.12.: bauen B16, B18; Zugang über den Link in Wunsch- und Kaufliste reicht (echte Daten: 1 Titel) |
 | Änderungen | `/aenderungen` | B15 | B15 | B15 | ok | B16 | B15 | 14.12.: bauen B15 (alle vier Teile), B16 |
-| Einstellungen | `/einstellungen` | ok | ok | – (B17) | ok | B3 | B17 | |
+| Einstellungen | `/einstellungen` | ok | ok | – (B17) | ok | B3 | B17 | 14.12.: bauen B3; so lassen B17 |
 
 Das Spieldetail und die Einstellungen haben keinen leeren Zustand im Sinn einer Liste; im Spieldetail werden stattdessen ein Spiel ohne Trophäenliste, ohne Release und ohne Preis geprüft.
 
@@ -58,7 +58,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil. → **Bauen** (14.12.): „ins Backlog“ bekommt die Sanduhr des Reiters „Backlog“; die übrigen Zeichen bleiben. Im Backlog bekommt **„auf To-Do“** ein neues Zeichen statt des einfachen Hakens neben „durchgespielt“ – Vorschläge legt Claude beim Bau vor, der Nutzer wählt (14.12.).
 - **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16". → **Bauen** (14.12.): Zeilen in der Gestalt des Feeds „Neu“ auf Start (mit Uhrzeit), „ohne Code“ statt „leer“ bei der EAN, Filter „Quelle“ als Chips hinter „Filter“, leer nur „Noch keine Änderungen protokolliert.“ Rohwert „status: … → am_spielen“ und die Reihenfolge nicht nach Datum kamen nur aus den Testdaten (echte Daten 14.12.: 0 `bewertung_geaendert` mit `field='status'`).
 - **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar. → **Bauen** (14.12.): Kopfzeile mit Pfeil zurück und Titel wie im Spieldetail, in beiden Ansichten; der Zugang bleibt (Link in Wunsch- und Kaufliste, sobald etwas vorgemerkt ist).
-- **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt (Start → **so lassen**, 14.12.); Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
+- **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt (Start → **so lassen**, 14.12.); Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab (→ **so lassen**, 14.12.).
 - **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert. → In die Überarbeitung des Spieldetails (14.12.).
 - **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum. → Sortierung: **„Erschienen“** statt „Release“ (14.12.); im Menü „⋯“ **„Verwerfen“** statt „Verworfen“ (14.12.).
 
@@ -82,4 +82,6 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - „Verlauf“ (Ereignisse) wirkt am Desktop wie ein dünner Strich; die Seite ist am Desktop insgesamt leer.
 - Idee: ein Hintergrundbild hinter den Releases (IGDB-Artwork) – bräuchte ein neues Feld und einen IGDB-Abruf, also Migration und externe Schnittstelle: vorher planen; im Prototyp mit und ohne Bild zeigen.
 
-**Nächster Schritt:** Der Nutzer geht die Ansichten nacheinander durch, beginnend mit Start, und entscheidet je Befund (bauen, so lassen, anders); für B1/B2 auf dem Handy das Ende einer langen Liste ansehen. Danach Prototyp Sortierwert, dann Nachträge.
+**Durchgang abgeschlossen am 14.12.2026.** Zu bauen (Nachträge, Bau durch Agenten): B3, B4 (als „–“), B5, B6 + B7, B9, B10 (Menü ins Bild scrollen), B11 („nicht gespielt“), B14 (Sanduhr in To-Do, neues Zeichen für „auf To-Do“ im Backlog – Vorschläge beim Bau), B15 (vier Teile), B16, B18, B22 („Erschienen“, „Verwerfen“), B24 (Gebrauchtangebot direkt verwerfen), B25 (kein „entfernen“ an offenen To-Do-/Backlog-Einträgen). So belassen oder nicht belegt: B1, B2, B12, B13, B17, B21, B23; B8 erledigt mit B25. B19 und B20 gehen in die Überarbeitung des Spieldetails.
+
+**Nächster Schritt:** die Bauliste in Nachträge schneiden und bauen; danach die Prototypen – Überarbeitung des Spieldetails (oben) und Sortierwert der Sammlung.
