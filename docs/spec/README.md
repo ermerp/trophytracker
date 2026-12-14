@@ -89,7 +89,8 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-4-offen-dezember.md](16-4-offen-dezember.md) | Finale Stufe 1: Durchsicht der Wünsche (07.12.), kleine offene Punkte, f1z |
 | 16 | [16-4-scan-durchgang.md](16-4-scan-durchgang.md) | Finale Stufe 1: Stand des Scan-Durchgangs, offene Befunde |
 | 16 | [16-4-einstellungen.md](16-4-einstellungen.md) | Finale Stufe 1: Einstellungen aufräumen (f1l), Store-Version wählen (20j-c), Befunde Käufe |
-| 16 | [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) | Finale Stufe 2: Checkliste der Leseansichten, Prüfweise und Befunde |
+| 16 | [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) | Finale Stufe 2: Checkliste der Leseansichten, Prüfweise, Ergebnis je Ansicht und Bauliste |
+| 16 | [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md) | Finale Stufe 2: Befunde des Durchgangs mit den Entscheidungen des Nutzers |
 | 17 | [17-risiken.md](17-risiken.md) | bekannte Risiken und wie damit umgegangen wird |
 
 Im Code stehen Verweise der Form „Abschnitt 5.3". Die Nummern gelten weiter;
