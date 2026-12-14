@@ -25,7 +25,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 | Start | `/start` | ok | B21 | B4, B17 | ok | B1, B2, B9 | B11 | 14.12.: bauen B4 (als „–“), B9; nicht belegt B1, B2, B21; so lassen B17; B11 bei der Sammlung |
 | Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | 14.12.: bauen B7, B11 (als „nicht gespielt“), B22 (als „Erschienen“); so lassen B13, B23 |
 | Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | 14.12.: bauen B6, B7, B10 (Menü ganz ins Bild scrollen); B19, B20 gehen in die **Überarbeitung** (unten) |
-| Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | |
+| Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | 14.12.: bauen B5, B6, B10, B22 (als „Verwerfen“), B24; so lassen B12 |
 | To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | |
 | Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | |
 | Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | |
@@ -47,20 +47,20 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B2** [n] Mit 37 px oben verdeckt die Kopfzeile (`margin-top: -37px`) die unteren 21 px des Offline-Balkens. → **Nicht belegt** (14.12., Bild vom Gerät im Flugmodus): Balken ganz lesbar, Kopfzeile darunter.
 - **B3** [g] Lücken, 360: „nach oben" verdeckt am Listenende das „⋯" der letzten Zeile ganz (32 × 33 px); in den Einstellungen 31 × 22 px vom Pfeil bei „Anzeige".
 - **B4** [g] Start, leerer Bestand: „unbekannt" in der Kachel „Trophäen" abgeschnitten (105 px Text, 62 px sichtbar bei 360). → **Bauen, als „–“** statt „unbekannt“ – bewusste Ausnahme von der Regel „unbekannt“ (13.2), nur für diese Kachel, weil der Fall nur bei leerer Sammlung eintritt (Entscheidung vom 14.12.).
-- **B5** [b] Leere Wunschliste sagt „Nichts passt zum Filter." ohne Filter, und nicht, wie ein Wunsch dazukommt.
+- **B5** [b] Leere Wunschliste sagt „Nichts passt zum Filter." ohne Filter, und nicht, wie ein Wunsch dazukommt. → **Bauen** (14.12.): ohne Filter ein eigener Satz mit dem Weg über „+“, mit Filter bleibt der jetzige.
 - **B6** [b] Offline scheitern Schreibversuche richtig, die Meldung ist aber das englische „Failed to fetch" – im Spieldetail weit weg vom Statusfeld. → **Bauen** (14.12.): deutscher Satz, zusammen mit B7.
 - **B7** [b] Offline zeigt ein online nie geöffnetes Spiel „Failed to fetch" (in der App) oder Chromes Fehlerseite (direkter Aufruf); ebenso die nie aufgeklappte Trophäenliste. Folge von Network-First, offen ist der Text. → **Bauen** (14.12.): deutscher Satz, der sagt, warum nichts vorliegt; zusammen mit B6.
 
 **Unklarheiten**
 - **B11** „kein Status" neben „nicht gespielt" (Sammlung, Start, Lücken); die Filtertafel kennt „kein Status" nicht. → **Bauen:** überall **„nicht gespielt“** statt „kein Status“, wie Ring und Filter (`COALESCE`) es schon zählen; keine Datenänderung (14.12.). Mit den echten Daten (14.12., gelesen): 10 Releases der Sammlung ohne Status, alle besessen und ohne Trophäenliste, also nie gestartet; 0 ausdrücklich `nicht_gespielt`.
-- **B12** „Wertung 94" in den Listenzeilen sagt nicht, welche (es ist die Spielerwertung).
+- **B12** „Wertung 94" in den Listenzeilen sagt nicht, welche (es ist die Spielerwertung). → **So lassen** (14.12.).
 - **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt. → **So lassen** (14.12.): Der Nutzer versteht die Zeichen.
 - **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil.
 - **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
 - **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
 - **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt (Start → **so lassen**, 14.12.); Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
 - **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert. → In die Überarbeitung des Spieldetails (14.12.).
-- **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum. → Sortierung: **„Erschienen“** statt „Release“ (14.12.); „Verworfen“ bei der Wunschliste.
+- **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum. → Sortierung: **„Erschienen“** statt „Release“ (14.12.); im Menü „⋯“ **„Verwerfen“** statt „Verworfen“ (14.12.).
 
 **Kleinigkeiten**
 - **B8** [g] Backlog: vier Knöpfe zu 40 px in 146,8 px, der Mülleimer ragt bei 360 um 13,2 px über die Knopfleiste (auch 1280 und 2030; bei 390 passt es).
@@ -69,6 +69,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B18** Leere Sätze uneinheitlich gesetzt (grau und klein gegen weiß und größer).
 - **B19** Spieldetail, 360: „nicht gespielt · auf Backlog" bricht neben „ändern" in zwei Zeilen. → In die Überarbeitung des Spieldetails (14.12.).
 - **B21** Start, ab 1280: rund 100 px Leerraum in der Kachel „Trophäen-Level". → **Nicht belegt** (14.12., Bild vom Desktop des Nutzers): Mit echten Daten füllen Level, Punkte und Fortschrittsbalken die Kachel; die Testdaten haben kein Trophäen-Level.
+- **B24** [b, vom Nutzer auf dem Gerät gemeldet, 14.12.] Wunschliste (und jede Preiszeile mit „⋯“): Die Tafel „Gebrauchtangebot prüfen …“ (`AngebotMenue`, `Preis.tsx`) schließt nur mit Escape oder beim Scrollen – kein Schließen-Knopf, kein Tipp daneben; auf dem Handy bleibt sie offen. Dazu war dem Nutzer nicht klar, wofür der Punkt da ist (das günstigste eBay-Angebot, aus dem der Marktpreis stammt, ansehen und als unpassend verwerfen). → **Bauen** (14.12.): schließen wie die übrigen verankerten Menüs.
 - **B23** Titel werden nicht natürlich sortiert („13" vor „4") – ob echte Reihen betroffen sind, ist nicht geprüft. → **So lassen** (14.12.): unter 739 echten Spielen eine Stelle („1943“ vor „3“).
 
 **Mit den Testdaten nicht prüfbar:** Cover offline, Einzeltrophäenliste, „Erscheint bald" gefüllt, ein Spiel ohne Release – das sieht der Nutzer beim eigenen Durchgang.
