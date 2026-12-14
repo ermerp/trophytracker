@@ -23,7 +23,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 | Ansicht | Pfad | 360 / 390 | 1280 / 2030 | leer | offline | sichere Bereiche | drei Fragen | Nutzer |
 |---|---|---|---|---|---|---|---|---|
 | Start | `/start` | ok | B21 | B4, B17 | ok | B1, B2, B9 | B11 | 14.12.: bauen B4 (als „–“), B9; nicht belegt B1, B2, B21; so lassen B17; B11 bei der Sammlung |
-| Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | 14.12.: bauen B7, B11 (als „nicht gespielt“), B22 (als „Erschienen“); so lassen B23; B13 offen |
+| Sammlung | `/sammlung` | ok | B13 | ok | ok (B7) | B1 | B11, B13, B22, B23 | 14.12.: bauen B7, B11 (als „nicht gespielt“), B22 (als „Erschienen“); so lassen B13, B23 |
 | Spieldetail | `/spiel/:id` | B10, B19 | ok | – | B6, B7 | B10 | B20 | |
 | Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | |
 | To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | |
@@ -54,7 +54,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 **Unklarheiten**
 - **B11** „kein Status" neben „nicht gespielt" (Sammlung, Start, Lücken); die Filtertafel kennt „kein Status" nicht. → **Bauen:** überall **„nicht gespielt“** statt „kein Status“, wie Ring und Filter (`COALESCE`) es schon zählen; keine Datenänderung (14.12.). Mit den echten Daten (14.12., gelesen): 10 Releases der Sammlung ohne Status, alle besessen und ohne Trophäenliste, also nie gestartet; 0 ausdrücklich `nicht_gespielt`.
 - **B12** „Wertung 94" in den Listenzeilen sagt nicht, welche (es ist die Spielerwertung).
-- **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt.
+- **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt. → **So lassen** (14.12.): Der Nutzer versteht die Zeichen.
 - **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil.
 - **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
 - **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
