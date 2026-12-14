@@ -28,7 +28,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 | Wunschliste | `/wunschliste` | B10 | ok | B5 | B6 | B1, B2 | B12, B22 | 14.12.: bauen B5, B6, B10, B22 (als „Verwerfen“), B24; so lassen B12 |
 | To-Do | `/todo` | ok | ok | ok | ok | ok | B14 | 14.12.: bauen B14 (Sanduhr für „ins Backlog“), B25; Einleitungssatz passt zu den echten Daten (4 Einträge, alle „am Spielen“) |
 | Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | 14.12.: bauen B6, B14 (neues Zeichen für „auf To-Do“), B18, B25 (erledigt B8); so lassen B12 |
-| Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | |
+| Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | 14.12.: ok; Entscheidungen der Wunschliste gelten mit (B6, B10, B22, B24) |
 | Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | |
 | Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | |
 | Änderungen | `/aenderungen` | B15 | B15 | B15 | ok | B16 | B15 | |
