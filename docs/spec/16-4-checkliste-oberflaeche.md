@@ -30,7 +30,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 | Backlog | `/backlog` | B8 | B8 | B18 | B6 | B1 | B12, B14 | 14.12.: bauen B6, B14 (neues Zeichen für „auf To-Do“), B18, B25 (erledigt B8); so lassen B12 |
 | Kaufliste | `/kaufliste` | ok | ok | ok | ok | ok | B12 | 14.12.: ok; Entscheidungen der Wunschliste gelten mit (B6, B10, B22, B24) |
 | Lücken (Block A) | `/luecken` | B3 | ok | ok | ok | B1, B3 | B11 | 14.12.: bauen B3 (auf dem Gerät bestätigt), B11 |
-| Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | |
+| Erscheint bald | `/erscheint-bald` | ok | ok | ok (B18) | ok | B16 | B16 | 14.12.: bauen B16, B18; Zugang über den Link in Wunsch- und Kaufliste reicht (echte Daten: 1 Titel) |
 | Änderungen | `/aenderungen` | B15 | B15 | B15 | ok | B16 | B15 | |
 | Einstellungen | `/einstellungen` | ok | ok | – (B17) | ok | B3 | B17 | |
 
@@ -57,7 +57,7 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 - **B13** Besitz- und Platinzeichen der Sammlung erklären sich nur über `title`, auf dem Handy nicht erreichbar; in der Listenansicht bei 1280 stehen sie rund 900 px vom Titel entfernt. → **So lassen** (14.12.): Der Nutzer versteht die Zeichen.
 - **B14** To-Do und Backlog: Knopfleisten nur aus Symbolen, zwei Haken nebeneinander; „Ins Backlog" ist ein Download-Pfeil. → **Bauen** (14.12.): „ins Backlog“ bekommt die Sanduhr des Reiters „Backlog“; die übrigen Zeichen bleiben. Im Backlog bekommt **„auf To-Do“** ein neues Zeichen statt des einfachen Hakens neben „durchgespielt“ – Vorschläge legt Claude beim Bau vor, der Nutzer wählt (14.12.).
 - **B15** Änderungen: Rohwerte („am_spielen"), „leer" statt „ohne Code", jede Zeile beginnt mit „– ", Quellenfilter ist ein natives `select`, der leere Zustand nennt „Stufe 16".
-- **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar.
+- **B16** Erscheint bald und Änderungen ohne Kopfzeile und Zurück; Erscheint bald ist nur über drei Handgriffe erreichbar. → **Bauen** (14.12.): Kopfzeile mit Pfeil zurück und Titel wie im Spieldetail, in beiden Ansichten; der Zugang bleibt (Link in Wunsch- und Kaufliste, sobald etwas vorgemerkt ist).
 - **B17** Leerer Anfang: Start zeigt nur Nullen ohne Hinweis, womit man beginnt (Start → **so lassen**, 14.12.); Einstellungen sagen „Zugang erneuern", obwohl es noch keinen gab.
 - **B20** Spieldetail: Der Preisverlauf zeigt zugeklappt keinen Wert. → In die Überarbeitung des Spieldetails (14.12.).
 - **B22** „Verworfen" im Menü „⋯" (Aktion oder Ansicht?); „Release" in der Sortierung meint das Erscheinungsdatum. → Sortierung: **„Erschienen“** statt „Release“ (14.12.); im Menü „⋯“ **„Verwerfen“** statt „Verworfen“ (14.12.).
