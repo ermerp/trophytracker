@@ -62,3 +62,36 @@ erst zum 20.12.). Ausgewertet am 14.12.2026 um 14:35 UTC.
   23 × `PATCH /api/releases/:id` – die 23 Vermerke „geschnitten" –, 84 × `GET /api/plans`, 66 Spieldetails,
   2 CSV-Exporte); größter Anteil in der Stichprobe (`d1QueriesAdaptiveGroups`) die Planlisten mit rund 2 500 Zeilen
   je Abruf. Kein Import, kein Ausreißer einer Abfrage.
+
+#### Nächte zum 15. und 16.12.2026
+
+Je 60 Cron-Aufrufe, alle ok, je 10 Standorte (ohne Standort: 15.12. 04:55, 16.12. 00:10). Keine Kaufliste.
+Ausgewertet am 16.12.2026 um 15:55 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Kaufliste | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|---|
+| 15.12. | 9 (4–15), 3 / 0 (n = 11) | 18 (ORD), `spitze`, 25 Spiele | – | 5 / 4 | 18 051 / 29 783 |
+| 16.12. | 10 (6–21), 5 / 3 (n = 11) | 14 (AMS), `spitze`, 25 Spiele | – | 5 / 4 | 18 149 / 27 803 |
+
+- **Arbeitende Aufrufe – Budget beide Male verfehlt:** 15.12. Median 9, P90 14, einer über 15 (n = 20); 16.12.
+  Median 10, P90 19, drei über 15 (n = 17).
+- **Über 15 ms:** 15.12. Spielzeit 00:55 (18, ORD); 16.12. Sync 00:20, 00:30 und 00:40 (17, 19, 21), **alle drei in DEN**.
+  Über 10 außerdem: 15.12. Sync 00:00 (14 ORD, mit Anmeldung), 00:05 (13 HKG), 00:25 (15 HKG); 16.12. Sync 00:00
+  (11 AMS, mit Anmeldung), 00:35 (12 HKG), Spielzeit 00:55 (14 AMS), `igdb_auffrischen` 03:30 (15 DFW, 45 Spiele).
+- **Leerlauf über 10 nur in DEN:** 15.12. 02:15 (15); 16.12. 01:30, 01:45 und 02:25 (15, 12, 16). Das P99 liegt im
+  PSN-Leerlauf damit beide Male über 10, der Wartungs-Leerlauf blieb bei höchstens 9. Offener Punkt „DEN-Abweichung" (16.2).
+- **Sync:** beide Nächte fertig 00:50, 432 Titel, 0 eingereiht. Level 7 und 9 (NRT). Auffrischen 21 + 50 + 50 + 50 und
+  49 + 49 + 45 Spiele (am 16.12. eines ohne Antwort), `igdb_physisch` am 15.12. 7 ms (LHR, 1 angefragt, 0 gesetzt).
+- **Anmeldung:** je zwei `refresh` (00:00, 00:55), kein Rückfall. **Die Frist vom 16.12. 01:45 UTC ist nicht
+  eingetreten:** Sony setzte sie bei der Anmeldung um 00:55 neu, auf **26.12. 00:55 UTC** ([7.1](07-1-psn-trophaeen.md)).
+- **Disc-Messung: hat nicht stattgefunden, und die erwarteten vollen Portionen gibt es nicht mehr.** Lesend gezählt am 16.12.:
+  Vom Lauf des 16.11. sind noch **11 Spiele** (12 Releases) `unbekannt`, fällig seit 06:30–06:45 UTC, also erst in der
+  Nacht zum 17.12. an der Reihe. Die nächste fast volle Portion sind **49 Spiele am 28.12.**, danach höchstens 14 an
+  einem Tag. Folge für 18p-b: [16-2-bewertung-02-11.md](16-2-bewertung-02-11.md).
+- **Preisläufe so spät wie nie:** Die Läufe vom 14.12. starteten am 15.12. um 10:49 bis 12:13 UTC, **Verspätung 20 h 26
+  bis 21 h 32**; die vom 15.12. am 16.12. um 06:33 bis 07:28, 15 h 41 bis 17 h 16. Alle erfolgreich und vollständig
+  (Markt je 527 geprüft, Store 389 und 388, 0 offen), alle außerhalb der Cron-Fenster. Was das für die Warnungen
+  heißt: [16-2-betriebswarnungen.md](16-2-betriebswarnungen.md).
+- **`rows_read_24h` am 16.12. um 15:51 UTC 163 768**, `rows_written_24h` 4 238. Auffällige Stunden, an der Telemetry
+  als App-Nutzung belegt: 14.12. 15–17 UTC zusammen 343 720 (221 Aufrufe, vor allem Startseite, Planlisten,
+  „Erscheint bald") und 15.12. 21 UTC 81 509 (60 Aufrufe, Startseite). Die Preisläufe lasen je Tag rund 36 000.
