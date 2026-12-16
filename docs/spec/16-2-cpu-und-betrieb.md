@@ -67,7 +67,7 @@ sinnvollen Portion gegen dieses Budget:
   Woche, mit „nur digital?" und dem Aufräumen) statt 103 / 85, **8 / 7 Anweisungen** statt 130 / 112,
   gelesen 614 / 468 statt 494 / 372 Zeilen, geschrieben unverändert 182 / 0. **Kaufliste-Nacht zum
   25.10.2026:** 11–26 ms je Aufruf, Median 19 (n = 15) statt 35–108 – gut die Hälfte weniger, aber
-  über dem Budget; ob die Portion von 50 kleiner wird, ist offen ([16-2-bewertung-02-11.md](16-2-bewertung-02-11.md)). Seither steigt der Median bei gleicher Menge (735 Einträge) wieder: 9 (29.11.), 10 (06.12.), 12 ms (13.12., drei Aufrufe in HKG 13–17) – gehört in die Bewertung nach der Disc-Messung um den 16.12. ([Nacht zum 13.12.](16-2-naechte-6.md)).
+  über dem Budget; ob die Portion von 50 kleiner wird, ist offen ([16-2-bewertung-02-11.md](16-2-bewertung-02-11.md)). Seither steigt der Median bei gleicher Menge (735 Einträge) wieder: 9 (29.11.), 10 (06.12.), 12 ms (13.12., drei Aufrufe in HKG 13–17) – gehört in die Bewertung nach dem Wochenlauf vom 20.12. ([Nacht zum 13.12.](16-2-naechte-6.md)).
 - **Store → GitHub Action nach dem Muster von 20i: Stufe 20j** (Entscheidungen des Nutzers vom
   20.10.2026; **gebaut und deployt am 22.10.2026**: Teil A 15:40 UTC, Probelauf 16:47 fehlerfrei,
   Teil B – Store aus dem Worker – gegen 16:55; [7.4](07-4-store-preise.md)). Die ersten

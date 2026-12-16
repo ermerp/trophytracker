@@ -125,8 +125,8 @@ deren Leerlauf allein bis 17 ms liegt.
   Zeilen, davon rund 1 340 die Zählung, die vorher als eigener Aufruf lief. **Erster Produktionswert**
   (Nacht zum 28.11., nach dem Import außer der Reihe): 7 ms für 50 Spiele in LHR, 9 ms für 18 in DFW
   ([Nächte](16-2-naechte-4.md)) – n = 1 je Portion. **Mehrere volle Portionen kommen nicht mehr** (gezählt am 16.12.): fällig sind 11 Spiele
-  in der Nacht zum 17.12. und 49 am 28.12. **Offen, Entscheidung des Nutzers:** worauf die Neubewertung der
-  Nachtläufe (06.12.) jetzt wartet. Liegt ein voller Aufruf über 10 ms, bekommt er eine eigene, kleinere Portion (heute 50, geteilt mit dem
+  in der Nacht zum 17.12. und 49 am 28.12. Die Nachtläufe werden deshalb nach
+  dem Wochenlauf vom 20.12. neu bewertet (Entscheidung des Nutzers vom 16.12.). Liegt ein voller Aufruf über 10 ms, bekommt er eine eigene, kleinere Portion (heute 50, geteilt mit dem
   Auffrischen; ein eigener Nachtrag, nicht zugleich). **Verworfen:** eine Vorabmessung im eigenen
   Messworker mit nachgebauter IGDB-Antwort (Entscheidung des Nutzers vom 21.11.2026) – sie hätte nur
   das Verhältnis alt zu neu gezeigt, nicht den Produktionswert. **Offen, klein:** Die Messung der Disc-Auswahl in
