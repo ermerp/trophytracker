@@ -1,4 +1,4 @@
-/* Verlauf (Abschnitt 8.5): eine Zeile je Ereignis, Quelle als Pille. */
+/* Verlauf im Spieldetail (Abschnitt 8.5): eine Zeile je Ereignis, Quelle als Pille. */
 .verlauf {
   list-style: none;
   padding: 0;
@@ -22,3 +22,15 @@
   background: rgba(90, 120, 200, 0.2);
 }
 
+/* Die Ansicht „Änderungen" (Nachtrag f2i) trägt die Zeilen des Feeds
+   (`.feed`, dashboard.css). Neu sind nur die Breite – am Desktop nicht über
+   48 rem wie die Nachpflege, sonst steht die Zeit weit weg vom Satz – und die
+   rechtsbündige Spalte aus Tag und Uhrzeit. Name vorher über css/*.css und
+   *.tsx gegrept. */
+.aenderungenseite {
+  max-width: 48rem;
+}
+
+.aenderungenseite .wann {
+  text-align: right;
+}

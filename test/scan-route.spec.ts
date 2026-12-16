@@ -642,7 +642,7 @@ describe("POST /api/scan/:ean/assign an eine Disc ohne Code (Nachtrag f2a)", () 
 			{ source: "nutzer", release_id: r, kind: "exemplar_geaendert", field: "ean", old_value: null, new_value: EAN, detail: "scan" },
 		]);
 		const texte = ((await hole("/api/games/1/events")).ereignisse as Array<{ text: string }>).map((e) => e.text);
-		expect(texte).toContain(`Disc – EAN: leer → ${EAN} (per Barcode)`);
+		expect(texte).toContain(`Disc – EAN: ohne Code → ${EAN} (per Barcode)`);
 	});
 
 	it("eine Disc mit Code bleibt ein 409 - auch wenn daneben eine ohne Code steht", async () => {
@@ -747,7 +747,7 @@ describe("POST /api/scan/:ean/assign an eine Disc ohne Code (Nachtrag f2a)", () 
 		expect(await zustand()).toEqual(vorher);
 		// Die Disc ist dieselbe Zeile wie vorher, nicht geloescht und neu angelegt.
 		const texte = ((await hole("/api/games/1/events")).ereignisse as Array<{ text: string }>).map((e) => e.text);
-		expect(texte).toContain(`Disc – EAN: ${EAN} → leer`);
+		expect(texte).toContain(`Disc – EAN: ${EAN} → ohne Code`);
 		expect(texte.some((t) => t.startsWith("Disc entfernt"))).toBe(false);
 	});
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ortsstunde, ortszeit } from "../frontend/src/ortszeit";
+import { ortsstunde, ortszeit, tagUndUhrzeit } from "../frontend/src/ortszeit";
 
 /**
  * Die Zeiten der Automatik in den Einstellungen. Bis zum 25.10.2026 standen
@@ -37,5 +37,18 @@ describe("Ortszeit der Automatik", () => {
 	it("folgt der Zeitzone des Geraets, nicht Berlin", () => {
 		expect(ortsstunde(3, winter, "UTC")).toBe("3");
 		expect(ortszeit(13, 17, winter, "America/New_York")).toBe("08:17");
+	});
+});
+
+describe("Tag und Uhrzeit im Aenderungsprotokoll (Nachtrag f2i)", () => {
+	it("rechnet UTC in die Ortszeit, auch ueber Mitternacht", () => {
+		expect(tagUndUhrzeit(new Date("2026-11-30T23:05:00Z"), winter, BERLIN)).toEqual({ tag: "01.12.", uhrzeit: "00:05" });
+		expect(tagUndUhrzeit(new Date("2026-06-30T12:00:00Z"), winter, BERLIN)).toEqual({ tag: "30.06.", uhrzeit: "14:00" });
+	});
+
+	it("nennt das Jahr nur, wenn es nicht das laufende ist - in Ortszeit", () => {
+		expect(tagUndUhrzeit(new Date("2025-12-16T10:00:00Z"), winter, BERLIN).tag).toBe("16.12.2025");
+		// In Berlin schon Neujahr 2026, in UTC noch 2025.
+		expect(tagUndUhrzeit(new Date("2025-12-31T23:30:00Z"), winter, BERLIN)).toEqual({ tag: "01.01.", uhrzeit: "00:30" });
 	});
 });

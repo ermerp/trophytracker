@@ -596,7 +596,7 @@ export function Spieldetail() {
               </summary>
               <div>
                 {verlauf.ereignisse.length === 0 ? (
-                  <p className="still">Noch nichts protokolliert – der Verlauf beginnt mit Stufe 16.</p>
+                  <p className="still">Noch nichts protokolliert.</p>
                 ) : (
                   <Verlauf ereignisse={verlauf.ereignisse} mitTitel={false} />
                 )}
