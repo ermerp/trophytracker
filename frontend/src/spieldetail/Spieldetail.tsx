@@ -24,6 +24,7 @@ import { ListenTafel } from './ListenTafel'
 import { ReleaseKarte } from './ReleaseKarte'
 import { SpielMenue } from './SpielMenue'
 import { TitelFeld } from './TitelFeld'
+import { angebotVerwerfen, angebotZuruecknehmen, mitMarktmeldung, type AngebotAntwort, type Schritt } from '../preisliste'
 import { plattformName, umzugFrage, type UmzugZiel } from '../plattformumzug'
 import type { Digital, Release, Spiel, VermerkStand } from './typen'
 
@@ -80,6 +81,8 @@ export function Spieldetail() {
   const [umzugZurueck, setUmzugZurueck] = useState<Umzug | null>(null)
   // Nach „geschnitten" vermerken oder zurücknehmen (f2f): das Release und der Wert davor, für „Rückgängig".
   const [schnittZurueck, setSchnittZurueck] = useState<{ releaseId: number; vorher: boolean } | null>(null)
+  // Nach „Gebrauchtangebot verwerfen" (f2j): der Schritt, der es zurücknimmt, für „Rückgängig".
+  const [angebotZurueck, setAngebotZurueck] = useState<Schritt | null>(null)
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -119,6 +122,7 @@ export function Spieldetail() {
     setOhneBesitzZurueck(null)
     setUmzugZurueck(null)
     setSchnittZurueck(null)
+    setAngebotZurueck(null)
     try {
       const ergebnis = await aktion()
       const eigene =
@@ -262,6 +266,23 @@ export function Spieldetail() {
       () => anfrage(`/api/releases/${z.releaseId}`, { methode: 'PATCH', koerper: { geschnitten: z.vorher } }),
       z.vorher ? 'Vermerk wiederhergestellt.' : 'Vermerk zurückgenommen.',
     )
+  }
+
+  /**
+   * Das Gebrauchtangebot verwerfen (Nachtrag f2j) – dieselben Schritte wie in
+   * den Listen (`preisliste.ts`). Antwortet eBay nicht, steht der Grund mit
+   * in der Meldung; die Entscheidung gilt trotzdem.
+   */
+  function gebrauchtangebotVerwerfen(releaseId: number, itemId: string) {
+    return angebotSchritt(angebotVerwerfen(releaseId, itemId), 'Angebot verworfen.', angebotZuruecknehmen(releaseId, itemId))
+  }
+
+  function angebotSchritt(s: Schritt, satz: string, rueckweg: Schritt | null) {
+    return tue(async () => {
+      const a = await anfrage<AngebotAntwort>(s.pfad, { methode: s.methode, koerper: s.koerper })
+      setAngebotZurueck(rueckweg)
+      setMeldung(mitMarktmeldung(satz, a))
+    })
   }
 
   function ohneBesitzRueckgaengig() {
@@ -542,6 +563,12 @@ export function Spieldetail() {
                 <button type="button" disabled={laeuft} onClick={() => void schnittRueckgaengig()}>Rückgängig</button>
               </>
             )}
+            {angebotZurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void angebotSchritt(angebotZurueck, 'Angebot wieder aufgenommen.', null)}>Rückgängig</button>
+              </>
+            )}
           </p>
         )}
 
@@ -575,6 +602,7 @@ export function Spieldetail() {
               erfassen={erfassen}
               onLoeschen={() => releaseLoeschen(r)}
               onGeaendert={() => void laden()}
+              onAngebotVerwerfen={(itemId) => void gebrauchtangebotVerwerfen(r.id, itemId)}
               onVermerkAblehnen={(kauf) => void vermerkAblehnen(kauf)}
               onOhneBesitz={(vermerken) => void ohneBesitz(r.id, vermerken)}
               onUmstellen={(ziel) => void umstellen(r, ziel)}
