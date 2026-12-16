@@ -21,6 +21,7 @@ export function ReleaseMenue({
   spiel,
   onUmstellen,
   onGeschnitten,
+  onZustand,
 }: {
   release: Release
   /** Der Titel des Spiels, für „Im Store suchen" (20j-c-b). */
@@ -41,6 +42,8 @@ export function ReleaseMenue({
   onUmstellen: (ziel: UmzugZiel) => void
   /** Vermerk „geschnitten" setzen (true) oder zurücknehmen (false) – Nachtrag f2f. */
   onGeschnitten: (setzen: boolean) => void
+  /** Öffnet die Zustandswahl – nur, wenn die Karte keine Statuszeile trägt (reiner Wunsch, f2l). */
+  onZustand?: () => void
 }) {
   useEscape(schliessen)
   const ziele = umzugZiele(r, spiel.releases, spiel.plaene)
@@ -132,6 +135,26 @@ export function ReleaseMenue({
               </p>
             ))
           )}
+        </>
+      )}
+
+      {onZustand && (
+        <>
+          <div className="tafelname">Zustand</div>
+          <p className="menuezeile">
+            <span>nicht gespielt</span>
+            <button
+              type="button"
+              className="knopf"
+              disabled={laeuft}
+              onClick={() => {
+                schliessen()
+                onZustand()
+              }}
+            >
+              ändern
+            </button>
+          </p>
         </>
       )}
 

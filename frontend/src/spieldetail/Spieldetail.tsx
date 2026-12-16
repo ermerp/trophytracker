@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   PLAN_ARTTEXT,
@@ -21,12 +21,17 @@ import { Cover } from '../SpielTeile'
 import { Zeichen } from '../Symbole'
 import { Verlauf } from '../Verlauf'
 import { ListenTafel } from './ListenTafel'
+import { Hintergrundbild, HintergrundTafel } from './Hintergrund'
+import { sollSuchen, ungesucht, type Bildwunsch } from './bildwahl'
+import { releasesNachLage } from './lage'
 import { ReleaseKarte } from './ReleaseKarte'
+import { ReleaseZeile } from './ReleaseZeile'
 import { SpielMenue } from './SpielMenue'
 import { TitelFeld } from './TitelFeld'
+import { useMedienabfrage } from '../useMedienabfrage'
 import { angebotVerwerfen, angebotZuruecknehmen, mitMarktmeldung, type AngebotAntwort, type Schritt } from '../preisliste'
 import { plattformName, umzugFrage, type UmzugZiel } from '../plattformumzug'
-import type { Digital, Release, Spiel, VermerkStand } from './typen'
+import type { Digital, Hintergrund, Release, Spiel, VermerkStand } from './typen'
 
 /**
  * Spieldetail (Use Cases 1, 2, 7), neu gebaut in Stufe 19c.
@@ -62,6 +67,13 @@ import type { Digital, Release, Spiel, VermerkStand } from './typen'
 
 export function Spieldetail() {
   const { id } = useParams()
+  // Je Spiel eine eigene Ansicht: Ein Link auf ein anderes („gleiche Hülle")
+  // beginnt von vorn, und eine späte Antwort zum alten – Bild wie Daten –
+  // trifft auf nichts mehr.
+  return <Ansicht key={id} id={id} />
+}
+
+function Ansicht({ id }: { id: string | undefined }) {
   const navigate = useNavigate()
   const [spiel, setSpiel] = useState<Spiel | null>(null)
   const [fehler, setFehler] = useState<string | null>(null)
@@ -83,6 +95,12 @@ export function Spieldetail() {
   const [schnittZurueck, setSchnittZurueck] = useState<{ releaseId: number; vorher: boolean } | null>(null)
   // Nach „Gebrauchtangebot verwerfen" (f2j): der Schritt, der es zurücknimmt, für „Rückgängig".
   const [angebotZurueck, setAngebotZurueck] = useState<Schritt | null>(null)
+  // Nach „Hintergrundbild ändern" (f2l): der ganze Stand von vorher, für „Rückgängig".
+  const [bildZurueck, setBildZurueck] = useState<Hintergrund | null>(null)
+  const [bildwahl, setBildwahl] = useState(false)
+  // Welche als Zeile gezeigten Releases aufgeklappt sind (`lage.ts`).
+  const [aufgeklappt, setAufgeklappt] = useState<readonly number[]>([])
+  const desktop = useMedienabfrage('(min-width: 48rem)')
 
   // Verlauf (8.5): die letzten 20 Ereignisse, „ältere" hängt die nächste Seite an.
   const [verlauf, setVerlauf] = useState<EreignisSeite>({ weiter: false, ereignisse: [] })
@@ -109,13 +127,58 @@ export function Spieldetail() {
     void laden()
   }, [laden])
 
-  /**
-   * Führt einen Schreibzugriff aus und lädt danach neu. Gibt die Aktion
-   * `{ meldung }` zurück, steht diese statt `erfolg` da – für eine Meldung,
-   * die erst die Antwort kennt (Disc-Fassung, Nachtrag f1p).
-   */
-  async function tue(aktion: () => Promise<unknown>, erfolg?: string) {
-    setLaeuft(true)
+  // Der IGDB-Eintrag, für den diese Ansicht schon nach einem Bild gefragt hat,
+  // und der laufende Vorgang: Wählt der Nutzer, während die Suche noch läuft,
+  // gilt seine Wahl und nicht ihre späte Antwort.
+  const bildVersucht = useRef<number | null>(null)
+  const bildVorgang = useRef(0)
+
+  const bildSuchen = useCallback(async () => {
+    const vorgang = ++bildVorgang.current
+    const a = await anfrage<{ hintergrund: Hintergrund }>(`/api/games/${id}/hintergrund/suchen`, { methode: 'POST' })
+    if (vorgang === bildVorgang.current) setSpiel((s) => s && { ...s, hintergrund: a.hintergrund })
+  }, [id])
+
+  // Einmal je Öffnen und neben dem Laden her. Ein Fehler bleibt still: Es
+  // fehlt nur das Bild, und das nächste Öffnen versucht es wieder.
+  useEffect(() => {
+    if (!spiel || !sollSuchen(spiel, bildVersucht.current)) return
+    bildVersucht.current = spiel.igdb.id
+    bildSuchen().catch(() => {})
+  }, [spiel, bildSuchen])
+
+  /** Schreibt die Wahl und sucht neu, wenn danach nichts gesucht ist. Wirft, wenn das Schreiben scheitert. */
+  async function bildSetzen(wunsch: Bildwunsch): Promise<{ vorher: Hintergrund; gesucht: boolean }> {
+    bildVorgang.current++
+    const a = await anfrage<{ hintergrund: Hintergrund; vorher: Hintergrund }>(`/api/games/${id}/hintergrund`, {
+      methode: 'PUT',
+      koerper: wunsch,
+    })
+    setSpiel((s) => s && { ...s, hintergrund: a.hintergrund })
+    let gesucht = true
+    if (ungesucht(a.hintergrund)) await bildSuchen().catch(() => { gesucht = false })
+    return { vorher: a.vorher, gesucht }
+  }
+
+  /** Aus der Tafel: Ein Fehler geht zurück an sie und steht dort. */
+  async function bildWaehlen(wunsch: Bildwunsch, satz: string) {
+    const { vorher, gesucht } = await bildSetzen(wunsch)
+    setBildwahl(false)
+    meldungLeeren()
+    setBildZurueck(vorher)
+    setMeldung(gesucht ? satz : `${satz} IGDB antwortet gerade nicht – das Bild kommt beim nächsten Öffnen.`)
+    // Nur der Verlauf ist neu, der Rest der Ansicht steht schon.
+    verlaufLaden(null).catch(() => {})
+  }
+
+  function bildRueckgaengig() {
+    if (!bildZurueck) return
+    const vorher = bildZurueck
+    return tue(() => bildSetzen(vorher), 'Hintergrundbild wie vorher.')
+  }
+
+  /** Eine neue Meldung löst die alte samt ihrem „Rückgängig" ab. */
+  function meldungLeeren() {
     setMeldung(null)
     setZurueck(null)
     setVermerkZurueck(null)
@@ -123,6 +186,17 @@ export function Spieldetail() {
     setUmzugZurueck(null)
     setSchnittZurueck(null)
     setAngebotZurueck(null)
+    setBildZurueck(null)
+  }
+
+  /**
+   * Führt einen Schreibzugriff aus und lädt danach neu. Gibt die Aktion
+   * `{ meldung }` zurück, steht diese statt `erfolg` da – für eine Meldung,
+   * die erst die Antwort kennt (Disc-Fassung, Nachtrag f1p).
+   */
+  async function tue(aktion: () => Promise<unknown>, erfolg?: string) {
+    setLaeuft(true)
+    meldungLeeren()
     try {
       const ergebnis = await aktion()
       const eigene =
@@ -418,8 +492,24 @@ export function Spieldetail() {
   const freiePlattformen = PLATTFORMEN.filter((p) => !spiel.releases.some((r) => r.plattform === p))
   const jahr = spiel.erscheinungsdatum?.slice(0, 4) ?? null
 
+  const bild = spiel.hintergrund?.bild ?? null
+  const verlaufInhalt = (
+    <>
+      {verlauf.ereignisse.length === 0 ? <p className="still">Noch nichts protokolliert.</p> : <Verlauf ereignisse={verlauf.ereignisse} />}
+      {verlauf.weiter && (
+        <p>
+          <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => void verlaufLaden(letztesEreignis(verlauf.ereignisse))}>
+            ältere anzeigen
+          </button>
+        </p>
+      )}
+    </>
+  )
+
   return (
     <>
+      {bild !== null && <Hintergrundbild key={bild} bild={bild} />}
+
       <Kopfzeile
         titel={spiel.titel}
         zurueck
@@ -450,6 +540,7 @@ export function Spieldetail() {
           }
           onSuche={() => setIgdbSuche(!igdbSuche)}
           sucheOffen={igdbSuche}
+          onBildAendern={() => setBildwahl(true)}
           onLoesen={igdbLoesen}
           onAblehnen={igdbAblehnen}
           onDochSuchen={igdbDochSuchen}
@@ -503,15 +594,20 @@ export function Spieldetail() {
                   )}
                   {PLAN_ARTTEXT[p.art]}
                   {p.plattform && <> · {p.plattform === 'PSVITA' ? 'Vita' : p.plattform}</>}
-                  <button
-                    type="button"
-                    title="Von der Liste entfernen"
-                    aria-label={`${PLAN_ARTTEXT[p.art]} entfernen`}
-                    disabled={laeuft}
-                    onClick={() => vonListeEntfernen(p.id)}
-                  >
-                    ×
-                  </button>
+                  {/* Nur Wunsch und Kauf: Offene Einträge auf To-Do und Backlog
+                      gehen über einen Status (Entscheidung vom 16.12.2026, wie in
+                      den Listen) – ein × ließe den Status ohne seine Liste stehen. */}
+                  {(p.art === 'wunsch' || p.art === 'kauf') && (
+                    <button
+                      type="button"
+                      title="Von der Liste entfernen"
+                      aria-label={`${PLAN_ARTTEXT[p.art]} entfernen`}
+                      disabled={laeuft}
+                      onClick={() => vonListeEntfernen(p.id)}
+                    >
+                      ×
+                    </button>
+                  )}
                 </span>
               ))}
               <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => setListen(!listen)}>
@@ -530,6 +626,7 @@ export function Spieldetail() {
           </div>
         </header>
 
+        <div className="detailmitte">
         {meldung && (
           <p role="status" className="meldung">
             {meldung}
@@ -569,7 +666,17 @@ export function Spieldetail() {
                 <button type="button" disabled={laeuft} onClick={() => void angebotSchritt(angebotZurueck, 'Angebot wieder aufgenommen.', null)}>Rückgängig</button>
               </>
             )}
+            {bildZurueck && (
+              <>
+                {' '}
+                <button type="button" disabled={laeuft} onClick={() => void bildRueckgaengig()}>Rückgängig</button>
+              </>
+            )}
           </p>
+        )}
+
+        {bildwahl && spiel.hintergrund && (
+          <HintergrundTafel spielId={spiel.id} aktuell={spiel.hintergrund} schliessen={() => setBildwahl(false)} onWaehlen={bildWaehlen} />
         )}
 
         {igdbSuche && (
@@ -591,11 +698,15 @@ export function Spieldetail() {
           </p>
         )}
 
-        <div className="releasespalten">
-          {spiel.releases.map((r) => (
+        {releasesNachLage(spiel.releases, spiel.plaene).map(({ release: r, lage, zeile }) => {
+          const auf = aufgeklappt.includes(r.id)
+          if (zeile && !auf) return <ReleaseZeile key={r.id} release={r} onAufklappen={() => setAufgeklappt([...aufgeklappt, r.id])} />
+          return (
             <ReleaseKarte
               key={r.id}
               release={r}
+              lage={lage}
+              onZuklappen={zeile ? () => setAufgeklappt(aufgeklappt.filter((x) => x !== r.id)) : undefined}
               spiel={spiel}
               laeuft={laeuft}
               tue={tue}
@@ -608,9 +719,19 @@ export function Spieldetail() {
               onUmstellen={(ziel) => void umstellen(r, ziel)}
               onGeschnitten={(setzen) => void geschnitten(r.id, setzen)}
             />
-          ))}
+          )
+        })}
+        </div>
 
-          <section className="karte">
+        {/* Am Desktop steht der Verlauf offen in seiner eigenen Spalte, auf
+            dem Handy zugeklappt unter den Releases. */}
+        <section className="karte detailverlauf">
+          {desktop ? (
+            <>
+              <h2>Verlauf</h2>
+              {verlaufInhalt}
+            </>
+          ) : (
             <details className="block">
               <summary>
                 Verlauf{' '}
@@ -622,23 +743,10 @@ export function Spieldetail() {
                       : `${verlauf.ereignisse.length} Ereignisse${verlauf.weiter ? '+' : ''}`}
                 </span>
               </summary>
-              <div>
-                {verlauf.ereignisse.length === 0 ? (
-                  <p className="still">Noch nichts protokolliert.</p>
-                ) : (
-                  <Verlauf ereignisse={verlauf.ereignisse} mitTitel={false} />
-                )}
-                {verlauf.weiter && (
-                  <p>
-                    <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => void verlaufLaden(letztesEreignis(verlauf.ereignisse))}>
-                      ältere anzeigen
-                    </button>
-                  </p>
-                )}
-              </div>
+              <div>{verlaufInhalt}</div>
             </details>
-          </section>
-        </div>
+          )}
+        </section>
       </div>
     </>
   )

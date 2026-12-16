@@ -1,25 +1,25 @@
-/* Verlauf im Spieldetail (Abschnitt 8.5): eine Zeile je Ereignis, Quelle als Pille. */
+/* Verlauf im Spieldetail (Abschnitt 8.5): je Ereignis Zeit und Quelle klein, darunter der Satz. */
 .verlauf {
   list-style: none;
   padding: 0;
-  margin: 0.3rem 0;
+  margin: 0;
 }
 
 .verlauf li {
-  padding: 0.25rem 0;
+  padding: var(--a2) 0;
   border-bottom: 1px solid var(--linie);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
 }
 
-.verlauf .titel {
-  font-weight: 600;
+.verlauf li:last-child {
+  border-bottom: none;
 }
 
-.pille.quelle-sync,
-.pille.quelle-igdb,
-.pille.quelle-import,
-.pille.quelle-feed,
-.pille.quelle-migration {
-  background: rgba(90, 120, 200, 0.2);
+.verlauf .wann {
+  display: block;
+  color: var(--text-still);
+  font-size: 0.75rem;
 }
 
 /* Die Ansicht „Änderungen" (Nachtrag f2i) trägt die Zeilen des Feeds

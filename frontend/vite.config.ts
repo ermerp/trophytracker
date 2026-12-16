@@ -133,9 +133,22 @@ export default defineConfig({
             },
           },
           {
+            // Hintergrundbilder des Spieldetails (f2l): gross, deshalb ein
+            // eigener, kleiner Cache - im Cover-Cache verdraengten sie Cover.
+            urlPattern: ({ url }) => url.origin === 'https://images.igdb.com' && url.pathname.includes('/t_1080p/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hintergrund',
+              expiration: { maxEntries: 30, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             // Cover von IGDB: gehashte Bild-Ids, aendern sich nie. Als
             // <img> geladen sind die Antworten opaque (Status 0).
-            urlPattern: ({ url }) => url.origin === 'https://images.igdb.com',
+            // Ohne die Vorschaubilder der Bildwahl (`t_screenshot_med`): Sie
+            // werden einmal angesehen und kommen immer aus dem Netz.
+            urlPattern: ({ url }) => url.origin === 'https://images.igdb.com' && !url.pathname.includes('/t_screenshot_med/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'cover',
