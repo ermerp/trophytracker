@@ -154,6 +154,9 @@ function Ansicht({ id }: { id: string | undefined }) {
       methode: 'PUT',
       koerper: wunsch,
     })
+    // Gesucht wird unten. Wurde das Spiel schon mit Bild geöffnet, hat der
+    // Effekt oben noch nicht gesucht und fragte sonst IGDB ein zweites Mal.
+    bildVersucht.current = spiel?.igdb.id ?? null
     setSpiel((s) => s && { ...s, hintergrund: a.hintergrund })
     let gesucht = true
     if (ungesucht(a.hintergrund)) await bildSuchen().catch(() => { gesucht = false })

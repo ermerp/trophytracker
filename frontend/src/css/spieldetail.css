@@ -641,6 +641,9 @@
   z-index: -1;
   height: 340px;
   pointer-events: none;
+  /* Auf dem Handy steht der Titel ganz oben auf dem Bild: An fuenf sehr hellen
+     Bildern gemessen (16.12.2026) kam er mit 45 % nur auf 3,4:1. */
+  --abdunklung: 60%;
 }
 
 .detailbild img {
@@ -657,8 +660,8 @@
   inset: 0;
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--grund) 45%, transparent),
-    color-mix(in srgb, var(--grund) 72%, transparent) 55%,
+    color-mix(in srgb, var(--grund) var(--abdunklung), transparent),
+    color-mix(in srgb, var(--grund) 75%, transparent) 55%,
     var(--grund)
   );
 }
@@ -679,12 +682,18 @@
   backdrop-filter: blur(12px);
 }
 
-/* Ab hier ist `main` schmaler als das Fenster (80rem und die Leiste): Der
-   Streifen laeuft seitlich aus, statt mitten im Bild abzubrechen. */
-@media (min-width: 104rem) {
+/* Ab hier ist `main` schmaler als die Flaeche neben der Leiste (14rem und
+   80rem): Der Streifen laeuft bis an beide Raender wie das Bild. Er ragt
+   bewusst darueber hinaus - `100vw` zaehlt einen Rollbalken mit -, und `.app`
+   schneidet ab. `clip`, nicht `hidden`: Das machte `.app` zum Rollbereich, und
+   die Kopfzeile klebte nicht mehr. */
+@media (min-width: 94rem) {
+  .app:has(.detailbild) {
+    overflow-x: clip;
+  }
+
   .detailbild ~ .kopfzeile::before {
-    inset: 0 calc(-1 * var(--a6));
-    mask-image: linear-gradient(to right, transparent, var(--grund) var(--a6), var(--grund) calc(100% - var(--a6)), transparent);
+    inset: 0 calc((14rem + 80rem - 100vw) / 2);
   }
 }
 
@@ -692,8 +701,9 @@
   background: color-mix(in srgb, var(--flaeche) 92%, transparent);
 }
 
-/* Auf dem Bild ist der stille Ton zu leise. */
-.detailbild ~ .detail .held :is(.herkunft, .still) {
+/* Auf dem Bild sind die leisen Toene zu leise: Der Stift verschwand auf hellen
+   Bildern ganz (gemessen 1,1:1). */
+.detailbild ~ .detail .held :is(.herkunft, .still, .stift, .pillen > button) {
   color: var(--text);
 }
 
@@ -949,6 +959,7 @@
 
   .detailbild {
     height: 560px;
+    --abdunklung: 45%;
   }
 }
 

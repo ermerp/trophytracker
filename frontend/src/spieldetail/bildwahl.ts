@@ -6,7 +6,7 @@ import type { Hintergrund, Spiel } from './typen'
  */
 
 /** Ein Bild zur Wahl, aus `GET /api/games/:id/hintergrund/bilder`. */
-export type Bildwahl = { bild: string; art: 'artwork' | 'screenshot'; breite: number; hoehe: number }
+export type Bildwahl = { bild: string; art: 'artwork' | 'screenshot'; breite: number | null; hoehe: number | null }
 
 /**
  * Was `PUT /api/games/:id/hintergrund` annimmt: eine neue Wahl – oder der

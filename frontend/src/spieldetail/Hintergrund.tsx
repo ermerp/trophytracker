@@ -87,7 +87,7 @@ export function HintergrundTafel({
               key={b.bild}
               type="button"
               aria-pressed={b.bild === aktuell.bild}
-              aria-label={`${b.art === 'artwork' ? 'Artwork' : 'Screenshot'} ${i + 1}, ${b.breite} × ${b.hoehe}`}
+              aria-label={`${b.art === 'artwork' ? 'Artwork' : 'Screenshot'} ${i + 1}${b.breite !== null && b.hoehe !== null ? `, ${b.breite} × ${b.hoehe}` : ''}`}
               disabled={laeuft}
               onClick={() => void waehlen({ wahl: 'nutzer', bild: b.bild }, 'Hintergrundbild geändert.')}
             >
