@@ -44,4 +44,13 @@ Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-c
 
 **Durchgang abgeschlossen am 14.12.2026.** Zu bauen (Nachträge, Bau durch Agenten): B3, B4 (als „–“), B5, B6 + B7, B9, B10 (Menü ins Bild scrollen), B11 („nicht gespielt“), B14 (Sanduhr in To-Do, neues Zeichen für „auf To-Do“ im Backlog – Vorschläge beim Bau), B15 (vier Teile), B16, B18, B22 („Erschienen“, „Verwerfen“), B24 (Gebrauchtangebot direkt verwerfen), B25 (kein „entfernen“ an offenen To-Do-/Backlog-Einträgen). So belassen oder nicht belegt: B1, B2, B12, B13, B17, B21, B23; B8 erledigt mit B25. B19 und B20 gehen in die Überarbeitung des Spieldetails.
 
-**Nächster Schritt:** die Bauliste in Nachträge schneiden und bauen; danach die Prototypen – [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) und Sortierwert der Sammlung.
+**Geschnitten am 16.12.2026 in vier Nachträge**, nach den Dateien, die sie anfassen; keiner braucht eine Migration. f2h, f2i und f2j werden parallel gebaut, f2k nach der Wahl des Zeichens:
+
+| Nachtrag | Befunde | Inhalt |
+|---|---|---|
+| **f2h** Texte und leere Zustände | B4, B5, B6 + B7, B11, B18, B22 (Sortierung „Erschienen“) | deutsche Offline-Sätze, „nicht gespielt“, leere Sätze in einer Gestalt |
+| **f2i** Änderungen und Erscheint bald | B15, B16, B18 in diesen beiden Ansichten | Kopfzeile mit Zurück, Zeilen wie der Feed, Quelle als Chips |
+| **f2j** Menüs und verdeckte Knöpfe | B3, B9, B10, B22 („Verwerfen“), B24 | Platz unter der letzten Zeile, Menü ins Bild scrollen, Gebrauchtangebot direkt verwerfen |
+| **f2k** To-Do und Backlog | B14, B25 (erledigt B8) | Sanduhr, neues Zeichen für „auf To-Do“, kein „entfernen“ an offenen Einträgen |
+
+**Danach** die Prototypen – [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) und Sortierwert der Sammlung.
