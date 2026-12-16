@@ -36,11 +36,11 @@ export const WUNSCH_REITER = [
 
 export function Wunschliste() {
 	const liste = usePlanListe('wunsch')
-	const { daten, laeuft, sortierung, richtung, setzeSortierung } = liste
+	const { daten, laeuft, sortierung, richtung, setzeSortierung, nurFavoriten, plattformen, suche, preisFilter } = liste
 	const weg = useRueckweg(liste.laden, liste.setMeldung)
 	const [hinzufuegen, setHinzufuegen] = useState(false)
 	// Die Preisfilter wirken im Browser (Nachtrag f2e-c); Kopfzeile und Liste zählen nur, was sichtbar ist.
-	const sichtbar = daten?.eintraege.filter((e) => passtZuPreis({ gebrauchtCents: e.preisCents, store: e.store }, liste.preisFilter))
+	const sichtbar = daten?.eintraege.filter((e) => passtZuPreis({ gebrauchtCents: e.preisCents, store: e.store }, preisFilter))
 
 	async function anlegen(koerper: Record<string, unknown>) {
 		weg.setRueckweg(null)
@@ -94,7 +94,11 @@ export function Wunschliste() {
 				{!sichtbar ? (
 					<p className="ruhig">wird geladen …</p>
 				) : sichtbar.length === 0 ? (
-					<p className="ruhig">Nichts passt zum Filter.</p>
+					<p className="ruhig">
+						{nurFavoriten || plattformen.size > 0 || suche || preisFilter.size > 0
+							? 'Nichts passt zum Filter.'
+							: 'Die Wunschliste ist leer. Über das „+" oben fügst du einen Wunsch hinzu.'}
+					</p>
 				) : (
 					<>
 						<div className="listenkopf">

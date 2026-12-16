@@ -319,7 +319,7 @@ export function Kaeufe() {
         ) : reiter === 'ausgeblendet' ? (
           <Ausgeblendet eintraege={daten.ausgeblendet} laeuft={laeuft} zurueckholen={(e) => void zurueckholen(e)} />
         ) : zeilen.length === 0 ? (
-          <p className="hinweiszeile">
+          <p className="ruhig">
             {ausgeblendetZahl > 0
               ? `Keine offenen Käufe ohne Spiel – ${ausgeblendetZahl} ${ausgeblendetZahl === 1 ? 'ist' : 'sind'} ausgeblendet.`
               : 'Keine Käufe ohne Spiel. Alles, was Sony als gekauft nennt, steht in der Sammlung.'}
@@ -734,7 +734,7 @@ function UebernahmeTafel({
 
 /** Der Reiter „Ausgeblendet": je Zeile „Zurückholen". Die Glocke zählt diese Käufe nicht. */
 function Ausgeblendet({ eintraege, laeuft, zurueckholen }: { eintraege: KaufOhneSpiel[]; laeuft: boolean; zurueckholen: (e: KaufOhneSpiel) => void }) {
-  if (eintraege.length === 0) return <p className="hinweiszeile">Nichts ausgeblendet.</p>
+  if (eintraege.length === 0) return <p className="ruhig">Nichts ausgeblendet.</p>
   return (
     <>
       <div className="listenkopf">

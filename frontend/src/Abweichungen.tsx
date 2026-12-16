@@ -45,7 +45,7 @@ export function Abweichungen() {
           „durchgespielt" oder „komplettiert" unter 20 % und „nicht gespielt" mit Fortschritt.
         </p>
         {fehler && <p role="alert">{fehler}</p>}
-        {daten && daten.gesamt === 0 && <p>Keine Abweichungen.</p>}
+        {daten && daten.gesamt === 0 && <p className="ruhig">Keine Abweichungen.</p>}
         {daten && daten.gesamt > 0 && (
           <div className="tabelle">
             <table>

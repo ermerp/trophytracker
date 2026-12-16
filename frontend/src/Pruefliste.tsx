@@ -132,7 +132,7 @@ export function Pruefliste() {
     return (
       <>
         {kopf}
-        <p>Alles durchgesehen – der Datenbestand steht.</p>
+        <p className="ruhig">Alles durchgesehen – der Datenbestand steht.</p>
         {fortschritt && fortschritt.unentschieden > 0 && (
           <p className="hinweis">
             {fortschritt.unentschieden} Spiele hast du übersprungen.{' '}
@@ -172,7 +172,7 @@ export function Pruefliste() {
             </p>
           )}
           <p>
-            Aktuell: <strong>{e.aktuellerStatus ? STATUSTEXT[e.aktuellerStatus] : 'kein Status'}</strong>
+            Aktuell: <strong>{STATUSTEXT[e.aktuellerStatus ?? 'nicht_gespielt']}</strong>
             {e.aktuellerStatus && e.grund === 'erstimport' && <span className="zeile"> (vorbelegt)</span>}
           </p>
         </div>

@@ -158,7 +158,7 @@ export function Backlog() {
         {!kandidaten ? (
           <p>wird geladen …</p>
         ) : kandidaten.kandidaten.length === 0 ? (
-          <p>
+          <p className="ruhig">
             Keine Kandidaten. Kandidat ist ein Release mit Disc oder digitaler Berechtigung ohne Trophäenfortschritt – Besitz erfasst du in der{' '}
             <Link to="/sammlung">Sammlung</Link>.
           </p>

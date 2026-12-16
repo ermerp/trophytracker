@@ -90,7 +90,7 @@ export function IgdbZuordnung() {
       {!daten ? (
         <p>wird geladen …</p>
       ) : daten.gesamt === 0 ? (
-        <p>Nichts offen – alle Spiele sind verknüpft, abgelehnt oder noch nicht gesucht.</p>
+        <p className="ruhig">Nichts offen – alle Spiele sind verknüpft, abgelehnt oder noch nicht gesucht.</p>
       ) : (
         <>
           <p>

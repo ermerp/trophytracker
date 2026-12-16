@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiFehler, PLATTFORMEN, anfrage, erledigtText, type ErfasstAntwort, type IgdbKandidat, type Plattform } from './api'
+import { NetzFehler } from './netz'
 import { Kopfzeile } from './Kopfzeile'
 import { ScanAuswahl, type SuchSpiel } from './ScanAuswahl'
 import { Dubletten, useAnlegen, type Angelegt } from './SpielAnlegen'
@@ -230,11 +231,11 @@ const discsAus = (a: Zuordnung): ZugDisc[] =>
 const titelDerHuelle = (discs: readonly ZugDisc[]) => discs.map((d) => d.spiel?.titel ?? `Release ${d.releaseId}`).join(' + ')
 
 /**
- * Ein Netzausfall kommt als `TypeError` mit englischem Text des Browsers
- * („Failed to fetch") – auf der Karte steht stattdessen, was er bedeutet.
+ * Ein Netzausfall kommt als `NetzFehler` (netz.ts). Dessen Satz passt zum
+ * Speichern und Nachlesen – auf der Karte steht der kurze, und „nochmal" daneben.
  */
 const meldungAus = (f: unknown, ersatz: string) =>
-  f instanceof TypeError ? 'Keine Verbindung zum Server.' : f instanceof Error ? f.message : ersatz
+  f instanceof NetzFehler ? 'Keine Verbindung zum Server.' : f instanceof Error ? f.message : ersatz
 
 /** Ein Fehler mit 4xx ist eine Antwort, kein Ausfall – nochmal versuchen ändert nichts. */
 const wiederholbar = (f: unknown) => !(f instanceof ApiFehler && f.status >= 400 && f.status < 500)
