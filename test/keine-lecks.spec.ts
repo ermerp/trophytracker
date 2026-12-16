@@ -347,6 +347,32 @@ describe("Dichtheitsprüfung", () => {
 		expect(istDicht("voellig harmloser Text").dicht).toBe(true);
 	});
 
+	/** Hintergrundbild (Nachtrag f2l): mit Verknuepfung, sonst fragten die Routen IGDB gar nicht. */
+	it("haelt die Routen des Hintergrundbilds dicht, mit und ohne Fehler", async () => {
+		await env.DB.prepare("UPDATE game SET igdb_id = 1001 WHERE id = 1").run();
+		const kaputt = [igdbKaputt(500), igdbAbrufKaputt(500), igdbAbrufKaputt(429), igdbAbrufKaputt(401)];
+		// Der Erfolg zuletzt: Danach gilt das Spiel als gesucht.
+		for (const [igdb, erwartet] of [...kaputt.map((i) => [i, 503] as const), [igdbMarkiert(), 200] as const]) {
+			const app = createApp(psnMarkiert, () => igdb);
+			for (const [pfad, init] of [
+				["/api/games/1/hintergrund/bilder", undefined],
+				["/api/games/1/hintergrund/suchen", { method: "POST" }],
+			] as const) {
+				const antwort = await app.request(pfad, init, env);
+				expect(antwort.status, pfad).toBe(erwartet);
+				expect(istDicht(await antwort.text())).toEqual({ dicht: true });
+			}
+		}
+		const gewaehlt = await ruf(createApp(psnMarkiert, igdbMarkiert), "/api/games/1/hintergrund", {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ wahl: "nutzer", bild: "ar_erfunden" }),
+		});
+		expect(gewaehlt).toContain("ar_erfunden");
+		expect(istDicht(gewaehlt)).toEqual({ dicht: true });
+		expect(istDicht(ausgabe.join("\n"))).toEqual({ dicht: true });
+	});
+
 	it("gibt auf keiner Route ein Geheimnis heraus - Erfolgspfad", async () => {
 		const igdb = igdbMarkiert();
 		const ebay = ebayMarkiert();

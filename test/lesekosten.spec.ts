@@ -3428,6 +3428,35 @@ describe("Nachpflege und 'Nicht im Store' (Nachtrag 20j-c-b)", () => {
 	});
 });
 
+/** Hintergrundbild (Nachtrag f2l): nur Lookups ueber den Primaerschluessel, ein Lese- und ein Schreib-Batch. */
+describe("Lesekosten des Hintergrundbilds (f2l)", () => {
+	it("misst Suche, gespeicherten Stand und Wahl", async () => {
+		const { id } = (await env.DB.prepare("SELECT id FROM game ORDER BY id LIMIT 1 OFFSET 50").first<{ id: number }>())!;
+		const vorher = (await env.DB.prepare("SELECT igdb_id FROM game WHERE id = ?").bind(id).first<{ igdb_id: number | null }>())!.igdb_id;
+		await env.DB.prepare("UPDATE game SET igdb_id = 990001 WHERE id = ?").bind(id).run();
+		const pfad = `/api/games/${id}/hintergrund`;
+		const bilder = [{ id: 990001, screenshots: [{ image_id: "sc_erfunden", width: 1920, height: 1080 }] }];
+		const igdb = fakeIgdb([bilder as Parameters<typeof fakeIgdb>[0][number]]).client;
+		try {
+			const suchen = await routeGemessen(`${pfad}/suchen`, { method: "POST", igdb });
+			const nochmal = await routeGemessen(`${pfad}/suchen`, { method: "POST", igdb });
+			const waehlen = await routeGemessen(pfad, { method: "PUT", body: { wahl: "keines" } });
+			console.info({ hintergrundbild: { suchen, nochmal, waehlen } });
+			expect(suchen.aufrufe).toBe(2);
+			expect(nochmal).toMatchObject({ aufrufe: 1, geschrieben: 0 });
+			expect(waehlen.aufrufe).toBe(1);
+			for (const r of [suchen, nochmal, waehlen]) expect(r.gelesen).toBeLessThan(15);
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare(
+					"UPDATE game SET igdb_id = ?, hintergrund_bild = NULL, hintergrund_wahl = 'automatisch', hintergrund_gesucht_am = NULL WHERE id = ?",
+				).bind(vorher, id),
+				env.DB.prepare("DELETE FROM game_event WHERE kind = 'hintergrund_geaendert'"),
+			]);
+		}
+	});
+});
+
 /**
  * Nachtrag f1u: "Gespielt ohne Besitz" - die Ansicht, die Zahl der
  * Werkzeugliste, der Vermerk im Spieldetail und die Schreibwege. Im Zustand

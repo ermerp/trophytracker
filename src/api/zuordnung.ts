@@ -11,6 +11,7 @@ import {
 	type ReleaseZeile,
 	type SpieleFilter,
 } from "../db/games";
+import { hintergrundAus } from "../db/hintergrund";
 import { bildeGruppen } from "../domain/gruppen";
 import { heuteIso, metadatenAus, normalisiereTrefferliste, type IgdbKandidat } from "../domain/igdb";
 import { istPlayStatus } from "../domain/play-status";
@@ -463,6 +464,8 @@ export const gameRoutes = new Hono<AppEnv>()
 			bild: detail.spiel.cover_url ?? detail.releases.find((r) => r.icon_url)?.icon_url ?? null,
 			igdbId: detail.spiel.igdb_id,
 			igdb: igdbAntwort(detail.spiel),
+			/** Hintergrundbild (Nachtrag f2l): nur der gespeicherte Stand - gesucht wird ueber POST …/hintergrund/suchen. */
+			hintergrund: hintergrundAus(detail.spiel),
 			kritik: kritikAntwort(detail.spiel),
 			spieler: spielerAntwort(detail.spiel),
 			erscheinungsdatum: detail.spiel.release_date,
