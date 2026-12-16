@@ -106,6 +106,10 @@ der Markt sieht den Sync desselben Tages. Frist (12 h), Stillstand (30 h) und Al
   Verspätung zeigt `scripts/nacht.mjs` jede Nacht (18r-c). Zwischen Handlauf (23.11. 15:53) und Markt
   (24.11. 23:10) lagen 31 h 17 – rechnerisch stand die Stillstand-Warnung gut eine Stunde. Kein Handlauf
   (Entscheidung des Nutzers vom 24.11.2026).
+- **Am 15.12.2026 kam der Markt 21 h 32 zu spät** (Plan 14.12. 13:17, Start 10:49; [Nächte](16-2-naechte-6.md)). Zwischen den
+  Enden der prüfenden Markt-Läufe lagen 30 h 25 (14.12. 04:34, 15.12. 10:59): Rechnerisch stand `markt_leer` rund
+  25 Minuten, nachgesehen hat es niemand. Der Stillstand riss nicht (Rückfall 05:42 dazwischen), `store_leer` auch nicht.
+  Schwellen unverändert; eine weitere Schwankung um mehr als sechs Stunden von Tag zu Tag löst sie wieder aus.
 - **Nachgerechnet mit 6 h 38**, der bis dahin größten gemessenen Verspätung (überholt, oben): vom pünktlichen Rückfall zum
   maximal verspäteten Hauptlauf 28 h 38 (unter 30 h); vom Probelauf um 03:47 zum nächsten prüfenden
   Store-Lauf um 20:25 des Folgetags 40 h 38 (unter 42 h). **Nicht gedeckt, wie schon bei 20:17:** vom
