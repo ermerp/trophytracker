@@ -531,4 +531,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 16.12.2026 | Spieldetail: Das **Hintergrundbild ist wechselbar** – automatisch ein Artwork, ersatzweise ein Screenshot; von Hand eine Auswahl aus den IGDB-Bildern, „kein Bild“ und „wieder automatisch“; das Auffrischen überschreibt die Wahl nicht; kein eigener Upload | [16.4](spec/16-4-checkliste-befunde.md) |
 | 16.12.2026 | Spieldetail: **Plan für das Hintergrundbild freigegeben**, samt Migration mit drei Spalten; Abruf einmal je Spiel beim ersten Öffnen statt im Nachtlauf; gebaut zusammen mit der neuen Ansicht | [16.4](spec/16-4-checkliste-befunde.md) |
 | 16.12.2026 | Änderungsprotokoll und Feed: Die Quelle „Händlerfeed“ heißt künftig **„eBay“** | [16.4](spec/16-4-checkliste-oberflaeche.md) |
-| 16.12.2026 | Bricht die Verbindung beim Speichern ab, bleibt es beim Satz **„vermutlich nicht gespeichert“** | [13.2](spec/13-2-darstellungsregeln.md) |
+| 16.12.2026 | Bricht die Verbindung beim Speichern ab, bleibt es beim Satz **„vermutlich nicht gespeichert“** | [13.3](spec/13-3-gestaltung-und-pwa.md) |
