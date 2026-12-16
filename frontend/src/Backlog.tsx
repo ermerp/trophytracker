@@ -129,7 +129,7 @@ export function Backlog() {
                 art={ansicht.art}
                 knoepfe={
                   <button type="button" className="ikone" aria-label="Auf To-Do" title="Auf To-Do" onClick={() => aendern(e.id, { art: 'todo' })}>
-                    <Zeichen name="haken" groesse={19} />
+                    <Zeichen name="klemmbrett" groesse={19} />
                   </button>
                 }
               />
