@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { KRITIKQUELLE, zeitpunkt, type Plattform } from '../api'
 import { datumOderUnbekannt } from '../IgdbSuche'
+import { useDanebenSchliesst } from '../verankertesMenue'
 import type { Spiel } from './typen'
 import { useEscape } from './useEscape'
 
@@ -15,6 +17,7 @@ export function SpielMenue({
   onLoesen,
   onAblehnen,
   onDochSuchen,
+  onBildAendern,
   onSpielLoeschen,
 }: {
   spiel: Spiel
@@ -27,11 +30,17 @@ export function SpielMenue({
   onLoesen: () => void
   onAblehnen: () => void
   onDochSuchen: () => void
+  /** Öffnet die Wahl des Hintergrundbilds (f2l). */
+  onBildAendern: () => void
   onSpielLoeschen: () => void
 }) {
   useEscape(schliessen)
+  // Der Anker ist die Tafel selbst: Der Knopf „⋯" liegt daneben, ein Tipp
+  // darauf schließt also auch – und öffnet nicht gleich wieder.
+  const tafel = useRef<HTMLDivElement>(null)
+  useDanebenSchliesst(true, tafel, schliessen)
   return (
-    <div className="tafel menuetafel kopfmenue" role="menu">
+    <div className="tafel menuetafel kopfmenue" role="menu" ref={tafel}>
       <div className="tafelname">IGDB</div>
       {spiel.igdb.id !== null ? (
         <>
@@ -81,6 +90,14 @@ export function SpielMenue({
           </button>
           <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => { schliessen(); onAblehnen() }}>
             Gibt es bei IGDB nicht
+          </button>
+        </p>
+      )}
+
+      {spiel.igdb.id !== null && spiel.hintergrund && (
+        <p className="menuezeile knopfzeile">
+          <button type="button" className="knopf" disabled={laeuft} onClick={() => { schliessen(); onBildAendern() }}>
+            Hintergrundbild ändern
           </button>
         </p>
       )}

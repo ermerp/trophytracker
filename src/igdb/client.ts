@@ -11,6 +11,7 @@ import {
 	type IgdbStoreRoh,
 	type IgdbSpielRoh,
 } from "../domain/igdb";
+import { IGDB_FELDER_BILDER, type IgdbBilderRoh } from "../domain/hintergrund";
 import { Geheimnis } from "../domain/secret";
 
 /**
@@ -296,6 +297,16 @@ export function erstelleIgdbClient(
 			return abfrage<IgdbStoreRoh>(
 				`fields ${IGDB_FELDER_STORE}; where id = (${sauber.join(",")}); limit ${sauber.length};`,
 			);
+		},
+
+		/**
+		 * Artworks und Screenshots EINES Spiels (Nachtrag f2l) - eine Anfrage,
+		 * gemessen rund 0,5 s. null, wenn IGDB den Eintrag nicht (mehr) kennt.
+		 */
+		async bilder(id: number): Promise<IgdbBilderRoh | null> {
+			const [sauber] = idsFuerAnfrage([id]);
+			if (sauber === undefined) return null;
+			return (await abfrage<IgdbBilderRoh>(`fields ${IGDB_FELDER_BILDER}; where id = ${sauber}; limit 1;`))[0] ?? null;
 		},
 	};
 }

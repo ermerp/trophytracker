@@ -6,6 +6,7 @@ import { EventRepository } from "./events";
 import { ExportRepository } from "./export";
 import { GamesRepository } from "./games";
 import { GapsRepository } from "./gaps";
+import { HintergrundRepository } from "./hintergrund";
 import { IgdbRepository } from "./igdb";
 import { KaeufeRepository } from "./kaeufe";
 import { Kopplung } from "./kopplung";
@@ -64,6 +65,8 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		games,
 		gaps: new GapsRepository(db),
 		igdb,
+		// Hintergrundbild im Spieldetail (Nachtrag f2l).
+		hintergrund: new HintergrundRepository(db, events),
 		markt,
 		store,
 		// Die Lage eines Cron-Aufrufs in einem Batch (Stufe 18j) - aus den

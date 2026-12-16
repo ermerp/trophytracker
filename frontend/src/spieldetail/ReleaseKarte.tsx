@@ -7,25 +7,17 @@ import {
   anfrage,
   datum,
   datumMitJahr,
-  gebrauchtpreisText,
-  marktBefund,
-  produktNameAbweichend,
-  storeBefundText,
-  storeUrlAndereRegion,
   type ErfasstAntwort,
 } from '../api'
 import { PlattformChip, SchnittMarke, TrophaeenStufen, zustandsFarbe } from '../SpielTeile'
-import { Preis } from '../Preis'
-import { StoreZeile } from './StoreZeile'
 import { Trophaeenliste } from '../Trophaeenliste'
 import { Zeichen } from '../Symbole'
-import { PreisGrenze } from './PreisGrenze'
-import { Preisverlauf } from './Preisverlauf'
+import { PreisBlock } from './PreisBlock'
 import { spielzeitText } from '../spielzeit'
-import { useMenueInsBild } from '../verankertesMenue'
+import { useDanebenSchliesst, useMenueInsBild } from '../verankertesMenue'
 import { BesitzKnopf } from './BesitzKnopf'
 import { FassungTafel } from './FassungTafel'
-import { NICHT_IM_STORE_KARTE, digitalOhnePreis } from './fassungen'
+import type { Lage } from './lage'
 import { QuellenTafel } from './QuellenTafel'
 import { ReleaseMenue } from './ReleaseMenue'
 import { ZustandTafel } from './ZustandTafel'
@@ -33,15 +25,14 @@ import type { UmzugZiel } from '../plattformumzug'
 import type { Digital, Release, Spiel, Stufen } from './typen'
 
 /**
- * Eine Release-Karte: Besitz, Trophäen, Zustand.
- *
- * Die Reihenfolge ist die Entscheidung des Nutzers vom 27.09.2026 – erst der
- * Prozentwert mit Balken, dann der eigene Zustand, dann die Stufen. So
- * schliesst der Zustand den Fortschritt ab und leitet zu dem über, was ab
- * Stufe 19b darunter aufklappt: die einzelnen Trophäen.
+ * Eine Release-Karte. Was in welcher Folge darauf steht, entscheidet die Lage
+ * (`lage.ts`, Entscheidung des Nutzers vom 16.12.2026): Gespieltes beginnt mit
+ * den Trophäen, ein reiner Wunsch mit dem Preis.
  */
 export function ReleaseKarte({
   release: r,
+  lage,
+  onZuklappen,
   spiel,
   laeuft,
   tue,
@@ -55,6 +46,9 @@ export function ReleaseKarte({
   onGeschnitten,
 }: {
   release: Release
+  lage: Lage
+  /** Nur, wenn die Karte aus einer Zeile aufgeklappt ist (`ReleaseZeile`). */
+  onZuklappen?: () => void
   spiel: Spiel
   laeuft: boolean
   tue: (aktion: () => Promise<unknown>, erfolg?: string) => Promise<void>
@@ -76,6 +70,7 @@ export function ReleaseKarte({
   const [menue, setMenue] = useState(false)
   const anker = useRef<HTMLSpanElement>(null)
   useMenueInsBild(anker, menue)
+  useDanebenSchliesst(menue, anker, () => setMenue(false))
   const [zustand, setZustand] = useState(false)
   const [quellenwahl, setQuellenwahl] = useState(false)
   const [fassungswahl, setFassungswahl] = useState(false)
@@ -84,14 +79,6 @@ export function ReleaseKarte({
   // lädt nichts.
   const [grundspielId, setGrundspielId] = useState<string | null | undefined>(undefined)
 
-  // Kein Store-Preis: Befund oder Vermerk des Nutzers (20j-c-b), nie beides.
-  const digitalArt = digitalOhnePreis(r.store, r.nichtImStoreAm)
-  const digitalText =
-    digitalArt === 'vermerk'
-      ? NICHT_IM_STORE_KARTE
-      : digitalArt === 'befund' && r.store
-        ? storeBefundText(r.store.befund, r.store.geprueftAm, r.store.imPlusKatalog)
-        : null
   const disc = r.exemplare.length > 0
   const huelle = r.exemplare.flatMap((e) => e.gleicheHuelle ?? []).filter((h, i, alle) => alle.findIndex((x) => x.spielId === h.spielId) === i)
   const gekauft = r.digital.find((d) => d.quelle !== 'plus')
@@ -109,6 +96,44 @@ export function ReleaseKarte({
 
   const erspielt = r.trophaeen ? summe(r.trophaeen.erspielt) : 0
   const definiert = r.trophaeen ? summe(r.trophaeen.definiert) : 0
+
+  const zustandTafel = zustand && (
+    <ZustandTafel
+      aktuell={status}
+      laeuft={laeuft}
+      schliessen={() => setZustand(false)}
+      onWaehlen={(s) => {
+        setZustand(false)
+        void tue(
+          () => anfrage(`/api/releases/${r.id}/play-status`, { methode: 'PUT', koerper: { status: s } }),
+          `Zustand: ${STATUSTEXT[s]}.`,
+        )
+      }}
+    />
+  )
+
+  const preise = (
+    <PreisBlock
+      release={r}
+      titel={spiel.titel}
+      lage={lage.preise}
+      laeuft={laeuft}
+      tue={tue}
+      onGeaendert={onGeaendert}
+      onAngebotVerwerfen={onAngebotVerwerfen}
+    >
+      {fassungswahl && (
+        <FassungTafel
+          release={r}
+          titel={spiel.titel}
+          laeuft={laeuft}
+          schliessen={() => setFassungswahl(false)}
+          tue={tue}
+          onGrundspiel={setGrundspielId}
+        />
+      )}
+    </PreisBlock>
+  )
 
   return (
     <section className="karte release">
@@ -174,6 +199,7 @@ export function ReleaseKarte({
               spiel={spiel}
               onUmstellen={onUmstellen}
               onGeschnitten={onGeschnitten}
+              onZustand={lage.status ? undefined : () => setZustand(true)}
             />
           )}
         </span>
@@ -247,6 +273,10 @@ export function ReleaseKarte({
         />
       )}
 
+      {!lage.status && zustandTafel}
+
+      {lage.preise === 'oben' && preise}
+
       {r.trophaeen ? (
         <>
           <p className="trophzeile">
@@ -260,166 +290,58 @@ export function ReleaseKarte({
           <div className="balken">
             <div style={{ width: `${r.trophaeen.fortschritt}%`, background: zustandsFarbe(status) }} />
           </div>
+          {/* Überschrift mit Zahl und Pfeil, darunter die Zeichen, darunter –
+              beim Aufklappen – die einzelnen Trophäen (Stufe 19b, Rückmeldung
+              des Nutzers vom 01.10.2026). Geladen wird erst beim Öffnen: Eine
+              Liste sind rund 91 gelesene Zeilen, und ein Spiel mit drei
+              Releases soll sie nicht alle mitbringen. */}
+          <Trophaeenliste releaseId={r.id} erspielt={erspielt} definiert={definiert}>
+            <TrophaeenStufen erspielt={r.trophaeen.erspielt} definiert={r.trophaeen.definiert} />
+          </Trophaeenliste>
         </>
       ) : (
-        <p className="still">Keine Trophäenliste – dieses Release ist keiner Liste von Sony zugeordnet.</p>
+        // Nur bei einem gespielten Release ist eine fehlende Liste eine Auskunft.
+        lage.gespielt && <p className="still">Keine Trophäenliste – dieses Release ist keiner Liste von Sony zugeordnet.</p>
       )}
 
-      <div className="zustandzeile">
-        <span className="zustand">
-          <span className="punkt" style={{ background: zustandsFarbe(status) }} />
-          {STATUSTEXT[status ?? 'nicht_gespielt']}
-        </span>
-        {listenEintrag && <span className="still">· auf {PLAN_ARTTEXT[listenEintrag.art]}</span>}
-        <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => setZustand(!zustand)}>
-          ändern
-        </button>
-      </div>
-
-      {/* Der Gebrauchtpreis steht nur da, wenn die Disc NICHT im Regal liegt:
-          Wer sie hat, braucht kein Angebot. „ab" und der Anbietername sind
-          Pflicht – die Zahl ist eine Forderung, kein Wert (Abschnitt 6). */}
-      {!disc && r.markt && (
-        <p className="still">
-          {r.markt.preisCents !== null || r.markt.verworfen > 0 ? (
-            <>
-              {/* DIESELBE Komponente wie in Lücken, Kaufliste und Absichten
-                  (Stufe 20h): Sie trägt den Link auf das Angebot und das
-                  Punktmenü zum Verwerfen. Vorher stand der Satz hier ein
-                  zweites Mal – vier Vorkommen, zwei Fassungen. */}
-              Gebraucht:{' '}
-              <Preis
-                text={gebrauchtpreisText(r.markt.preisCents, r.markt.anbieter)}
-                url={r.markt.preisCents === null ? null : r.markt.url}
-                releaseId={r.id}
-                itemId={r.markt.preisCents === null ? null : r.markt.itemId}
-                verworfen={r.markt.verworfen}
-                laeuft={laeuft}
-                onVerwerfen={onAngebotVerwerfen}
-                onGeaendert={onGeaendert}
-              />
-              {r.markt.zustand && r.markt.preisCents !== null && ` (${r.markt.zustand})`}
-              {/* Eigene Zeile statt „· Angebot ansehen" hinter dem Preis: Bei
-                  360 px brach die Zeile dort um und begann mit dem Trennpunkt. */}
-              {r.markt.preisCents !== null && r.markt.url && (
-                <>
-                  <br />
-                  <a href={r.markt.url} target="_blank" rel="noreferrer noopener">Angebot ansehen</a>
-                </>
-              )}
-            </>
-          ) : (
-            (marktBefund(r.markt.rohangebote, r.markt.geprueftAm) ?? 'Gebraucht: unbekannt')
-          )}
-        </p>
-      )}
-
-      {/* Der Store-Preis steht UNTER dem Gebrauchtpreis und unabhängig davon,
-          ob die Disc im Regal liegt: Wer die Disc hat, kann die digitale
-          Fassung trotzdem noch kaufen wollen – und bei einem Titel ohne Disc
-          ist das hier der einzige Preis. Nie mit dem Gebrauchtpreis zu einem
-          Wert verrechnet (Abschnitt 6). */}
-      {r.store && r.store.preisCents !== null && (
-        <StoreZeile
-          store={{
-            preisCents: r.store.preisCents,
-            grundpreisCents: r.store.grundpreisCents,
-            imAngebot: r.store.imAngebot,
-            imPlusKatalog: r.store.imPlusKatalog,
-            produktName: produktNameAbweichend(r.store.produktName, spiel.titel),
-            produktId: r.store.produktId,
-          }}
-          hoeher={r.store.hoeher}
-          eigenerName={r.store.produktName}
-          titel={spiel.titel}
-        />
-      )}
-      {digitalText !== null && (
-        <p className="still">
-          {digitalText}
-          {/* Nur beim regionalen Fall: Der Titel existiert, bloß nicht
-              hier. Der Preis dort steht in Pfund und bleibt deshalb weg
-              – gezeigt wird der Weg, nicht eine zweite Währung. */}
-          {r.store?.befund === 'regional' && storeUrlAndereRegion(r.store.conceptId) !== null && (
-            <>
-              <br />
-              <a
-                href={storeUrlAndereRegion(r.store.conceptId) ?? undefined}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                im britischen Store ansehen
-              </a>
-            </>
-          )}
-        </p>
-      )}
-
-      {/* Die Fassungswahl (20j-c) direkt unter dem Store-Preis, zu dem sie
-          gehört – geöffnet aus dem Punktmenü. */}
-      {fassungswahl && (
-        <FassungTafel
-          release={r}
-          titel={spiel.titel}
-          laeuft={laeuft}
-          schliessen={() => setFassungswahl(false)}
-          tue={tue}
-          onGrundspiel={setGrundspielId}
-        />
-      )}
-
-      {/* Die Grenze des Preisalarms (Stufe 20g) unter den Preisen, an denen
-          sie misst – nur bei offenem Wunsch oder Kauf. */}
-      <PreisGrenze release={r} laeuft={laeuft} tue={tue} />
-
-      {/* Der Verlauf beider Kanäle, zugeklappt (Stufe 20f). Er steht direkt
-          unter den Preisen, zu denen er gehört, und lädt erst beim Öffnen:
-          225 von 490 Releases haben gar keine Punkte (11.10.2026). */}
-      <Preisverlauf releaseId={r.id} titel={spiel.titel} />
-
-      {zustand && (
-        <ZustandTafel
-          aktuell={status}
-          laeuft={laeuft}
-          schliessen={() => setZustand(false)}
-          onWaehlen={(s) => {
-            setZustand(false)
-            void tue(
-              () => anfrage(`/api/releases/${r.id}/play-status`, { methode: 'PUT', koerper: { status: s } }),
-              `Zustand: ${STATUSTEXT[s]}.`,
-            )
-          }}
-        />
-      )}
-
-      {/* Überschrift mit Zahl und Pfeil, darunter die Zeichen, darunter – beim
-          Aufklappen – die einzelnen Trophäen (Stufe 19b, Rückmeldung des
-          Nutzers vom 01.10.2026). Die Zeichen bleiben beim Öffnen stehen.
-          Geladen wird erst beim Öffnen: Eine Liste sind rund 91 gelesene
-          Zeilen, und ein Spiel mit drei Releases soll sie nicht alle
-          mitbringen. */}
-      {r.trophaeen && (
-        <Trophaeenliste
-          releaseId={r.id}
-          erspielt={erspielt}
-          definiert={definiert}
-        >
-          <TrophaeenStufen erspielt={r.trophaeen.erspielt} definiert={r.trophaeen.definiert} />
-        </Trophaeenliste>
+      {lage.status && (
+        <>
+          <div className="zustandzeile">
+            <span className="zustand">
+              <span className="punkt" style={{ background: zustandsFarbe(status) }} />
+              {STATUSTEXT[status ?? 'nicht_gespielt']}
+            </span>
+            {listenEintrag && <span className="still">· auf {PLAN_ARTTEXT[listenEintrag.art]}</span>}
+            <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => setZustand(!zustand)}>
+              ändern
+            </button>
+          </div>
+          {zustandTafel}
+        </>
       )}
 
       {/* Zwei feste Zeilen statt eines Flusses mit „·": Auf dem Handy brach
           der Text ohnehin um, und der Umbruch lag je nach Datumslänge
           woanders (Wunsch des Nutzers vom 27.09.2026). */}
-      <p className="still fusszeile">
-        {r.trophaeen && <span className="reihe">zuletzt gespielt {datum(r.trophaeen.zuletztGespielt)}</span>}
-        {spielzeitVorgesehen && (
-          <span className="reihe">
-            Spielzeit <span className="zahl">{spielzeitText(r.spielzeit?.sekunden ?? null)}</span>
-            {r.spielzeit?.anzahl ? <> in <span className="zahl">{r.spielzeit.anzahl}</span> Sitzungen</> : null}
-          </span>
-        )}
-      </p>
+      {lage.gespielt && (r.trophaeen || spielzeitVorgesehen) && (
+        <p className="still fusszeile">
+          {r.trophaeen && <span className="reihe">zuletzt gespielt {datum(r.trophaeen.zuletztGespielt)}</span>}
+          {spielzeitVorgesehen && (
+            <span className="reihe">
+              Spielzeit <span className="zahl">{spielzeitText(r.spielzeit?.sekunden ?? null)}</span>
+              {r.spielzeit?.anzahl ? <> in <span className="zahl">{r.spielzeit.anzahl}</span> Sitzungen</> : null}
+            </span>
+          )}
+        </p>
+      )}
+
+      {lage.preise !== 'oben' && preise}
+
+      {onZuklappen && (
+        <button type="button" className="knopf leiser zuklappen" onClick={onZuklappen}>
+          zuklappen
+        </button>
+      )}
     </section>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { anfrage, kurzesDatum, type EreignisQuelle } from './api'
 import { FeedZeile } from './FeedZeile'
+import { useMedienabfrage } from './useMedienabfrage'
 import { FEED_DESKTOP, FEED_HANDY, passendeEintraege } from './feedhoehe'
 
 /**
@@ -31,18 +32,6 @@ import { FEED_DESKTOP, FEED_HANDY, passendeEintraege } from './feedhoehe'
 /** Ab hier steht der Feed neben den Kennzahlen – dieselbe Grenze wie in `dashboard.css`. */
 const NEBENEINANDER = '(min-width: 64rem)'
 
-/** Ob das Fenster gerade breit genug ist; folgt Größenänderungen. */
-function useNebeneinander(): boolean {
-	const [breit, setBreit] = useState(() => window.matchMedia(NEBENEINANDER).matches)
-	useEffect(() => {
-		const abfrage = window.matchMedia(NEBENEINANDER)
-		const folgen = () => setBreit(abfrage.matches)
-		abfrage.addEventListener('change', folgen)
-		return () => abfrage.removeEventListener('change', folgen)
-	}, [])
-	return breit
-}
-
 /** Eine Zeile des Feeds, wie der Worker sie liefert. */
 type FeedEintrag = {
 	id: string
@@ -60,7 +49,7 @@ type FeedEintrag = {
 type FeedAntwort = { zeilen: FeedEintrag[]; trophaeenVollstaendig: boolean }
 
 export function Neu() {
-	const breit = useNebeneinander()
+	const breit = useMedienabfrage(NEBENEINANDER)
 	const [zeilen, setZeilen] = useState<FeedEintrag[] | null>(null)
 	const [meldung, setMeldung] = useState('')
 	// Wie viele Einträge ganz passen; `null` heißt „noch nicht gemessen".

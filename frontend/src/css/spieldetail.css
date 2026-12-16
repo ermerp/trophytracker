@@ -4,7 +4,7 @@
    Die Ansicht trug bis hierher als einzige oft besuchte keine Kopfzeile und
    kein Zeichen aus `SpielTeile.tsx`. Sie besteht jetzt aus drei Teilen: dem
    Heldenblock mit Cover und Titel, einer Karte je Release und dem
-   zugeklappten Verlauf. Alles Seltene liegt in einer `.menuetafel`.
+   Verlauf. Alles Seltene liegt in einer `.menuetafel`.
    ========================================================================== */
 
 /* Die Kopfzeile klebt oben; ohne eigenen Abstand sass das Cover direkt an
@@ -22,7 +22,6 @@
   grid-template-columns: 104px 1fr;
   gap: var(--a3);
   align-items: start;
-  margin-bottom: var(--a4);
 }
 
 .heldtext {
@@ -80,8 +79,7 @@
   color: var(--text);
 }
 
-/* Spieler- und Kritikerwertung (Stufe 20k): auf dem Handy untereinander,
-   ab 48rem in einer Zeile. */
+/* Spieler- und Kritikerwertung (Stufe 20k), untereinander. */
 .wertungen {
   display: grid;
   gap: var(--a1);
@@ -97,9 +95,20 @@
 
 /* --- Release-Karten --- */
 
-.releasespalten {
+/* Die Spalten der Ansicht (f2l): Kopf, Releases, Verlauf. Auf dem Handy
+   untereinander, ab 48rem nebeneinander (unten). `minmax(0, 1fr)`, damit ein
+   langes Wort die Spalte nicht aufweitet. */
+.detail,
+.detailmitte {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--a3);
+  align-items: start;
+}
+
+.detailmitte > .meldung,
+.detailmitte > .hinweiszeile {
+  margin: 0;
 }
 
 .karte {
@@ -107,6 +116,11 @@
   border: 1px solid var(--linie);
   border-radius: var(--r3);
   padding: var(--a3);
+}
+
+/* `section` bringt aus der Elementbasis einen Aussenabstand mit; hier trennt der Rasterabstand. */
+.detail .karte {
+  margin: 0;
 }
 
 .karte > h2 {
@@ -593,53 +607,256 @@
   cursor: pointer;
 }
 
-/* --- Desktop: Releases nebeneinander, Verlauf daneben --- */
+/* --- Ein Release als Zeile (f2l): nicht gespielt, nicht gewollt --- */
 
-/* --- Preisverlauf (Stufe 20f) --------------------------------------------
-   Ein Diagramm je Kanal, übereinander, mit gemeinsamer Zeit- und eigener
-   Preisachse. Die Reihenfarbe steht EINMAL je Reihe als `color`; Strich und
+.releasezeile {
+  display: flex;
+  align-items: center;
+  gap: var(--a2);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--a2) var(--a3);
+  font: inherit;
+  text-align: left;
+}
+
+.releasezeile .still {
+  flex: 1;
+  min-width: 0;
+}
+
+.zuklappen {
+  align-self: flex-start;
+  margin-top: var(--a2);
+}
+
+/* --- Hintergrundbild (f2l) -------------------------------------------------
+   Liegt hinter allem und scrollt mit: `z-index: -1` im Stapel von `.app`
+   (basis.css). Abgedunkelt wird mit der Grundfarbe, unten geht es ganz in sie
+   über – so bleibt jede Schrift darauf lesbar, ohne dass die Karten es wissen. */
+
+.detailbild {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 340px;
+  pointer-events: none;
+  /* Auf dem Handy steht der Titel ganz oben auf dem Bild: An fuenf sehr hellen
+     Bildern gemessen (16.12.2026) kam er mit 45 % nur auf 3,4:1. */
+  --abdunklung: 60%;
+}
+
+.detailbild img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.detailbild::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--grund) var(--abdunklung), transparent),
+    color-mix(in srgb, var(--grund) 75%, transparent) 55%,
+    var(--grund)
+  );
+}
+
+/* Die Kopfzeile laesst das Bild durch. Der Weichzeichner haelt sie lesbar,
+   sobald beim Scrollen Karten darunter stehen. */
+.detailbild ~ .kopfzeile {
+  background: none;
+  border-bottom-color: transparent;
+}
+
+.detailbild ~ .kopfzeile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--grund) 70%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+/* Ab hier ist `main` schmaler als die Flaeche neben der Leiste (14rem und
+   80rem): Der Streifen laeuft bis an beide Raender wie das Bild. Er ragt
+   bewusst darueber hinaus - `100vw` zaehlt einen Rollbalken mit -, und `.app`
+   schneidet ab. `clip`, nicht `hidden`: Das machte `.app` zum Rollbereich, und
+   die Kopfzeile klebte nicht mehr. */
+@media (min-width: 94rem) {
+  .app:has(.detailbild) {
+    overflow-x: clip;
+  }
+
+  .detailbild ~ .kopfzeile::before {
+    inset: 0 calc((14rem + 80rem - 100vw) / 2);
+  }
+}
+
+.detailbild ~ .detail .karte {
+  background: color-mix(in srgb, var(--flaeche) 92%, transparent);
+}
+
+/* Auf dem Bild sind die leisen Toene zu leise: Der Stift verschwand auf hellen
+   Bildern ganz (gemessen 1,1:1). */
+.detailbild ~ .detail .held :is(.herkunft, .still, .stift, .pillen > button) {
+  color: var(--text);
+}
+
+/* Die Wahl des Bilds. */
+.bildtafel {
+  scroll-margin-top: calc(var(--kopf-hoehe) + env(safe-area-inset-top) + var(--a2));
+  scroll-margin-bottom: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + var(--a2));
+}
+
+.bildauswahl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--a2);
+  margin-bottom: var(--a3);
+}
+
+.bildauswahl button {
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 2px solid transparent;
+}
+
+.bildauswahl button[aria-pressed='true'] {
+  border-color: var(--text);
+}
+
+.bildauswahl img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* --- Preise (f2l) ----------------------------------------------------------
+   Die aktuellen Preise, darunter EIN Diagramm fuer alle drei Reihen. Die Reihenfarbe steht EINMAL je Reihe als `color`; Strich und
    Punktfläche nehmen sie über `currentColor`. Im Prototyp stand sie auf
    `stroke` und `fill` zugleich – dann gewinnt die Füllung gegen das
    `fill: none` der Treppe, und aus der Kurve wird eine Fläche. */
 
-.preisverlauf {
+.preisblock {
   margin-top: var(--a3);
   padding-top: var(--a3);
   border-top: 1px solid var(--linie);
 }
 
-.preisverlauf .wertzeile {
-  display: flex;
-  align-items: baseline;
-  gap: var(--a2);
-  margin: 0 0 var(--a1);
-  min-height: 1.5rem;
+.preisblock.oben {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
-.preisverlauf .wertzeile .preis {
+.preisblock p.still {
+  margin: 0 0 var(--a2);
+}
+
+.preiskopf {
+  align-items: center;
+  margin: 0;
+}
+
+.preiskopf[aria-expanded='true'] {
+  margin-bottom: var(--a3);
+}
+
+.preiskopf .rechts {
+  min-width: 0;
+  font-family: var(--schrift);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-leise);
+  text-align: right;
+}
+
+.preiskopf .rechts > span {
+  white-space: nowrap;
+}
+
+.preiskopf b {
+  font-family: var(--schrift-display);
+  color: var(--text);
+}
+
+/* Beim reinen Wunsch ist der Preis das Wichtigste auf der Seite. */
+.gebraucht.gross a {
+  font-family: var(--schrift-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.gebraucht.gross .preisart {
+  display: block;
+}
+
+/* Die Legende ist der Schalter der Kurven. */
+.preisreihen {
+  list-style: none;
+  margin: var(--a2) calc(-1 * var(--a2));
+  padding: 0;
+}
+
+.preisreihe {
+  display: grid;
+  grid-template-columns: 14px 4rem auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--a2);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--a1) var(--a2);
+  border: none;
+  background: none;
+  font-size: 0.85rem;
+  color: var(--text-leise);
+  text-align: left;
+}
+
+.preisreihe:hover {
+  background: var(--flaeche-hoch);
+}
+
+.preisreihe.aus {
+  opacity: 0.4;
+}
+
+.preisreihe i {
+  border-top: 3px solid currentColor;
+}
+
+.preisreihe b {
   font-family: var(--schrift-display);
   font-size: 1.05rem;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
 }
 
-.preisverlauf .wertzeile .reihename {
-  font-size: 0.8rem;
-}
-
-.preisverlauf .wertzeile .wann {
+.preisreihe b.ohne {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
   color: var(--text-still);
-  font-size: 0.8rem;
 }
 
-.preisverlauf .kanalname {
-  margin: var(--a2) 0 0;
+.preiswert {
+  min-height: 1.4rem;
+  margin: var(--a1) 0 0;
+  font-size: 0.8rem;
+  color: var(--text-still);
+}
+
+.preiswert b {
   font-family: var(--schrift-display);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-still);
+  font-size: 1.05rem;
 }
 
 .preissvg {
@@ -699,68 +916,71 @@
   outline-offset: 2px;
 }
 
-.preislegende {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--a1) var(--a3);
-  list-style: none;
-  padding: 0;
-  margin: var(--a2) 0 0;
-}
-
-.preislegende li {
-  display: flex;
-  align-items: center;
-  gap: var(--a1);
-  font-size: 0.75rem;
-}
-
-.preislegende i {
-  width: 0.75rem;
-  border-top: 2px solid currentColor;
-}
-
 /* Gold bleibt frei (Entscheidung des Nutzers vom 11.10.2026): Der Akzent
    gehört Favoritenstern, 100 % und Platin, nicht einer Preisreihe. */
-.preisverlauf .r-haendler {
+.preisblock .r-haendler {
   color: var(--troph-platin);
 }
 
-.preisverlauf .r-markt {
+.preisblock .r-markt {
   color: var(--st-am_spielen);
 }
 
-.preisverlauf .r-store {
+.preisblock .r-store {
   color: var(--st-unentschieden);
 }
 
 @media (min-width: 48rem) {
   .detail {
-    max-width: 62rem;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: var(--a4);
   }
 
-  .held {
-    grid-template-columns: 168px 1fr;
+  .detailmitte {
     gap: var(--a4);
-    margin-bottom: var(--a5);
+  }
+
+  /* Der Kopf ist hier eine schmale Spalte: Cover oben, Titel darunter. */
+  .held {
+    display: block;
+  }
+
+  .heldtext {
+    margin-top: var(--a3);
   }
 
   .spieltitel {
-    font-size: 1.9rem;
+    font-size: 1.5rem;
   }
 
-  .wertungen {
-    display: flex;
-    gap: var(--a4);
+  .detailverlauf {
+    grid-column: 2;
   }
 
-  /* Zwei Spalten. 421 der 431 Spiele haben genau ein Release - dann steht
-     der Verlauf daneben statt darunter, und die Seite wirkt nicht leer
-     (Rückmeldung des Nutzers vom 27.09.2026). */
-  .releasespalten {
-    grid-template-columns: 1fr 1fr;
-    gap: var(--a4);
-    align-items: start;
+  .detailbild {
+    height: 560px;
+    --abdunklung: 45%;
+  }
+}
+
+/* Bei 48rem bleiben neben der Leiste 524 px; mit 200 px fuer den Kopf ist die
+   Karte schmaler als auf dem Handy. */
+@media (min-width: 60rem) {
+  .detail {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--a5);
+  }
+}
+
+/* Drei Spalten: 421 der 431 Spiele haben genau ein Release (27.09.2026), der
+   offene Verlauf füllt den Platz daneben. */
+@media (min-width: 80rem) {
+  .detail {
+    grid-template-columns: 220px minmax(0, 1fr) 300px;
+  }
+
+  .detailverlauf {
+    grid-column: 3;
   }
 }
 
@@ -772,10 +992,18 @@
   margin: var(--a2) 0;
 }
 
+.grenzzeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a1) var(--a3);
+  margin-bottom: var(--a1);
+}
+
 /* Dieselbe Groesse und Farbe wie die Preiszeilen darueber (`.still`): Das
    Feld gehoert zu ihnen, es ist keine eigene Ueberschrift. */
 .preisgrenze label {
-  margin-bottom: var(--a1);
+  margin: 0;
   color: var(--text-still);
   font-size: 0.85rem;
 }
@@ -786,6 +1014,11 @@
   margin: 0;
   font-family: var(--schrift-display);
   font-variant-numeric: tabular-nums;
+}
+
+/* Der automatische Wert: gerechnet, nicht vom Nutzer gesetzt. */
+.preisgrenze input.automatisch {
+  color: var(--text-still);
 }
 
 .preisgrenze p {

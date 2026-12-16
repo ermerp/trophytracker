@@ -56,6 +56,7 @@ export const EREIGNIS_ARTEN = [
 	"ohne_besitz_vermerkt",
 	"ohne_besitz_entfernt",
 	"plattform_umgestellt",
+	"hintergrund_geaendert",
 ] as const;
 export type EreignisArt = (typeof EREIGNIS_ARTEN)[number];
 
@@ -344,6 +345,14 @@ export function beschreibeEreignis(e: Ereignis): string {
 		 */
 		case "plattform_umgestellt":
 			return mitDetail(`Plattform umgestellt: ${uebergang(e, PLATTFORM)}`, e.detail);
+		/**
+		 * Hintergrundbild (Nachtrag f2l, 7.6): die neue Wahl steht in
+		 * `new_value`, die gewaehlte `image_id` im `detail` - sie sagt dem Leser
+		 * nichts und steht deshalb nicht im Satz.
+		 */
+		case "hintergrund_geaendert":
+			if (e.new_value === "nutzer") return "Eigenes Hintergrundbild gewählt";
+			return e.new_value === "keines" ? "Hintergrundbild abgeschaltet" : "Hintergrundbild wieder automatisch";
 	}
 }
 

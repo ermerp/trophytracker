@@ -132,11 +132,7 @@ Geräts zöge sie sonst in die Zukunft.
 
 **Gezeichnet wird eine Treppe, keine Linie von Punkt zu Punkt** (Entscheidung des Nutzers vom
 11.10.2026): Geschrieben wird nur bei Änderung, zwischen zwei Punkten gilt der alte Preis
-weiter. Deshalb liefert ein Eimer den **letzten** Stand, nicht sein Tief – was im SQL daran
-hängt, dass `MAX(captured_at)` das **einzige** min/max-Aggregat ist. Nur dann garantiert
-SQLite, dass die nackten Spalten aus eben dieser Zeile stammen; ein zweites Aggregat
-verfälscht die Treppe still (nachgewiesen am 11.10.2026, indem der Defekt absichtlich
-eingebaut wurde).
+weiter. Deshalb liefert ein Eimer den **letzten** Stand, nicht sein Tief.
 
 **Angetippt wird die Kurve, nicht der Punkt** (Rückmeldung des Nutzers vom 11.10.2026): Ein
 Tippen in die Fläche wählt die **nächstliegende** Reihe an dieser Stelle und setzt ihren Preis
@@ -145,11 +141,11 @@ Trefferfeld je Stufe hätte die dichtere der beiden Gebrauchtreihen verdeckt –
 Creed Odyssey* liegen Händler und Markt an drei Tagen exakt übereinander. Die Stufen bleiben
 als **Tastaturziele** erreichbar, je Stufe der Zeitraum, in dem der Preis galt.
 
-**Ein Diagramm je Kanal, übereinander**, mit gemeinsamer Zeit- und eigener Preisachse. Mit
-einer gemeinsamen Preisachse wurden Händler und Markt zu einem flachen Strich am unteren Rand,
-sobald der Store weit darüber liegt (12,16 € gegen 69,99 € bei *Tales of Arise*) – im
-Prototyp vom 11.10.2026 gesehen, nicht im Code. Händler und Markt teilen sich eine Achse:
-derselbe Kanal, sie sollen vergleichbar liegen.
+**Ein Diagramm für alle drei Reihen** mit gemeinsamer Achse (Entscheidung des Nutzers vom
+16.12.2026, f2l; hebt „ein Diagramm je Kanal" vom 11.10. auf). Liegt der Store weit darüber,
+drückt er Händler und Markt an den unteren Rand (12,16 € gegen 69,99 € bei *Tales of Arise*);
+dafür blendet ein Tipp auf die Zeile einer Reihe sie aus, und die Preisachse folgt dem, was zu
+sehen ist. Ein verschwundener Preis heißt „unbekannt", daneben der letzte mit Datum.
 
 **Der Filter der verworfenen Angebote hat zwei Zweige.** Der erste trifft die Angebotskennung.
 Der zweite ist ein begrenzter Rückfall: Ein Punkt **ohne** Kennung im Kanal `gebraucht` wird
@@ -161,12 +157,14 @@ Ein Altpunkt mit zufällig gleichem Preis aus einem anderen Angebot verschwindet
 Lesebedingung ist der Zweig jederzeit zurücknehmbar; trägt jeder neue Punkt eine Kennung, kann
 er ohne Verlust entfallen.
 
-**Verdichtet wird beim Lesen**, in SQL: tageweise innerhalb von 90 Tagen, davor auf den Montag
-der Woche. Beide Stufen liefern ein Datum als Schlüssel. Gemessen am 11.10.2026 ist die
-Verdichtung **noch untätig** – die größte Reihe hat 7 Punkte, im Mittel sind es 2,06 über 672
-Reihen –; die Wochenstufe greift erstmals im Januar 2027. Lesekosten: **1 129 Zeilen** für ein
-Release mit 450 Punkten und einer Sperrliste von 40 Zeilen, **2 Zeilen** für ein Release ohne
-Punkte (`test/lesekosten.spec.ts`). Die Route läuft nur im Spieldetail, auf Klick, nie im Cron.
+**Verdichtet wird beim Lesen**, seit f2l im Code (`verdichten`, `src/domain/preisverlauf.ts`)
+statt in SQL: tageweise innerhalb von 90 Tagen, davor auf den Montag der Woche. Dieselbe eine
+Abfrage liefert so auch `reihen` – Tief, Beginn und Punktzahl je Reihe **vor** dem Verdichten, mit
+den Ausschlüssen des Auslösers –, aus denen der automatische Alarmwert entsteht ([16.2](16-2-preisalarm.md)).
+Gemessen am 11.10.2026 hatte die größte Reihe 7 Punkte, im Mittel 2,06 über 672 Reihen; die
+Wochenstufe greift erstmals im Januar 2027. Lesekosten: **964 Zeilen** (vor f2l 1 195, gemessen am
+16.12.2026) für ein Release mit 450 Punkten und einer Sperrliste von 40 Zeilen, **2 Zeilen** für ein
+Release ohne Punkte (`test/lesekosten.spec.ts`). Die Route läuft nur im Spieldetail, auf Klick, nie im Cron.
 
 Die beiden Kanäle sind nicht vergleichbar und dürfen in der Oberfläche nie zu einem Wert verrechnet werden. Store-Preis heisst "so viel kostet es neu digital", Gebrauchtpreis heisst "so viel verlangt Händler X gerade für die Disc". Beide nebeneinander anzeigen, mit Kanalbezeichnung.
 

@@ -10,10 +10,7 @@ import { AUFFRISCHEN_JE_AUFRUF, igdbAbgleichSchritt, igdbAuffrischSchritt, igdbP
 import { KeinePlattformError, zielAusIgdbId, type PlattformWahl } from "../sync/plan-ziel";
 import type { AppEnv } from "../types";
 import { eintragAntwort } from "./plans";
-import { liesJson } from "./validierung";
-
-/** Ein Zeitpunkt, wie D1 ihn mit `datetime('now')` schreibt (UTC). */
-const D1_ZEITPUNKT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+import { D1_ZEITPUNKT, liesJson } from "./validierung";
 
 /**
  * Abschnitt 12: IGDB-Suche, Abgleich und Pruefansicht (7.6).

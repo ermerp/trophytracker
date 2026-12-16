@@ -5,13 +5,16 @@
 ```
 GET    /api/games                     Liste mit Filtern; sort=titel|zuletzt|spielzeit|wertung|release&richtung=auf|ab –
                                       die einzige Liste, die in SQL sortiert (Stufe 20e)
-GET    /api/games/:id                 Detail: Releases, Copies, Trophäen, Status, Preise; seit Stufe 10 `plaene` (offene Absichten am Spiel und seinen Releases)
+GET    /api/games/:id                 Detail: Releases, Copies, Trophäen, Status, Preise; seit Stufe 10 `plaene` (offene Absichten am Spiel und seinen Releases), seit f2l `hintergrund`
 POST   /api/games                     Body: { titel | igdbId, plattform, trotzdem? } – 409 mit Kandidaten bei gleichem Titelschlüssel;
                                       igdbId legt das Spiel aus dem Treffer an und verknüpft es in einem Zug (Titel, Cover, Wertung aus IGDB, 201 mit igdbVerknuepft);
                                       kennt die Sammlung die IGDB-Id schon, kommt dieses Spiel zurück (200, vorhanden: true), das Release der Plattform entsteht bei Bedarf;
                                       404 bei unbekannter oder nicht-PlayStation IGDB-Id, 503 ohne IGDB-Zugangsdaten (Stufe 17)
 PATCH  /api/games/:id
 DELETE /api/games/:id                 Trophäenlisten zurück in die Zuordnung
+POST   /api/games/:id/hintergrund/suchen  einmalige Bildsuche in IGDB (f2l, 7.6); schon gesucht: unverändert; IGDB-Fehler 503, nichts geschrieben
+GET    /api/games/:id/hintergrund/bilder  Artworks und Screenshots live aus IGDB, schreibt nie
+PUT    /api/games/:id/hintergrund         { wahl, bild?, gesuchtAm? } → { hintergrund, vorher }; `vorher` zurückgeschickt ist das Rückgängig
 
 POST   /api/releases                  Body: { spielId, plattform } – 409, wenn die Plattform belegt ist
 PATCH  /api/releases/:id              Body: Teilmenge von { discFassung: ja|nein|unbekannt, psnProductId, preisGrenzeCents } – ja/nein mit Quelle 'manuell', unbekannt nimmt die Quelle zurück (Stufe 14); preisGrenzeCents 1–1 000 000 oder null (leert), ein fehlender Schlüssel lässt sie stehen (20g); geschnitten true setzt den Vermerk, false oder null nimmt ihn zurück, fehlend bleibt er (f2f, Abschnitt 3); seit f1p `absichtenErledigt` [{ id, art }] – der Wechsel auf nein erledigt, was ein Kauf oder gespieltes PS Plus erfüllt (Abschnitt 5)

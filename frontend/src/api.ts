@@ -81,8 +81,8 @@ export const PLATINTEXT: Record<Platin, string> = {
 export const DISC_FASSUNGEN = ['ja', 'nein', 'unbekannt'] as const
 export type DiscFassung = (typeof DISC_FASSUNGEN)[number]
 
-/** Herkunft der Disc-Fassung (Abschnitt 3): IGDB-Haendlereintrag, von Hand, spaeter Feed. */
-export const DISCQUELLE: Record<string, string> = { igdb: 'aus IGDB', manuell: 'von Hand', feed: 'aus dem Feed' }
+/** Herkunft der Disc-Fassung (Abschnitt 3): IGDB-Haendlereintrag, von Hand, Angebot bei eBay. */
+export const DISCQUELLE: Record<string, string> = { igdb: 'aus IGDB', manuell: 'von Hand', ebay: 'von eBay' }
 
 // 'unbekannt' bleibt "unbekannt" – nie "–" und nie "nicht verfügbar" (Abschnitt 13).
 export const DISCTEXT: Record<DiscFassung, string> = {
@@ -572,7 +572,7 @@ export const FORMTEXT: Record<ImportLauf['form'], string> = {
 export async function textAusDatei(datei: File): Promise<string> {
   const bytes = await datei.arrayBuffer()
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)
   } catch {
     return new TextDecoder('windows-1252').decode(bytes)
   }
@@ -587,7 +587,7 @@ export const QUELLETEXT: Record<EreignisQuelle, string> = {
   sync: 'PSN-Sync',
   igdb: 'IGDB',
   import: 'Import',
-  feed: 'Händlerfeed',
+  feed: 'eBay',
   migration: 'Migration',
 }
 

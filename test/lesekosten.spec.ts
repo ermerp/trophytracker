@@ -36,7 +36,7 @@ import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
 const HEUTE_UTC = new Date().toISOString().slice(0, 10);
 import { EXPORT_ORDNUNG, EXPORT_TABELLEN } from "../src/db/export";
-import { VERLAUF_SQL } from "../src/db/preise";
+import { ROHPUNKTE_SQL } from "../src/db/preise";
 import { FAELLIG_IN_AUSWAHL } from "../src/db/markt";
 import {
 	LETZTE_TROPHAEE_SQL,
@@ -3035,15 +3035,15 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			...Array.from({ length: 60 }, (_, i) => ereignis.bind(releaseVon(1), "status_geaendert", "play_status", i)),
 		]);
 
-		const verlauf = await zeilenGelesen(VERLAUF_SQL, releaseVon(1), releaseVon(1));
-		const verlaufLeer = await zeilenGelesen(VERLAUF_SQL, 4711, 4711);
+		const verlauf = await zeilenGelesen(ROHPUNKTE_SQL, releaseVon(1), releaseVon(1));
+		const verlaufLeer = await zeilenGelesen(ROHPUNKTE_SQL, 4711, 4711);
 		console.info({ verlauf, verlaufLeer });
 		// Der letzte Zuordnungswechsel (06.12.2026) ist eine NICHT korrelierte
 		// Unterabfrage ueber idx_event_release: einmal je Aufruf, nicht je
 		// Punkt. Gegen die Produktion am 06.12.2026 derselbe Plan.
-		const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${VERLAUF_SQL}`).bind(1, 1).all<{ detail: string }>()).results.map((z) => z.detail);
+		const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${ROHPUNKTE_SQL}`).bind(1, 1).all<{ detail: string }>()).results.map((z) => z.detail);
 		expect(plan).toContain("SEARCH e USING INDEX idx_event_release (release_id=?)");
-		expect(plan).toContain("SCALAR SUBQUERY 1");
+		expect(plan.some((z) => /^SCALAR SUBQUERY \d+$/.test(z))).toBe(true);
 
 		// 450 Punkte, und je Punkt zwei Index-Lookups auf die Sperrliste.
 		// Heute gegen die Produktion gemessen: 38 Zeilen fuer das Release
@@ -3423,6 +3423,35 @@ describe("Nachpflege und 'Nicht im Store' (Nachtrag 20j-c-b)", () => {
 			await env.DB.batch([
 				env.DB.prepare("UPDATE release SET store_befund = NULL, store_nicht_im_store_am = NULL WHERE store_befund = 'ohne_id' OR store_nicht_im_store_am IS NOT NULL"),
 				env.DB.prepare("DELETE FROM game_event WHERE field = 'store_nicht_im_store_am'"),
+			]);
+		}
+	});
+});
+
+/** Hintergrundbild (Nachtrag f2l): nur Lookups ueber den Primaerschluessel, ein Lese- und ein Schreib-Batch. */
+describe("Lesekosten des Hintergrundbilds (f2l)", () => {
+	it("misst Suche, gespeicherten Stand und Wahl", async () => {
+		const { id } = (await env.DB.prepare("SELECT id FROM game ORDER BY id LIMIT 1 OFFSET 50").first<{ id: number }>())!;
+		const vorher = (await env.DB.prepare("SELECT igdb_id FROM game WHERE id = ?").bind(id).first<{ igdb_id: number | null }>())!.igdb_id;
+		await env.DB.prepare("UPDATE game SET igdb_id = 990001 WHERE id = ?").bind(id).run();
+		const pfad = `/api/games/${id}/hintergrund`;
+		const bilder = [{ id: 990001, screenshots: [{ image_id: "sc_erfunden", width: 1920, height: 1080 }] }];
+		const igdb = fakeIgdb([bilder as Parameters<typeof fakeIgdb>[0][number]]).client;
+		try {
+			const suchen = await routeGemessen(`${pfad}/suchen`, { method: "POST", igdb });
+			const nochmal = await routeGemessen(`${pfad}/suchen`, { method: "POST", igdb });
+			const waehlen = await routeGemessen(pfad, { method: "PUT", body: { wahl: "keines" } });
+			console.info({ hintergrundbild: { suchen, nochmal, waehlen } });
+			expect(suchen.aufrufe).toBe(2);
+			expect(nochmal).toMatchObject({ aufrufe: 1, geschrieben: 0 });
+			expect(waehlen.aufrufe).toBe(1);
+			for (const r of [suchen, nochmal, waehlen]) expect(r.gelesen).toBeLessThan(15);
+		} finally {
+			await env.DB.batch([
+				env.DB.prepare(
+					"UPDATE game SET igdb_id = ?, hintergrund_bild = NULL, hintergrund_wahl = 'automatisch', hintergrund_gesucht_am = NULL WHERE id = ?",
+				).bind(vorher, id),
+				env.DB.prepare("DELETE FROM game_event WHERE kind = 'hintergrund_geaendert'"),
 			]);
 		}
 	});

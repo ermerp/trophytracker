@@ -40,6 +40,14 @@ describe("beschreibeEreignis", () => {
 		}
 	});
 
+	it("nennt die Wahl des Hintergrundbilds, nie die Bild-Id (f2l)", () => {
+		const satz = (new_value: string, detail: string | null = null) =>
+			beschreibeEreignis(ereignis({ kind: "hintergrund_geaendert", field: "hintergrund_wahl", old_value: "x", new_value, detail }));
+		expect(satz("nutzer", "ar_erfunden")).toBe("Eigenes Hintergrundbild gewählt");
+		expect(satz("keines")).toBe("Hintergrundbild abgeschaltet");
+		expect(satz("automatisch")).toBe("Hintergrundbild wieder automatisch");
+	});
+
 	/** Plattform umstellen (Nachtrag f1z): die Plattformen als Uebergang, Vita mit ihrem Anzeigenamen. */
 	it("beschreibt das Umstellen der Plattform und sein Rueckgaengig", () => {
 		expect(beschreibeEreignis(ereignis({ kind: "plattform_umgestellt", old_value: "PS4", new_value: "PSVITA" }))).toBe(

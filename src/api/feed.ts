@@ -162,6 +162,9 @@ export const releaseTrophaeenRoutes = new Hono<AppEnv>().get("/:id/trophaeen", a
  * `bis` kommt vom Server, nicht aus dem Browser: Die letzte Stufe der Treppe
  * laeuft bis heute, und eine falsch gestellte Uhr des Geraets zoege sie
  * sonst in die Zukunft.
+ *
+ * `reihen` (f2l): Tief, Beginn und Punktzahl je Reihe VOR dem Verdichten -
+ * daraus rechnet das Feld "Preisalarm unter" seinen automatischen Wert.
  */
 export const releasePreiseRoutes = new Hono<AppEnv>().get("/:id/preise", async (c) => {
 	const id = Number(c.req.param("id"));
@@ -169,6 +172,6 @@ export const releasePreiseRoutes = new Hono<AppEnv>().get("/:id/preise", async (
 
 	return c.json({
 		bis: new Date().toISOString().slice(0, 19).replace("T", " "),
-		punkte: await c.var.repos.preise.verlauf(id),
+		...(await c.var.repos.preise.verlauf(id)),
 	});
 });

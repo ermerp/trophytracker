@@ -28,9 +28,15 @@ finalen Stufe 1 tragen 113 der 157 offenen Releases den Befund „eBay kennt kei
 
 1. **Grenze** am Release, „Preisalarm unter … €". **Sie sitzt am Release, nicht an der Absicht**
    (Entscheidung vom 30.10.2026): Ein Wunsch auf der Kaufliste ist eine Kopie, der Wunsch bleibt
-   offen – zwei Grenzen hätten keine Regel. Wirksam und sichtbar nur bei offener Absicht. Das Feld
-   bleibt **leer, nie vorbelegt** (Abschnitt 3): 29 der 41 Reihen auf der Wunschliste standen am
-   09.10. unter 15 €, eine globale Vorbelegung löste sofort 29 Meldungen aus. Gemessen wird am
+   offen – zwei Grenzen hätten keine Regel. Wirksam und sichtbar nur bei offener Absicht. Ohne eigene Grenze
+   zeigt das Feld den **automatischen Wert** (Entscheidung vom 16.12.2026, f2l; vorher leer): den
+   höchsten Preis, bei dem das Allzeittief meldet. Er wird bei der Anzeige gerechnet (`automatik`,
+   `frontend/src/spieldetail/preisautomatik.ts`, gegen `alarmPruefen` getestet) und **nie
+   gespeichert**: Antippen und Verlassen schreibt nichts, Überschreiben setzt eine eigene Grenze, „auf
+   automatisch" nimmt sie zurück. Haben Händler und Markt je eine Schwelle, steht die höhere im
+   Feld, der Text nennt beide; vor dem Anlauf steht, ab wann es den Wert gibt. Eine eigene Grenze
+   schaltet das Allzeittief nicht ab. Eine globale gespeicherte Vorbelegung bleibt verworfen: 29
+   der 41 Reihen auf der Wunschliste standen am 09.10. unter 15 €, sie löste sofort 29 Meldungen aus. Gemessen wird am
    tiefsten aktuellen Preis des Kanals. **Sie meldet beim Unterschreiten** und wird erst wieder
    scharf, wenn der Preis über die Grenze zurückgeht – oder die Grenze neu gesetzt wird
    (`preis_grenze_am`). **Eine neue Grenze über dem aktuellen Preis meldet beim nächsten Preislauf**

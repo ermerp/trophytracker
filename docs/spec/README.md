@@ -35,6 +35,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 7.4 | [07-4-store-befunde.md](07-4-store-befunde.md) | was ohne Preis dasteht, Nachpflegeliste, Anzeige |
 | 7.5 | [07-5-kritikerwertungen.md](07-5-kritikerwertungen.md) | Kritiker- und Spielerwertungen |
 | 7.6 | [07-6-igdb.md](07-6-igdb.md) | IGDB-Abgleich |
+| 7.6 | [07-6-hintergrundbild.md](07-6-hintergrundbild.md) | Hintergrundbild im Spieldetail |
 | 7.7 | [07-7-psn-weitere-daten.md](07-7-psn-weitere-daten.md) | Spielzeit und Kaufliste: Messung, Grenzen, Umfang |
 | 7.7 | [07-7-ps-plus-gegen-kauf.md](07-7-ps-plus-gegen-kauf.md) | gekauft oder PS+: zwei Zustände, Momentaufnahme, Handlauf |
 | 7.7 | [07-7-einzeltrophaeen.md](07-7-einzeltrophaeen.md) | Einzeltrophäen: Messung, Statistiken, Dashboard-Block |
@@ -58,6 +59,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 12 | [12-api-routen-extern-und-sync.md](12-api-routen-extern-und-sync.md) | Routen für IGDB, Import, Export, Scan, Preise, Sync, Kennzahlen |
 | 13 | [13-frontend.md](13-frontend.md) | Übersicht Frontend |
 | 13 | [13-1-ansichten.md](13-1-ansichten.md) | die Ansichten: Dashboard bis Wunschliste |
+| 13 | [13-1-spieldetail.md](13-1-spieldetail.md) | die Ansichten: Spieldetail |
 | 13 | [13-1-ansichten-listen-und-werkzeuge.md](13-1-ansichten-listen-und-werkzeuge.md) | die Ansichten: To-Do bis Einstellungen |
 | 13 | [13-2-darstellungsregeln.md](13-2-darstellungsregeln.md) | Navigation, Routing, Darstellungsregeln |
 | 13 | [13-2-trophaeen-und-dashboard.md](13-2-trophaeen-und-dashboard.md) | Darstellungsregeln: Trophäenliste, Dashboard am Desktop |

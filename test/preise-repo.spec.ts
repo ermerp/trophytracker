@@ -4,6 +4,8 @@ import { createApp } from "../src/index";
 import { createRepositories } from "../src/db";
 import { erstellePsnClient } from "../src/psn/client";
 import { fakeFetch } from "./psn-fake";
+import { automatik } from "../frontend/src/spieldetail/preisautomatik";
+import { alarmPruefen, type AlarmKanal, type AlarmReihe } from "../src/domain/preisalarm";
 
 /**
  * Der Preisverlauf, den das Diagramm liest (Stufe 20f, Abschnitt 6).
@@ -15,6 +17,7 @@ import { fakeFetch } from "./psn-fake";
  */
 
 const repos = () => createRepositories(env.DB, env.NPSSO_KEY);
+const punkteVon = async (id: number) => (await repos().preise.verlauf(id)).punkte;
 
 async function release(id: number, titel: string) {
 	await env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (?, ?, ?)").bind(id, titel, titel).run();
@@ -69,7 +72,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { kanal: "markt", preis: 837, am: vor(1, "16:13:52"), quelle: "ebay" });
 		await punkt(1, { kanal: "markt", preis: 983, am: vor(1, "16:14:22"), quelle: "rebuy" });
 
-		const punkte = await repos().preise.verlauf(1);
+		const punkte = await punkteVon(1);
 		expect(punkte).toHaveLength(1);
 		expect(punkte[0]).toMatchObject({ reihe: "markt", preisCents: 983, quelle: "rebuy" });
 		expect(punkte[0].stand).toContain("16:14:22");
@@ -81,7 +84,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { kanal: "haendler", preis: 1200, am: "2026-01-08 08:00:00" }); // Donnerstag
 		await punkt(1, { kanal: "haendler", preis: 1300, am: "2026-01-13 08:00:00" }); // naechster Dienstag
 
-		const punkte = await repos().preise.verlauf(1);
+		const punkte = await punkteVon(1);
 		expect(punkte.map((p) => p.preisCents)).toEqual([1200, 1300]);
 	});
 
@@ -90,7 +93,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { channel: "psn_store", kanal: null, preis: 1399, am: vor(8), quelle: "psn" });
 		await punkt(1, { kanal: "markt", preis: 700, am: vor(7) });
 
-		const punkte = await repos().preise.verlauf(1);
+		const punkte = await punkteVon(1);
 		expect(punkte.map((p) => p.reihe)).toEqual(["markt", "store"]);
 	});
 
@@ -100,7 +103,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { kanal: "markt", preis: 837, am: vor(3), itemId: "236867920425" });
 		await verwerfen(1, "236867920425", 837);
 
-		expect((await repos().preise.verlauf(1)).map((p) => p.preisCents)).toEqual([700]);
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([700]);
 	});
 
 	it("streicht einen Altpunkt ohne Kennung ueber seinen Preis", async () => {
@@ -110,7 +113,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { kanal: "markt", preis: 702, am: vor(4) });
 		await verwerfen(1, "256932142539", 702);
 
-		expect((await repos().preise.verlauf(1)).map((p) => p.preisCents)).toEqual([700]);
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([700]);
 	});
 
 	it("laesst den Preiszweig den Store nie treffen", async () => {
@@ -119,7 +122,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { channel: "psn_store", kanal: null, preis: 702, am: vor(4), quelle: "psn" });
 		await verwerfen(1, "256932142539", 702);
 
-		expect((await repos().preise.verlauf(1)).map((p) => p.reihe)).toEqual(["store"]);
+		expect((await punkteVon(1)).map((p) => p.reihe)).toEqual(["store"]);
 	});
 
 	it("holt alle Punkte zurueck, wenn die Sperrliste geleert wird", async () => {
@@ -127,10 +130,10 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { kanal: "markt", preis: 837, am: vor(3), itemId: "236867920425" });
 		await verwerfen(1, "236867920425", 837);
 		await verwerfen(1, "256932142539", 702);
-		expect(await repos().preise.verlauf(1)).toHaveLength(0);
+		expect(await punkteVon(1)).toHaveLength(0);
 
 		await env.DB.prepare("DELETE FROM market_offer_verworfen").run();
-		expect(await repos().preise.verlauf(1)).toHaveLength(2);
+		expect(await punkteVon(1)).toHaveLength(2);
 	});
 
 	it("ordnet nach Reihe und Zeit", async () => {
@@ -139,7 +142,7 @@ describe("Preisverlauf lesen", () => {
 		await punkt(1, { channel: "psn_store", kanal: null, preis: 1399, am: vor(3), quelle: "psn" });
 		await punkt(1, { kanal: "haendler", preis: 1200, am: vor(2), quelle: "rebuy" });
 
-		expect((await repos().preise.verlauf(1)).map((p) => p.reihe)).toEqual([
+		expect((await punkteVon(1)).map((p) => p.reihe)).toEqual([
 			"haendler",
 			"haendler",
 			"markt",
@@ -168,7 +171,8 @@ describe("GET /api/releases/:id/preise", () => {
 		const antwort = await app().request("/api/releases/1/preise", undefined, env);
 		expect(antwort.status).toBe(200);
 		const daten = (await antwort.json()) as { bis: string; punkte: unknown[] };
-		expect(daten.punkte).toMatchObject([{ reihe: "markt", preisCents: 700 }]);
+		expect(daten.punkte).toEqual([{ reihe: "markt", stand: vor(2), preisCents: 700, quelle: "ebay", fassung: null }]);
+		expect(daten).toMatchObject({ reihen: [{ reihe: "markt", tiefCents: 700, ersterAm: vor(2), anzahl: 1 }] });
 		expect(daten.bis).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 	});
 
@@ -199,7 +203,7 @@ describe("Store-Punkte vor dem letzten Zuordnungswechsel (Entscheidung vom 06.12
 			.bind(feld, am)
 			.run();
 	const store = (preis: number, am: string) => punkt(1, { channel: "psn_store", preis, am, quelle: "psn" });
-	const preise = async () => (await repos().preise.verlauf(1)).map((p) => p.preisCents);
+	const preise = async () => (await punkteVon(1)).map((p) => p.preisCents);
 
 	it("blendet einen Store-Punkt vor dem Wechsel aus, ohne ihn zu loeschen", async () => {
 		await store(25, vor(9, "22:22:10"));
@@ -226,7 +230,7 @@ describe("Store-Punkte vor dem letzten Zuordnungswechsel (Entscheidung vom 06.12
 	it("blendet Gebrauchtpunkte nie aus - der Wechsel betrifft nur den Store", async () => {
 		await punkt(1, { kanal: "markt", preis: 900, am: vor(9) });
 		await wechsel(vor(0, "10:00:00"));
-		expect((await repos().preise.verlauf(1)).map((p) => p.reihe)).toEqual(["markt"]);
+		expect((await punkteVon(1)).map((p) => p.reihe)).toEqual(["markt"]);
 	});
 
 	it("die Preisalarm-Lage liest die Punkte vor dem Wechsel nicht", async () => {
@@ -237,5 +241,82 @@ describe("Store-Punkte vor dem letzten Zuordnungswechsel (Entscheidung vom 06.12
 		const l = repos().preisalarm.lageAnweisungen([1], "store");
 		const lage = l.lesen(await env.DB.batch(l.anweisungen)).get(1);
 		expect(lage?.punkte.store?.map((p) => p.preisCents)).toEqual([1999]);
+	});
+});
+
+/**
+ * Der automatische Wert im Feld "Preisalarm unter" (f2l) gegen den Ausloeser,
+ * ueber denselben Weg wie in der Anwendung: hier die Route, dort die Lage, die
+ * der Preislauf liest. Beide sehen dieselbe Datenbank.
+ */
+describe("`reihen` der Preisroute gegen die Lage des Preisalarms (f2l)", () => {
+	beforeEach(async () => {
+		for (const t of ["price_snapshot", "market_offer_verworfen", "preis_alarm", "plan_entry", "game_event", "release", "game"]) {
+			await env.DB.prepare(`DELETE FROM ${t}`).run();
+		}
+		await release(1, "Glasberg");
+		await env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin, status) VALUES ('wunsch', 1, 'manuell', 'offen')").run();
+	});
+
+	/** Der automatische Wert - und der hoechste Preis, bei dem der Ausloeser wirklich meldet. */
+	async function beide(kanal: AlarmKanal, reihe: AlarmReihe) {
+		await env.DB.prepare("UPDATE release SET physical_release_status = ?").bind(kanal === "gebraucht" ? "ja" : "nein").run();
+		const { reihen } = await repos().preise.verlauf(1);
+		const l = repos().preisalarm.lageAnweisungen([1], kanal);
+		const lage = l.lesen(await env.DB.batch(l.anweisungen)).get(1)!;
+		const jetzt = new Date();
+		let meldet: number | null = null;
+		for (let c = 1; c <= 3000; c++) if (alarmPruefen(lage, kanal, [{ reihe, preisCents: c, ebayItemId: null }], jetzt)) meldet = c;
+		return { anzeige: automatik(reihen, kanal, jetzt.toISOString().slice(0, 19).replace("T", " ")).cents, meldet, reihen };
+	}
+
+	it("ein Tief, dem am selben Tag ein hoeherer Preis folgte, steht nicht im Diagramm, aber im Wert", async () => {
+		await punkt(1, { kanal: "markt", preis: 1500, am: vor(40) });
+		await punkt(1, { kanal: "markt", preis: 1000, am: vor(10, "06:00:00") });
+		await punkt(1, { kanal: "markt", preis: 1400, am: vor(10, "16:00:00") });
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1500, 1400]);
+		const b = await beide("gebraucht", "markt");
+		expect(b.reihen).toEqual([{ reihe: "markt", tiefCents: 1000, ersterAm: vor(40), anzahl: 3 }]);
+		expect(b).toMatchObject({ anzeige: 900, meldet: 900 });
+	});
+
+	it("zwei Punkte einer Woche vor 90 Tagen: einer im Diagramm, beide zaehlen", async () => {
+		const montag = new Date(Date.now() - 100 * 86_400_000);
+		montag.setUTCDate(montag.getUTCDate() - ((montag.getUTCDay() + 6) % 7));
+		const tag = (n: number) => new Date(montag.getTime() + n * 86_400_000).toISOString().slice(0, 10) + " 08:00:00";
+		await punkt(1, { kanal: "markt", preis: 800, am: tag(0) });
+		await punkt(1, { kanal: "markt", preis: 1200, am: tag(3) });
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1200]);
+		expect(await beide("gebraucht", "markt")).toMatchObject({ anzeige: 720, meldet: 720 });
+	});
+
+	it("ein verworfenes Angebot zaehlt in keinem von beiden", async () => {
+		await punkt(1, { kanal: "markt", preis: 1500, am: vor(40), itemId: "1" });
+		await punkt(1, { kanal: "markt", preis: 1400, am: vor(20), itemId: "1" });
+		await punkt(1, { kanal: "markt", preis: 300, am: vor(10), itemId: "2" });
+		await verwerfen(1, "2", 300);
+		expect(await beide("gebraucht", "markt")).toMatchObject({ anzeige: 1260, meldet: 1260 });
+	});
+
+	it("ein Altpunkt ohne Kennung zum Preis eines verworfenen fehlt im Diagramm und zaehlt im Ausloeser", async () => {
+		await punkt(1, { kanal: "markt", preis: 1500, am: vor(40) });
+		await punkt(1, { kanal: "markt", preis: 700, am: vor(20) });
+		await punkt(1, { kanal: "markt", preis: 1400, am: vor(10) });
+		await verwerfen(1, "9", 700);
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1500, 1400]);
+		expect(await beide("gebraucht", "markt")).toMatchObject({ anzeige: 630, meldet: 630 });
+	});
+
+	it("Store-Punkte vor dem letzten Zuordnungswechsel zaehlen in keinem von beiden", async () => {
+		const store = (preis: number, am: string) => punkt(1, { channel: "psn_store", preis, am, quelle: "psn" });
+		await store(25, vor(60));
+		await env.DB.prepare(
+			"INSERT INTO game_event (release_id, source, label, kind, field, occurred_at) VALUES (1, 'nutzer', 'x', 'release_geaendert', 'psn_product_id', ?)",
+		)
+			.bind(vor(45))
+			.run();
+		await store(2000, vor(45));
+		await store(2400, vor(5));
+		expect(await beide("store", "store")).toMatchObject({ anzeige: 1800, meldet: 1800 });
 	});
 });
