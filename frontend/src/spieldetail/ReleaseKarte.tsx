@@ -262,7 +262,7 @@ export function ReleaseKarte({
       <div className="zustandzeile">
         <span className="zustand">
           <span className="punkt" style={{ background: zustandsFarbe(status) }} />
-          {status ? STATUSTEXT[status] : 'kein Status'}
+          {STATUSTEXT[status ?? 'nicht_gespielt']}
         </span>
         {listenEintrag && <span className="still">· auf {PLAN_ARTTEXT[listenEintrag.art]}</span>}
         <button type="button" className="knopf leiser" disabled={laeuft} onClick={() => setZustand(!zustand)}>

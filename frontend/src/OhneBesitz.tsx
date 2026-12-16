@@ -233,7 +233,7 @@ export function OhneBesitz() {
           <p className="ruhig">wird geladen …</p>
         ) : reiter === 'vermerkt' ? (
           vermerkt.length === 0 ? (
-            <p className="hinweiszeile">Nichts vermerkt.</p>
+            <p className="ruhig">Nichts vermerkt.</p>
           ) : (
             <>
               <div className="listenkopf">
@@ -246,7 +246,7 @@ export function OhneBesitz() {
           )
         ) : reiter === 'liste' ? (
           liste.length === 0 ? (
-            <p className="hinweiszeile">Nichts auf Wunsch- oder Kaufliste.</p>
+            <p className="ruhig">Nichts auf Wunsch- oder Kaufliste.</p>
           ) : (
             <>
               <div className="listenkopf">
@@ -258,7 +258,7 @@ export function OhneBesitz() {
             </>
           )
         ) : offen.length === 0 ? (
-          <p className="hinweiszeile">{leerOffen(listeZahl, vermerktZahl)}</p>
+          <p className="ruhig">{leerOffen(listeZahl, vermerktZahl)}</p>
         ) : (
           <>
             <div className="listenkopf">

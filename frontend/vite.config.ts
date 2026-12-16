@@ -32,6 +32,19 @@ const nurEigeneAntwort = {
     response.ok && !response.redirected && new URL(response.url).origin === self.location.origin ? response : null,
 }
 
+/**
+ * Jede Adresse der Anwendung liefert dieselbe `index.html` (SPA-Rueckfall des
+ * Workers). Im Cache liegt sie deshalb **einmal** unter festem Schluessel, nicht
+ * je Adresse: So oeffnet offline auch ein nie besuchtes Spiel die Anwendung
+ * statt Chromes Fehlerseite, und es ist immer die zuletzt geladene Fassung.
+ * Nur HTML, damit ein direkt geoeffnetes Bild sie nicht ueberschreibt.
+ */
+const eineSeite = {
+  cacheKeyWillBeUsed: async () => '/index.html',
+  cacheWillUpdate: async ({ response }: { response: Response }) =>
+    (response.headers.get('content-type') ?? '').includes('text/html') ? response : null,
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -77,9 +90,13 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: ({ request }) => request.mode === 'navigate',
+            // Ohne /api/ (die Downloads des Exports sind auch Navigationen) und
+            // /cdn-cgi/ (Seiten von Cloudflare Access): beides ist nicht die
+            // Anwendung und darf ihren einen Platz im Cache nicht belegen.
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/cdn-cgi/'),
             handler: 'NetworkFirst',
-            options: { cacheName: 'seite', plugins: [nurEigeneAntwort] },
+            options: { cacheName: 'seite', plugins: [nurEigeneAntwort, eineSeite] },
           },
           {
             // Alle Leseansichten (Entscheidung des Nutzers vom 19.09.2026);

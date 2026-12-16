@@ -110,7 +110,7 @@ const SORTIERTEXT = {
 	spielzeit: 'Spielzeit',
 	wertung: 'Spielerwertung',
 	kritik: 'Kritikerwertung',
-	release: 'Release',
+	release: 'Erschienen',
 } as const
 type SammlungSortierung = keyof typeof SORTIERTEXT
 

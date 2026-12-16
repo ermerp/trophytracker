@@ -214,7 +214,7 @@ export function Zuordnung() {
     return (
       <section>
         <h2>Zuordnung</h2>
-        <p>Alle Trophäenlisten sind zugeordnet.</p>
+        <p className="ruhig">Alle Trophäenlisten sind zugeordnet.</p>
       </section>
     )
   }

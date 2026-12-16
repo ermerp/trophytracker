@@ -149,7 +149,7 @@ export function SammlungPruefen() {
         </p>
       )}
 
-      <p>
+      <p className={daten.gesamt === 0 ? 'ruhig' : undefined}>
         {daten.gesamt === 0
           ? filter === 'auffaellig'
             ? 'Keine Auffälligkeiten.'

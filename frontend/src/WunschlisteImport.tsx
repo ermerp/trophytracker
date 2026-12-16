@@ -436,7 +436,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
       )}
 
       {z.ungeprueft === 0 && z.klar === 0 && z.mehrdeutig === 0 && z.ohneTreffer === 0 && (
-        <p className="hinweis">
+        <p className="ruhig">
           Nichts mehr offen. <Link to="/wunschliste">Zur Wunschliste</Link>
         </p>
       )}
@@ -478,7 +478,7 @@ function Zeilenliste({ id, gruppe, version, aktionen }: { id: number; gruppe: Im
 
   if (meldung) return <p role="alert" className="auffaellig">{meldung}</p>
   if (!seite) return <p className="zeile">wird geladen …</p>
-  if (seite.gesamt === 0) return <p className="zeile">Nichts in dieser Gruppe.</p>
+  if (seite.gesamt === 0) return <p className="ruhig">Nichts in dieser Gruppe.</p>
   const bis = Math.min(seite.gesamt, offset + seite.zeilen.length)
 
   return (

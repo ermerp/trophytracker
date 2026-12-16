@@ -66,7 +66,7 @@ export const SORTIERBAR = {
   kritik: 'Kritikerwertung',
   preis: 'Gebrauchtpreis',
   titel: 'Titel',
-  release: 'Release',
+  release: 'Erschienen',
   angelegt: 'zuletzt angelegt',
 } as const
 export const SORTIERTEXT = { ...SORTIERBAR, position: 'eigene Reihenfolge' } as const
@@ -172,7 +172,7 @@ export const LUECKEN_SORTIERUNG = {
   fortschritt: 'Fortschritt',
   wertung: 'Spielerwertung',
   kritik: 'Kritikerwertung',
-  release: 'Release',
+  release: 'Erschienen',
 } as const
 export type LueckenSortierung = keyof typeof LUECKEN_SORTIERUNG
 

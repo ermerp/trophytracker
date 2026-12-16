@@ -161,8 +161,9 @@ export function Kennzahlen() {
 			*/}
 			<div className="block b-zahlen">
 				<div className="kastenreihe">
-					{/* Fehlt jede Trophäenliste, ist der Anteil unbekannt – nie 0 % (Abschnitt 13). */}
-					<Kasten ikon={<PokalGruppe />} zahl={anteil === null ? 'unbekannt' : `${anteil} %`} wort="Trophäen" gold />
+					{/* Fehlt jede Trophäenliste, steht hier „–" – nie 0 %. Die eine Ausnahme von
+					    „unbekannt" (13.2): Das Wort passt bei 360 px nicht in den Kasten. */}
+					<Kasten ikon={<PokalGruppe />} zahl={anteil === null ? '–' : `${anteil} %`} wort="Trophäen" gold />
 					<Kasten
 						ziel="/sammlung"
 						ikon={<Zeichen name="regal" groesse={40} strich={1} />}

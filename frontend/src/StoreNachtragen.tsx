@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { PLATTFORMEN, anfrage, datumMitJahr } from './api'
+import { holen } from './netz'
 import type { StoreOffen, StoreVermerkt } from './einstellungsdaten'
 import { storeSuchUrl } from './einstellungstexte'
 import { stateNachFilter } from './filterverlauf'
@@ -115,7 +116,7 @@ export function StoreNachtragen() {
     if (adresse === '') return
     setAktiv(e.releaseId)
     try {
-      const antwort = await fetch(`/api/sync/store/${e.releaseId}`, {
+      const antwort = await holen(`/api/sync/store/${e.releaseId}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ adresse }),
@@ -197,7 +198,7 @@ export function StoreNachtragen() {
         ) : reiter === 'vermerkt' ? (
           <Vermerkt eintraege={daten.vermerkt} aktiv={aktiv} zuruecknehmen={(id) => void zuruecknehmen(id)} />
         ) : zeilen.length === 0 ? (
-          <p className="hinweiszeile">
+          <p className="ruhig">
             {vermerktAnzahl > 0
               ? `Nichts nachzutragen – ${vermerktAnzahl} ${vermerktAnzahl === 1 ? 'Release ist' : 'Releases sind'} als „nicht im Store" vermerkt.`
               : 'Nichts nachzutragen – jedes gefragte Release hat einen Store-Eintrag.'}
@@ -291,7 +292,7 @@ function Vermerkt({
   aktiv: number | null
   zuruecknehmen: (releaseId: number) => void
 }) {
-  if (eintraege.length === 0) return <p className="hinweiszeile">Nichts als „nicht im Store" vermerkt.</p>
+  if (eintraege.length === 0) return <p className="ruhig">Nichts als „nicht im Store" vermerkt.</p>
   return (
     <div className="nachpflege">
       {eintraege.map((e) => (

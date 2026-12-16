@@ -102,7 +102,7 @@ export function OhneZuordnung() {
       {!eintraege ? (
         <p>wird geladen …</p>
       ) : eintraege.length === 0 ? (
-        <p>Alles zugeordnet.</p>
+        <p className="ruhig">Alles zugeordnet.</p>
       ) : (
         gruppen.map((g) => (
           <section key={g.zustand}>

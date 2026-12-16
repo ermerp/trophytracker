@@ -4,7 +4,10 @@
  * Die API antwortet bei Fehlern mit `{ fehler }`. Der Helfer macht daraus
  * einen `ApiFehler` mit Status und Antwortkörper – der 409 beim Anlegen eines
  * Spiels trägt zum Beispiel Kandidaten, die die Oberfläche zeigen will.
+ * Bleibt die Antwort ganz aus, wirft `holen` einen `NetzFehler` (netz.ts).
  */
+
+import { holen } from './netz'
 
 export class ApiFehler extends Error {
   readonly status: number
@@ -21,7 +24,7 @@ export async function anfrage<T>(
   pfad: string,
   init?: { methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; koerper?: unknown },
 ): Promise<T> {
-  const antwort = await fetch(pfad, {
+  const antwort = await holen(pfad, {
     method: init?.methode ?? 'GET',
     headers: init?.koerper === undefined ? undefined : { 'content-type': 'application/json' },
     body: init?.koerper === undefined ? undefined : JSON.stringify(init.koerper),

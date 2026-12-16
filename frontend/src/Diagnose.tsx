@@ -50,7 +50,7 @@ export function Diagnose({
           {cronVerlauf === null ? (
             <p>wird geladen …</p>
           ) : cronVerlauf.length === 0 ? (
-            <p>Noch keiner vermerkt.</p>
+            <p className="ruhig">Noch keiner vermerkt.</p>
           ) : (
             <ul className="cron-verlauf">
               {cronVerlauf.map((zeile) => (

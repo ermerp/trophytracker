@@ -235,12 +235,13 @@ export function BesitzZeichen({
 /**
  * Zustand als Punkt **und** Wort (Entscheidung des Nutzers vom 23.09.2026):
  * Der Punkt lässt die Liste überfliegen, das Wort macht ihn eindeutig.
+ * Ohne Bewertung heißt es „nicht gespielt" wie in Ring und Filter (f2h, 13.2).
  */
 export function ZustandsZeile({ status, klein }: { status: PlayStatus | null; klein?: boolean }) {
 	return (
 		<span className={klein ? 'zustand klein' : 'zustand'}>
 			<span className="punkt" style={{ background: zustandsFarbe(status) }} />
-			{status ? STATUSTEXT[status] : 'kein Status'}
+			{STATUSTEXT[status ?? 'nicht_gespielt']}
 		</span>
 	)
 }
