@@ -153,10 +153,14 @@ describe("beschreibeEreignis", () => {
 		expect(beschreibeEreignis(ereignis({ kind: "exemplar_angelegt", new_value: "gut", detail: null }))).toBe("Disc erfasst, Zustand gut");
 		// Nachtrag f2a: der Scanner haengt den Code an eine Disc ohne Code; von Hand ohne Anlass.
 		expect(beschreibeEreignis(ereignis({ kind: "exemplar_geaendert", field: "ean", old_value: null, new_value: "4006381333931", detail: "scan" }))).toBe(
-			"Disc – EAN: leer → 4006381333931 (per Barcode)",
+			"Disc – EAN: ohne Code → 4006381333931 (per Barcode)",
 		);
 		expect(beschreibeEreignis(ereignis({ kind: "exemplar_geaendert", field: "ean", old_value: "4006381333931", new_value: null, detail: null }))).toBe(
-			"Disc – EAN: 4006381333931 → leer",
+			"Disc – EAN: 4006381333931 → ohne Code",
+		);
+		// Nur die EAN heisst "ohne Code" (Nachtrag f2i) - die uebrigen Felder bleiben bei "leer".
+		expect(beschreibeEreignis(ereignis({ kind: "exemplar_geaendert", field: "condition", old_value: null, new_value: "gut", detail: null }))).toBe(
+			"Disc – Zustand: leer → gut",
 		);
 		expect(beschreibeEreignis(ereignis({ kind: "liste_eintrag_geaendert", field: "kind", old_value: "backlog", new_value: "todo", detail: "kopplung" }))).toBe(
 			"Umgehängt: Backlog → To-Do (über die Bewertung)",

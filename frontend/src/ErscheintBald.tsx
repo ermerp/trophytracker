@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PLAN_ARTTEXT, anfrage, datum, type ErscheintBaldEintrag } from './api'
+import { Kopfzeile } from './Kopfzeile'
 
 /**
  * Erscheint bald (Use Case 11, Stufe 15): vorgemerkte Titel aus Wunsch- und
@@ -23,32 +24,34 @@ export function ErscheintBald() {
 
   return (
     <>
-      <h1>Erscheint bald</h1>
-      <p className="zeile">
-        Vorgemerkt auf <Link to="/wunschliste">Wunschliste</Link> oder <Link to="/kaufliste">Kaufliste</Link>, noch nicht erschienen. Nach dem Erscheinen wird der Titel Kaufkandidat.
-      </p>
-      {meldung && <p role="alert" className="auffaellig">{meldung}</p>}
-      {!daten ? (
-        <p>wird geladen …</p>
-      ) : daten.anzahl === 0 ? (
-        <p>Nichts vorgemerkt, was erst noch erscheint.</p>
-      ) : (
-        <ul className="kandidatenliste">
-          {daten.eintraege.map((e) => (
-            <li key={e.planId}>
-              <Link to={`/spiel/${e.spielId}`} className={e.bild ? 'bild cover' : 'bild'}>
-                {e.bild ? <img src={e.bild} alt="" loading="lazy" /> : <span aria-hidden="true">{e.titel.slice(0, 1)}</span>}
-              </Link>
-              <div>
-                <Link to={`/spiel/${e.spielId}`} className="titel">{e.favorit ? '★ ' : ''}{e.titel}</Link>
-                <div className="zeile">
-                  erscheint {e.erscheinungsdatum ? datum(e.erscheinungsdatum) : 'unbekannt'} · {e.plattform ?? 'Plattform fehlt'} · {PLAN_ARTTEXT[e.art]}
+      <Kopfzeile titel="Erscheint bald" zurueck />
+      <div className="seite">
+        <p className="ruhig klein">
+          Vorgemerkt auf <Link to="/wunschliste">Wunschliste</Link> oder <Link to="/kaufliste">Kaufliste</Link>, noch nicht erschienen. Nach dem Erscheinen wird der Titel Kaufkandidat.
+        </p>
+        {meldung && <p role="alert" className="auffaellig">{meldung}</p>}
+        {!daten ? (
+          <p className="ruhig">wird geladen …</p>
+        ) : daten.anzahl === 0 ? (
+          <p className="ruhig">Nichts vorgemerkt, was erst noch erscheint.</p>
+        ) : (
+          <ul className="kandidatenliste">
+            {daten.eintraege.map((e) => (
+              <li key={e.planId}>
+                <Link to={`/spiel/${e.spielId}`} className={e.bild ? 'bild cover' : 'bild'}>
+                  {e.bild ? <img src={e.bild} alt="" loading="lazy" /> : <span aria-hidden="true">{e.titel.slice(0, 1)}</span>}
+                </Link>
+                <div>
+                  <Link to={`/spiel/${e.spielId}`} className="titel">{e.favorit ? '★ ' : ''}{e.titel}</Link>
+                  <div className="zeile">
+                    erscheint {e.erscheinungsdatum ? datum(e.erscheinungsdatum) : 'unbekannt'} · {e.plattform ?? 'Plattform fehlt'} · {PLAN_ARTTEXT[e.art]}
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </>
   )
 }

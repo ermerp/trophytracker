@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom'
 import { QUELLETEXT, type Ereignis, zeitpunkt } from './api'
 
 /**
- * Eine Liste von Ereignissen (Abschnitt 8.5): Zeit, Quelle als Pille,
- * der Satz vom Server. `mitTitel` zeigt das Spiel je Zeile – in der
- * Ansicht „Änderungen"; im Spieldetail steht es schon darüber.
+ * Der Verlauf im Spieldetail (Abschnitt 8.5): Zeit, Quelle als Pille, der
+ * Satz vom Server. `mitTitel` zeigt das Spiel je Zeile; im Spieldetail steht
+ * es schon darüber. Die Ansicht „Änderungen" nimmt seit Nachtrag f2i die
+ * Zeile des Feeds (`FeedZeile.tsx`).
  */
 export function Verlauf({ ereignisse, mitTitel }: { ereignisse: Ereignis[]; mitTitel: boolean }) {
   return (

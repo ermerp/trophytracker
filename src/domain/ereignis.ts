@@ -181,12 +181,12 @@ const EINTRAG_FELD: Record<string, string> = {
 	ziel: "Ziel",
 };
 
-/** Fehlende Werte heissen "leer", nie "null" oder "-". */
-const wert = (w: string | null, woerter?: Record<string, string>): string =>
-	w === null || w === "" ? "leer" : (woerter?.[w] ?? w);
+/** Fehlende Werte heissen "leer", nie "null" oder "-"; `fehlt` nennt ein treffenderes Wort. */
+const wert = (w: string | null, woerter?: Record<string, string>, fehlt = "leer"): string =>
+	w === null || w === "" ? fehlt : (woerter?.[w] ?? w);
 
-const uebergang = (e: Ereignis, woerter?: Record<string, string>): string =>
-	`${wert(e.old_value, woerter)} → ${wert(e.new_value, woerter)}`;
+const uebergang = (e: Ereignis, woerter?: Record<string, string>, fehlt?: string): string =>
+	`${wert(e.old_value, woerter, fehlt)} → ${wert(e.new_value, woerter, fehlt)}`;
 
 const mitDetail = (satz: string, detail: string | null): string => (detail ? `${satz} (${detail})` : satz);
 
@@ -269,7 +269,8 @@ export function beschreibeEreignis(e: Ereignis): string {
 			return mitAnlass(e.new_value ? `Disc erfasst, Zustand ${e.new_value}` : "Disc erfasst", e.detail);
 		case "exemplar_geaendert":
 			// Anlass `scan` (Nachtrag f2a): der Scanner hat den Code an eine Disc ohne Code gehaengt.
-			return mitAnlass(`Disc – ${wert(e.field, EXEMPLAR_FELD)}: ${uebergang(e)}`, e.detail);
+			// Fehlt der Code, heisst es "ohne Code" (Nachtrag f2i) - das ist kein Mangel (Abschnitt 9).
+			return mitAnlass(`Disc – ${wert(e.field, EXEMPLAR_FELD)}: ${uebergang(e, undefined, e.field === "ean" ? "ohne Code" : "leer")}`, e.detail);
 		case "exemplar_geloescht":
 			return mitDetail("Disc entfernt", e.detail);
 		case "berechtigung_angelegt":

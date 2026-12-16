@@ -32,3 +32,26 @@ export function ortszeit(utcStunde: number, utcMinute: number, heute = new Date(
     timeZone: zeitzone,
   }).format(utcHeute(utcStunde, utcMinute, heute))
 }
+
+/**
+ * Ein Zeitpunkt als Tag und Uhrzeit, getrennt, weil sie im Änderungsprotokoll
+ * untereinander stehen (Nachtrag f2i): „16.12." und „17:02". Das Jahr steht nur
+ * da, wenn es nicht das laufende ist – das Protokoll reicht unbegrenzt zurück.
+ */
+export function tagUndUhrzeit(wann: Date, heute = new Date(), zeitzone?: string): { tag: string; uhrzeit: string } {
+  const jahr = (d: Date) => new Intl.DateTimeFormat('de-DE', { year: 'numeric', timeZone: zeitzone }).format(d)
+  return {
+    tag: new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: jahr(wann) === jahr(heute) ? undefined : 'numeric',
+      timeZone: zeitzone,
+    }).format(wann),
+    uhrzeit: new Intl.DateTimeFormat('de-DE', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: zeitzone,
+    }).format(wann),
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { QUELLETEXT, anfrage, kurzesDatum } from './api'
+import { anfrage, kurzesDatum, type EreignisQuelle } from './api'
+import { FeedZeile } from './FeedZeile'
 import { FEED_DESKTOP, FEED_HANDY, passendeEintraege } from './feedhoehe'
 
 /**
@@ -43,10 +44,10 @@ function useNebeneinander(): boolean {
 }
 
 /** Eine Zeile des Feeds, wie der Worker sie liefert. */
-type FeedZeile = {
+type FeedEintrag = {
 	id: string
 	/** Dieselben Quellen wie im Protokoll; eine Trophäe kommt von Sony, also `sync`. */
-	quelle: keyof typeof QUELLETEXT
+	quelle: EreignisQuelle
 	art: string
 	zeitpunkt: string
 	titel: string
@@ -56,11 +57,11 @@ type FeedZeile = {
 	zusatz: string | null
 }
 
-type FeedAntwort = { zeilen: FeedZeile[]; trophaeenVollstaendig: boolean }
+type FeedAntwort = { zeilen: FeedEintrag[]; trophaeenVollstaendig: boolean }
 
 export function Neu() {
 	const breit = useNebeneinander()
-	const [zeilen, setZeilen] = useState<FeedZeile[] | null>(null)
+	const [zeilen, setZeilen] = useState<FeedEintrag[] | null>(null)
 	const [meldung, setMeldung] = useState('')
 	// Wie viele Einträge ganz passen; `null` heißt „noch nicht gemessen".
 	const [passend, setPassend] = useState<number | null>(null)
@@ -124,22 +125,7 @@ export function Neu() {
 			) : (
 				<div className="feed" ref={feedRef}>
 					{gezeigt.map((e, i) => (
-						<div key={e.id} className={i < sichtbar ? 'zeile' : 'zeile ueberzaehlig'}>
-							<span className={`qpille q-${e.quelle}`}>{QUELLETEXT[e.quelle]}</span>
-							<span className="text">
-								{e.spielId ? (
-									<Link to={`/spiel/${e.spielId}`}>
-										<b>{e.titel}</b>
-									</Link>
-								) : (
-									<b>{e.titel}</b>
-								)}
-								<br />
-								{e.text}
-								{e.zusatz && <span className="ruhig"> · {e.zusatz}</span>}
-							</span>
-							<span className="wann">{kurzesDatum(e.zeitpunkt)}</span>
-						</div>
+						<FeedZeile key={e.id} zeile={e} wann={kurzesDatum(e.zeitpunkt)} ueberzaehlig={i >= sichtbar} />
 					))}
 				</div>
 			)}
