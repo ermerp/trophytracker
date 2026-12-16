@@ -118,7 +118,7 @@ GET    /api/feed                      Dashboard-Feed aus ZWEI Quellen (Stufe 19b
                                       kein Blättern. Trophäenzeilen erst, wenn die Erstbefüllung durch ist
 GET    /api/releases/:id/trophaeen    die Trophäen EINES Release mit ihren Gruppen (Stufe 19b);
                                       je Release, nicht je Spiel – zwei Fassungen haben zwei Listen
-GET    /api/releases/:id/preise       der Preisverlauf EINES Release fürs Diagramm (Stufe 20f): { bis, punkte[] }
+GET    /api/releases/:id/preise       der Preisverlauf EINES Release fürs Diagramm (Stufe 20f): { bis, punkte[], reihen[] } – `reihen` vor dem Verdichten (f2l, 6)
                                       mit reihe (haendler|markt|store), stand, preisCents und quelle. Die EINZIGE
                                       lesende Route auf price_snapshot. Verdichtet beim Lesen (Tag bis 90 Tage,
                                       davor Woche), ohne die Punkte verworfener Angebote (20h); `bis` ist der

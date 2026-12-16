@@ -54,10 +54,8 @@ Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-c
 | **f2k** To-Do und Backlog | B14, B25 (erledigt B8) | Sanduhr, neues Zeichen für „auf To-Do“, kein „entfernen“ an offenen Einträgen |
 
 **Offen aus dem Bau:**
-- Die Quelle `feed` heißt in der Oberfläche „Händlerfeed“ und soll **„eBay“** heißen (Entscheidung des Nutzers vom 16.12.2026, noch zu bauen; `QUELLETEXT` in `frontend/src/api.ts`).
 - Offline melden mehrere Abrufe ohne `catch` nichts: Zuordnung, Sammlung prüfen, PSN-Zugang, Automatik.
 - Wer weit unten ein Gebrauchtangebot verwirft, sieht die Meldung mit „Rückgängig“ erst nach dem Hochscrollen.
-- Der Parameter `mitTitel` in `Verlauf.tsx` hat keinen Aufrufer mit `true` mehr.
 - Nicht geprüft: der Offline-Start in der Produktion und das Gerät des Nutzers.
 
-**Danach** die Prototypen – [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) und Sortierwert der Sammlung.
+**Danach** der Prototyp zum Sortierwert der Sammlung; die [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) ist gebaut (f2l).

@@ -35,6 +35,7 @@ CREATE TABLE game (
   igdb_matched_source TEXT CHECK (igdb_matched_source IN ('automatisch','manuell')),
   igdb_declined_at    TEXT,             -- Nutzer: "gibt es bei IGDB nicht"
   igdb_synced_at      TEXT,             -- letzte Übernahme der Metadaten
+  -- Seit 0053 (f2l): hintergrund_bild, hintergrund_wahl, hintergrund_gesucht_am (07-6-hintergrundbild.md)
 
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );

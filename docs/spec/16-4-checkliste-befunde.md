@@ -41,23 +41,4 @@ Aus dem Messdurchgang vom 13.12.2026; Bilder beim Nutzer (`C:\Users\phili\Downlo
 
 ### Überarbeitung des Spieldetails
 
-(Wunsch des Nutzers vom 14.12.2026, nach dem Durchgang; erst Prototyp mit echten Summen, dann Code): Die Ansicht hat noch keine eigene Gestaltungsrunde bekommen. Was den Nutzer stört bzw. was er möchte:
-- Preise: alle drei Kurven (Händler, Markt, Store) in **einem** Diagramm; der Preisabschnitt wirkt unaufgeräumt.
-- Reihenfolge nach Lage: Bei einem Release **in der Sammlung** zuerst Trophäen, Status, Spielzeit, dann Preise (heute umgekehrt). Bei einem **Wunsch** ist der Preis das Wichtigste und steht aufgeklappt oben; „Keine Trophäenliste – …“ und der Status wirken dort fehl am Platz.
-- Mehrere Releases: Ein nicht gespieltes und nicht gewolltes Release neben einem gespielten ist zu präsent.
-- „Verlauf“ (Ereignisse) wirkt am Desktop wie ein dünner Strich; die Seite ist am Desktop insgesamt leer.
-- Idee: ein Hintergrundbild hinter den Releases (IGDB-Artwork) – bräuchte ein neues Feld und einen IGDB-Abruf, also Migration und externe Schnittstelle: vorher planen; im Prototyp mit und ohne Bild zeigen.
-
-**Am Prototyp entschieden am 16.12.2026:** Reihenfolge nach Lage (in der Sammlung Trophäen, Status, Spielzeit, dann Preise zugeklappt mit aktuellem Preis; Wunsch oder Kauf der Preis offen oben, ohne Status und Trophäensatz; im Besitz und nie gestartet Status, dann Preise zugeklappt; gespielt und gewünscht Trophäen oben, Preise offen darunter), ein nicht gespieltes und nicht gewolltes Release neben einem anderen als eine Zeile zum Aufklappen, ein gemeinsames Preisdiagramm mit ausblendbaren Reihen, am Desktop drei Spalten mit offenem Verlauf rechts, Hintergrundbild aus IGDB. Das Feld „Preisalarm unter“ zeigt ohne eigene Grenze den **automatischen Wert**: 10 % unter dem bisherigen Tief, bei der Anzeige gerechnet, nie gespeichert, überschreibbar (322 Releases mit offenem Wunsch oder Kauf, 1 mit Grenze, gezählt am 16.12.). Eine eigene Grenze ersetzt den automatischen Tiefstpreis-Alarm **nicht**: Beide Auslöser bleiben nebeneinander wie heute ([16.2](16-2-preisalarm.md)). Das Hintergrundbild wählt der Worker selbst (Artwork, ersatzweise Screenshot); über „⋯“ → „Hintergrundbild ändern“ lässt sich ein anderes IGDB-Bild wählen, das Bild abschalten oder zur Automatik zurückkehren, und das Auffrischen überschreibt diese Wahl nicht. Kein eigener Upload.
-
-**Nächster Schritt: bauen** (durch Agenten), das Hintergrundbild zusammen mit der neuen Ansicht. Plan vom Nutzer freigegeben am 16.12.2026, samt Migration; noch keine Zeile Code:
-
-1. **Migration** (nur hinzufügen): drei Spalten an `game` – Bild (IGDB `image_id`), Wahl (`automatisch` / `nutzer` / `keines`) und Zeitpunkt der letzten Suche. Views auf `game` listen ihre Spalten selbst, der Export braucht einen Blick.
-2. **Abruf einmal je Spiel**, beim ersten Öffnen des Spieldetails, über eine eigene schreibende Route, nicht im GET. Artwork ab 1280 px Breite und Seitenverhältnis ab 1,3, sonst der erste Screenshot. Gemessen am 16.12.2026 an allen 738 verknüpften Spielen: 650 mit passendem Artwork, 85 nur mit Screenshot, 3 ohne Bild (Ansicht wie heute); eine Anfrage rund 0,5 s.
-3. **Ändern:** „⋯“ → „Hintergrundbild ändern“ zeigt die Bilder live aus IGDB, dazu „kein Bild“ und „wieder automatisch“. Die Wahl steht als Ereignis im Verlauf (neue Art in `EREIGNIS_ARTEN`, im selben Batch).
-4. **Andere IGDB-Zuordnung:** Bild neu suchen, auch ein selbst gewähltes; „kein Bild“ bleibt.
-5. **IGDB nicht erreichbar:** nur das Bild fehlt, und das Spiel gilt nicht als gesucht – der nächste Aufruf versucht es wieder.
-
-**Verworfen:** Abruf im nächtlichen Auffrischen – 50 Spiele bringen 41–68 KB mehr Antwort in einen Schritt, der das CPU-Budget schon reißt (15 ms in HKG und DFW, [16.2](16-2-naechte-6.md)); eigener Upload – bräuchte einen Bildspeicher.
-
-**Beim Bau mit entscheiden:** Das × an den Pillen („Backlog · Vita“) löscht weiter offene To-Do- und Backlog-Einträge und lässt den Status stehen, was B25 in den Listen abgestellt hat. Release- und Kopfmenü schließen nicht mit einem Tipp daneben.
+Wunsch des Nutzers vom 14.12.2026, am Prototyp entschieden am 16.12.2026, **gebaut als Nachtrag f2l** am selben Tag, samt B19 und B20. Was gilt, steht in [13-1-spieldetail.md](13-1-spieldetail.md) (Lage, Preise, Spalten), [07-6-hintergrundbild.md](07-6-hintergrundbild.md), [06-marktdaten.md](06-marktdaten.md) (ein Diagramm) und [16-2-preisalarm.md](16-2-preisalarm.md) (automatischer Wert; am 16.12. trug 1 von 322 Releases mit offenem Wunsch oder Kauf eine eigene Grenze).
