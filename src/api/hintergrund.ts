@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { HINTERGRUND_WAHLEN, bilderAus, istBildId, waehleHintergrund, type HintergrundWahl } from "../domain/hintergrund";
 import { meldungFuer } from "../sync/igdb";
 import type { AppEnv } from "../types";
-import { liesJson } from "./validierung";
+import { istD1Zeitpunkt, liesJson } from "./validierung";
 
 /**
  * Hintergrundbild im Spieldetail (Nachtrag f2l, Abschnitt 7.6).
@@ -57,7 +57,11 @@ export const hintergrundRoutes = new Hono<AppEnv>()
 		}
 	})
 
-	/** Die Wahl des Nutzers: ein bestimmtes Bild, keines, oder wieder automatisch. */
+	/**
+	 * Die Wahl des Nutzers: ein bestimmtes Bild, keines, oder wieder
+	 * automatisch. Das Rueckgaengig schickt `vorher` unveraendert zurueck; ein
+	 * `automatisch` mit `gesuchtAm` stellt Bild und Zeitpunkt her, ohne Suche.
+	 */
 	.put("/:id/hintergrund", async (c) => {
 		const id = spielId(c);
 		if (id === null) return c.json(UNGUELTIG, 400);
@@ -67,9 +71,17 @@ export const hintergrundRoutes = new Hono<AppEnv>()
 			return c.json({ fehler: "Feld 'wahl' muss automatisch, nutzer oder keines sein." }, 400);
 		}
 		const wahl = koerper.wahl as HintergrundWahl;
-		if (wahl === "nutzer" && !istBildId(koerper.bild)) {
+		// Fehlender Schluessel (undefined) und ausdrueckliches null sind zweierlei.
+		const { bild, gesuchtAm } = koerper;
+		if (gesuchtAm !== undefined && gesuchtAm !== null && !istD1Zeitpunkt(gesuchtAm)) {
+			return c.json({ fehler: "Feld 'gesuchtAm' muss ein Zeitpunkt wie 2026-12-16 10:45:05 sein." }, 400);
+		}
+		// Ein Zeitpunkt ohne `bild` hiesse "gesucht, nichts gefunden" - das sagt nur ein ausdrueckliches null.
+		const bildNoetig = wahl === "nutzer" || (wahl === "automatisch" && typeof gesuchtAm === "string");
+		const leerErlaubt = (bild === null && wahl !== "nutzer") || (bild === undefined && !bildNoetig);
+		if (!leerErlaubt && !istBildId(bild)) {
 			return c.json({ fehler: "Feld 'bild' fehlt oder ist keine IGDB-Bild-Id." }, 400);
 		}
-		const ergebnis = await c.var.repos.hintergrund.waehlen(id, wahl, wahl === "nutzer" ? (koerper.bild as string) : null);
+		const ergebnis = await c.var.repos.hintergrund.waehlen(id, wahl, (bild as string | null | undefined) ?? null, gesuchtAm);
 		return ergebnis ? c.json(ergebnis) : c.json(FEHLT, 404);
 	});

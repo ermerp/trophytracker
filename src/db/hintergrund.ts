@@ -73,8 +73,13 @@ export class HintergrundRepository {
 	}
 
 	/**
-	 * Die Wahl des Nutzers. `automatisch` leert Bild und Suchzeitpunkt - die
-	 * naechste Suche fuellt sie -, die beiden anderen lassen den Zeitpunkt stehen.
+	 * Die Wahl des Nutzers - und ihr Rueckgaengig, das den Stand von vorher
+	 * ohne neue Suche herstellt.
+	 *
+	 * `gesuchtAm`: undefined heisst "nicht genannt", null "ausdruecklich leer".
+	 * Bei `nutzer` und `keines` laesst undefined den Zeitpunkt stehen, null
+	 * leert ihn. Bei `automatisch` leeren beide Bild und Zeitpunkt - die
+	 * naechste Suche fuellt sie -, nur mit einem Zeitpunkt gilt `bild`.
 	 *
 	 * Reihenfolge im Batch: Stand vorher, Ereignis (es liest noch die alte Wahl),
 	 * Aenderung, Stand danach. Scheitert eine Anweisung, ist nichts geaendert.
@@ -86,8 +91,11 @@ export class HintergrundRepository {
 		gameId: number,
 		wahl: HintergrundWahl,
 		bild: string | null,
+		gesuchtAm?: string | null,
 	): Promise<{ hintergrund: Hintergrund; vorher: Hintergrund } | null> {
-		const neuesBild = wahl === "nutzer" ? bild : null;
+		const wiederhergestellt = wahl === "automatisch" && typeof gesuchtAm === "string";
+		const neuesBild = wahl === "nutzer" || wiederhergestellt ? bild : null;
+		const zeitpunktBleibt = wahl !== "automatisch" && gesuchtAm === undefined;
 		const [vorher, , , danach] = await this.db.batch<HintergrundZeile>([
 			this.lesen(gameId),
 			this.events.insertSelect(
@@ -100,9 +108,9 @@ export class HintergrundRepository {
 			this.db
 				.prepare(
 					"UPDATE game SET hintergrund_bild = ?2, hintergrund_wahl = ?1, " +
-						"hintergrund_gesucht_am = CASE WHEN ?1 = 'automatisch' THEN NULL ELSE hintergrund_gesucht_am END WHERE id = ?3",
+						"hintergrund_gesucht_am = CASE WHEN ?4 = 1 THEN hintergrund_gesucht_am ELSE ?5 END WHERE id = ?3",
 				)
-				.bind(wahl, neuesBild, gameId),
+				.bind(wahl, neuesBild, gameId, zeitpunktBleibt ? 1 : 0, gesuchtAm ?? null),
 			this.lesen(gameId),
 		]);
 		const [v, d] = [vorher.results[0], danach.results[0]];

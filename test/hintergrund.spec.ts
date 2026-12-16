@@ -306,6 +306,43 @@ describe("PUT /api/games/:id/hintergrund", () => {
 		expect(await ereignisse()).toEqual([]);
 	});
 
+	it("stellt mit `vorher` den Stand feldgleich her, ohne IGDB zu fragen", async () => {
+		const nieGesucht: Stand = { igdb: 1001, bild: null, wahl: "automatisch", gesucht: null };
+		const ohneTreffer: Stand = { ...AUTOMATISCH, bild: null };
+		const keinesUngesucht: Stand = { ...KEINES, gesucht: null };
+		for (const start of [AUTOMATISCH, ohneTreffer, nieGesucht, NUTZER, KEINES, keinesUngesucht]) {
+			for (const schritt of [{ wahl: "keines" }, { wahl: "nutzer", bild: "sc_eins" }, { wahl: "automatisch" }]) {
+				await setze(start);
+				const f = igdbMit([BILDER]);
+				const { vorher } = (await ruf(f.client, "/api/games/1/hintergrund", "PUT", schritt)).daten;
+				const zurueck = await ruf(f.client, "/api/games/1/hintergrund", "PUT", vorher);
+				const fall = `${JSON.stringify(start)} ${schritt.wahl}`;
+				expect(zurueck.status, fall).toBe(200);
+				expect(zurueck.daten.hintergrund, fall).toEqual(vorher);
+				expect(await stand(), fall).toEqual(start);
+				expect(f.aufrufe, fall).toEqual([]);
+			}
+		}
+	});
+
+	it("leert bei automatisch beides, ob gesuchtAm fehlt oder null ist", async () => {
+		for (const k of [{ wahl: "automatisch", bild: "ar_alt" }, { wahl: "automatisch", bild: "ar_alt", gesuchtAm: null }]) {
+			await setze(AUTOMATISCH);
+			expect((await waehle(k)).daten.hintergrund).toEqual({ bild: null, wahl: "automatisch", gesuchtAm: null });
+		}
+	});
+
+	it("haelt bei nutzer und keines fehlendes gesuchtAm (bleibt) und null (leert) auseinander", async () => {
+		const neu = "2026-12-05 08:30:00";
+		for (const wahl of [{ wahl: "nutzer", bild: "sc_eins" }, { wahl: "keines" }]) {
+			for (const [zusatz, erwartet] of [[{}, AM], [{ gesuchtAm: null }, null], [{ gesuchtAm: neu }, neu]] as const) {
+				await setze(AUTOMATISCH);
+				await waehle({ ...wahl, ...zusatz });
+				expect((await stand())?.gesucht, JSON.stringify({ ...wahl, ...zusatz })).toBe(erwartet);
+			}
+		}
+	});
+
 	it("weist Ungueltiges ab und schreibt nichts", async () => {
 		await setze(AUTOMATISCH);
 		for (const k of [
@@ -317,6 +354,14 @@ describe("PUT /api/games/:id/hintergrund", () => {
 			{ wahl: "nutzer" },
 			{ wahl: "nutzer", bild: null },
 			{ wahl: "nutzer", bild: "https://x.invalid/a.jpg" },
+			{ wahl: "keines", bild: 5 },
+			{ wahl: "automatisch", bild: "../x", gesuchtAm: AM },
+			// Zeitpunkt ohne Schluessel `bild`: kein stilles "nichts gefunden".
+			{ wahl: "automatisch", gesuchtAm: AM },
+			{ wahl: "automatisch", bild: "ar_alt", gesuchtAm: "2026-12-01T10:00:00Z" },
+			{ wahl: "automatisch", bild: "ar_alt", gesuchtAm: "2026-02-30 10:00:00" },
+			{ wahl: "keines", gesuchtAm: "" },
+			{ wahl: "nutzer", bild: "ar_alt", gesuchtAm: 5 },
 		]) {
 			expect((await waehle(k)).status, JSON.stringify(k)).toBe(400);
 		}

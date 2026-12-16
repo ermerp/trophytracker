@@ -1,6 +1,16 @@
 /** Gemeinsame Pruefmuster der Routen. */
 export const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Ein Zeitpunkt, wie D1 ihn mit `datetime('now')` schreibt (UTC). */
+export const D1_ZEITPUNKT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+/** Wie D1_ZEITPUNKT, und den Tag gibt es auch - `2026-02-30` rollt sonst still in den Maerz. */
+export function istD1Zeitpunkt(wert: unknown): wert is string {
+	if (typeof wert !== "string" || !D1_ZEITPUNKT.test(wert)) return false;
+	const t = Date.parse(`${wert.replace(" ", "T")}Z`);
+	return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 19).replace("T", " ") === wert;
+}
+
 /** Liest den JSON-Koerper; null bei ungueltigem JSON oder Nicht-Objekt. */
 export async function liesJson(c: { req: { json(): Promise<unknown> } }): Promise<Record<string, unknown> | null> {
 	try {
