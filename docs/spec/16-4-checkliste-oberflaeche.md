@@ -44,7 +44,7 @@ Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-c
 
 **Durchgang abgeschlossen am 14.12.2026.** Zu bauen (Nachträge, Bau durch Agenten): B3, B4 (als „–“), B5, B6 + B7, B9, B10 (Menü ins Bild scrollen), B11 („nicht gespielt“), B14 (Sanduhr in To-Do, neues Zeichen für „auf To-Do“ im Backlog – Vorschläge beim Bau), B15 (vier Teile), B16, B18, B22 („Erschienen“, „Verwerfen“), B24 (Gebrauchtangebot direkt verwerfen), B25 (kein „entfernen“ an offenen To-Do-/Backlog-Einträgen). So belassen oder nicht belegt: B1, B2, B12, B13, B17, B21, B23; B8 erledigt mit B25. B19 und B20 gehen in die Überarbeitung des Spieldetails.
 
-**Geschnitten am 16.12.2026 in vier Nachträge**, nach den Dateien, die sie anfassen; keiner braucht eine Migration. f2h, f2i und f2j werden parallel gebaut, f2k nach der Wahl des Zeichens:
+**Geschnitten am 16.12.2026 in vier Nachträge**, nach den Dateien, die sie anfassen; keiner braucht eine Migration. **Alle vier gebaut und gemergt am 16.12.2026:**
 
 | Nachtrag | Befunde | Inhalt |
 |---|---|---|
