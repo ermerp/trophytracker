@@ -6,6 +6,7 @@ import { backupRoutes, exportRoutes } from "./api/export";
 import { preisalarmRoutes } from "./api/preisalarm";
 import { betriebRoutes } from "./api/betrieb";
 import { digitalEntitlementRoutes, physicalCopyRoutes } from "./api/ownership";
+import { hintergrundRoutes } from "./api/hintergrund";
 import { igdbRoutes, unmatchedRoutes } from "./api/igdb";
 import { importRoutes } from "./api/imports";
 import { gapRoutes } from "./api/gaps";
@@ -79,6 +80,7 @@ export function createApp(
 	app.route("/api/releases", releasePreiseRoutes);
 	app.route("/api/zuordnung", zuordnungRoutes);
 	app.route("/api/games", gameRoutes);
+	app.route("/api/games", hintergrundRoutes);
 	app.route("/api/releases", releaseRoutes);
 	app.route("/api/releases", releaseOhneBesitzRoutes);
 	app.route("/api/ohne-besitz", ohneBesitzRoutes);

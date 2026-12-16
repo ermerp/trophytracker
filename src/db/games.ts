@@ -7,6 +7,7 @@ import { DIGITAL_ERFUELLT } from "./erfuellt";
 import type { PlanRepository } from "./plan";
 import { AUSSER_SAMMLUNG_GEJOINT } from "./stats";
 import type { EventRepository } from "./events";
+import { HINTERGRUND_SPALTEN, type HintergrundZeile } from "./hintergrund";
 import { nichtImStoreLoeschen } from "./store";
 
 export type ZuOrdnenderRelease = {
@@ -174,7 +175,7 @@ export type SpielDetail = {
 		user_score: number | null;
 		user_score_count: number | null;
 		created_at: string;
-	};
+	} & HintergrundZeile;
 	releases: Array<{
 		id: number;
 		platform: string;
@@ -1000,7 +1001,7 @@ aeenliste haengt
 					// Die Concept-Id haengt am SPIEL, nicht am Release (21f): Sie
 					// deckt alle Fassungen ab, und die Release-Abfrage joint `game`
 					// gar nicht.
-					"store_concept_id FROM game WHERE id = ?",
+					`store_concept_id, ${HINTERGRUND_SPALTEN} FROM game WHERE id = ?`,
 			)
 			.bind(id)
 			.first<SpielDetail["spiel"]>();
