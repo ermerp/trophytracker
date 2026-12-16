@@ -390,7 +390,13 @@ function IKnopf({
  * Cover, Titel, Plattform, Wertung (die Spielerwertung, seit 20k) und Jahr, Favoritenstern und die Knöpfe als
  * Symbole. Bei To-Do und Backlog am Release stehen statt „erledigt" die
  * Bewertungen „durchgespielt" und „abgebrochen" (Kopplung, 5.5); nie
- * gestartete kennen stattdessen nur „nicht vorgesehen".
+ * gestartete kennen stattdessen nur „nicht vorgesehen". Freitext ohne
+ * Release schließt mit „erledigt" oder „verworfen".
+ *
+ * „entfernen" gibt es nur an erledigten und abgelehnten Einträgen (Nachtrag
+ * f2k, Wunsch des Nutzers vom 14.12.2026): An einem offenen löschte es den
+ * Eintrag und ließ den Status stehen – „am Spielen" ohne To-Do, „pausiert"
+ * ohne Backlog.
  *
  * Zwei Dinge sind seit Stufe 19 anders (Rückmeldung des Nutzers vom
  * 22.09.2026):
@@ -510,9 +516,11 @@ export function PlanKarte({ e, liste, art, knoepfe, liRef, style, className, zie
           )}
         </>
       ) : (
-        <IKnopf name="oeffnen" text="wieder öffnen" onClick={() => aendern(e.id, { status: 'offen' })} />
+        <>
+          <IKnopf name="oeffnen" text="wieder öffnen" onClick={() => aendern(e.id, { status: 'offen' })} />
+          <IKnopf name="muell" text="entfernen" gefahr onClick={() => entfernen(e)} />
+        </>
       )}
-      <IKnopf name="muell" text="entfernen" gefahr onClick={() => entfernen(e)} />
     </div>
   )
 

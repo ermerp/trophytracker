@@ -40,7 +40,7 @@ const EINTRAEGE: readonly Eintrag[] = [
 			{ ziel: '/luecken', text: 'Lücken', name: 'luecke' },
 		],
 	},
-	{ ziel: '/todo', name: 'haken', text: 'To-Do', unter: [{ ziel: '/backlog', text: 'Backlog', name: 'sanduhr' }] },
+	{ ziel: '/todo', name: 'klemmbrett', text: 'To-Do', unter: [{ ziel: '/backlog', text: 'Backlog', name: 'sanduhr' }] },
 ]
 
 export function Navigation() {

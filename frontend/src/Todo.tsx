@@ -29,7 +29,7 @@ import { naechstenKlickSchlucken } from './ziehklick'
  */
 
 export const TODO_REITER = [
-	['/todo', 'To-Do', 'haken'],
+	['/todo', 'To-Do', 'klemmbrett'],
 	['/backlog', 'Backlog', 'sanduhr'],
 ] as const
 
@@ -109,7 +109,7 @@ export function Todo() {
 												onPointerDown={(ev) => ev.stopPropagation()}
 												onClick={() => aendern(e.id, { art: 'backlog' })}
 											>
-												<Zeichen name="umhaengen" groesse={19} />
+												<Zeichen name="sanduhr" groesse={19} />
 											</button>
 										}
 									/>

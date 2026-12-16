@@ -79,7 +79,7 @@ export const ZEICHEN = {
 		'c.5 0 .7-.6.4-.9-.6-.7-1.9-2.1-1.9-6.3A5.6 5.6 0 0 0 12 3.6z"/>' +
 		'<path d="M10.1 19.1a2 2 0 0 0 3.8 0"/>',
 	// Stufe f2c: die Reiter Kaufliste, Luecken und Backlog tragen am Desktop
-	// ein Zeichen wie ihre Hauptseiten (Wunschliste: Stern, To-Do: Haken).
+	// ein Zeichen wie ihre Hauptseiten (Wunschliste: Stern, To-Do: Klemmbrett).
 	// Alle vier dieses Blocks gewaehlt vom Nutzer am 15.11.2026 aus einem
 	// Vorschlagsblatt.
 	// Kaufliste: ein Einkaufswagen (K1).
@@ -89,6 +89,10 @@ export const ZEICHEN = {
 	// Backlog: eine Sanduhr – was wartet (B2).
 	sanduhr:
 		'<path d="M6 4.4h12M6 19.6h12"/><path d="M7.6 4.4v1.8c0 2.6 4.4 4.6 4.4 5.8s-4.4 3.2-4.4 5.8v1.8M16.4 4.4v1.8c0 2.6-4.4 4.6-4.4 5.8s4.4 3.2 4.4 5.8v1.8"/><path d="M10.2 17.6h3.6"/>',
+	// To-Do: ein Klemmbrett mit Haken (Nachtrag f2k, gewaehlt vom Nutzer am
+	// 16.12.2026 aus vier Vorschlaegen) – in Leiste, Reiter und am Knopf
+	// „auf To-Do". Der einfache Haken heisst „erledigt", „gewaehlt", „gesehen".
+	klemmbrett: '<path d="M8.6 5H5.8v15.2h12.4V5h-2.8"/><path d="M8.6 3.4h6.8v3.4H8.6z"/><path d="M8.8 13.2l2.4 2.4 4.2-4.8"/>',
 	// Spiel anlegen: eine Huelle mit Ruecken, ein Plus darin (A1) – in der
 	// Kopfzeile der Sammlung neben dem Barcode.
 	anlegen: '<rect x="5" y="3.4" width="14" height="17.2" rx="1.6"/><path d="M8 3.4v17.2"/><path d="M13.5 8.8v6.4M10.3 12h6.4"/>',
