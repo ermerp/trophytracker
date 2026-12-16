@@ -1,3 +1,5 @@
+import { reihenLagen, verdichten, type PreisPunkt, type ReihenLage, type Rohpunkt } from "../domain/preisverlauf";
+
 /**
  * Der Preisverlauf eines Release, wie ihn das Diagramm liest (Stufe 20f).
  *
@@ -20,37 +22,9 @@
  */
 const TAGESSTUFE = "-90 days";
 
-/** Die drei Reihen des Diagramms. `store` ist `channel='psn_store'`, die beiden anderen sind `kanal`. */
-export type PreisReihe = "haendler" | "markt" | "store";
-
-/** Ein verdichteter Punkt: der LETZTE Stand seines Eimers, nicht dessen Tief. */
-export type PreisPunkt = {
-	reihe: PreisReihe;
-	stand: string;
-	preisCents: number;
-	quelle: string;
-	/**
-	 * Name der hoeheren Store-Fassung, deren Preis der Punkt ist (20j-d) -
-	 * sonst null. Nackte Spalte wie `price_cents`: aus derselben Zeile.
-	 */
-	fassung: string | null;
-};
-
 /**
- * Ein Eimer liefert den letzten Punkt, nicht sein Tief - das Diagramm ist
- * eine Treppe (Entscheidung des Nutzers vom 11.10.2026): Geschrieben wird nur
- * bei Aenderung, dazwischen gilt der alte Preis weiter.
- *
- * Das traegt `MAX(p.captured_at)` als EINZIGES min/max-Aggregat: Nur dann
- * garantiert SQLite, dass die nackten Spalten `price_cents` und `source` aus
- * eben dieser Zeile stammen. Ein zweites Aggregat - etwa ein Eimer-Tief -
- * wuerde die Garantie aufheben und die Treppe still verfaelschen.
- * `test/preise-repo.spec.ts` haelt das mit drei Punkten in einem Eimer fest.
- *
- * Zwei getrennte `NOT EXISTS` statt eines `OR`: Ein `OR` ueber zwei Spalten
- * in einer Unterabfrage laesst SQLite den Index fallen (CLAUDE.md). Ein
- * `NOT IN` waere schlicht falsch - `NULL NOT IN (...)` ist `NULL`, das
- * striche jeden Punkt ohne Kennung.
+ * Der Eimer eines Punkts: sein Tag, davor der Montag seiner Woche. Welcher
+ * Punkt eines Eimers bleibt, entscheidet `verdichten` (src/domain/preisverlauf.ts).
  */
 const EIMER =
 	`CASE WHEN p.captured_at >= datetime('now', '${TAGESSTUFE}') ` +
@@ -90,9 +64,30 @@ export const vorStoreWechsel = (punkt: string, wechsel: string): string =>
 export const letzterStoreWechsel = (release: string): string =>
 	`(SELECT MAX(e.occurred_at) FROM game_event e WHERE e.release_id = ${release} AND ${STORE_WECHSEL})`;
 
-export const VERLAUF_SQL =
+/**
+ * Alle Punkte eines Release, UNVERDICHTET und mit den Ausschluessen der
+ * Preisalarm-Lage (`lageAnweisungen`, src/db/preisalarm.ts): verworfene
+ * Angebote und Store-Punkte vor dem letzten Zuordnungswechsel. Wer dort etwas
+ * aendert, aendert es hier mit - `test/preise-repo.spec.ts` vergleicht beide.
+ *
+ * `NOT EXISTS` statt `NOT IN`: `NULL NOT IN (...)` ist `NULL`, das striche
+ * jeden Punkt ohne Kennung.
+ */
+export const ROHPUNKTE_SQL =
 	"SELECT CASE WHEN p.channel = 'psn_store' THEN 'store' ELSE p.kanal END AS reihe, " +
-	"MAX(p.captured_at) AS stand, p.price_cents AS preisCents, p.source AS quelle, p.product_name AS fassung " +
+	`p.captured_at AS stand, p.price_cents AS preisCents, p.source AS quelle, p.product_name AS fassung, ${EIMER} AS eimer, ` +
+	// Rueckfall auf eine geschlossene Altlast: `price_snapshot.ebay_item_id`
+	// kam mit Migration 0033 ohne Backfill, die 1 383 Punkte davor tragen
+	// keine Kennung (4 von 4 danach tragen eine). Ohne diesen Zweig bliebe
+	// genau der Fall stehen, der Stufe 20h ausgeloest hat: das Angebot zu
+	// 7,02 EUR bei *11-11: Memories Retold*. Er trifft am 11.10.2026 genau
+	// einen Punkt. Restrisiko: Ein Altpunkt mit zufaellig gleichem Preis aus
+	// einem anderen Angebot verschwindet mit.
+	// Das Diagramm laesst ihn weg; der Ausloeser kennt den Zweig nicht, deshalb
+	// ist er eine Spalte und keine Bedingung.
+	"EXISTS (SELECT 1 FROM market_offer_verworfen v " +
+	"WHERE v.release_id = p.release_id AND p.ebay_item_id IS NULL " +
+	"AND p.channel = 'gebraucht' AND v.preis_cents = p.price_cents) AS nurPreisgleich " +
 	"FROM price_snapshot p " +
 	"WHERE p.release_id = ? " +
 	// Die 239 Punkte vom 02.10.2026 tragen keinen Kanal: Sie stammen aus dem
@@ -103,31 +98,23 @@ export const VERLAUF_SQL =
 	`AND NOT (p.channel = 'psn_store' AND ${vorStoreWechsel("p", letzterStoreWechsel("?"))}) ` +
 	"AND NOT EXISTS (SELECT 1 FROM market_offer_verworfen v " +
 	"WHERE v.release_id = p.release_id AND v.ebay_item_id = p.ebay_item_id) " +
-	// Rueckfall auf eine geschlossene Altlast: `price_snapshot.ebay_item_id`
-	// kam mit Migration 0033 ohne Backfill, die 1 383 Punkte davor tragen
-	// keine Kennung (4 von 4 danach tragen eine). Ohne diesen Zweig bliebe
-	// genau der Fall stehen, der Stufe 20h ausgeloest hat: das Angebot zu
-	// 7,02 EUR bei *11-11: Memories Retold*. Er trifft am 11.10.2026 genau
-	// einen Punkt. Restrisiko: Ein Altpunkt mit zufaellig gleichem Preis aus
-	// einem anderen Angebot verschwindet mit.
-	"AND NOT EXISTS (SELECT 1 FROM market_offer_verworfen v " +
-	"WHERE v.release_id = p.release_id AND p.ebay_item_id IS NULL " +
-	"AND p.channel = 'gebraucht' AND v.preis_cents = p.price_cents) " +
-	`GROUP BY reihe, ${EIMER} ORDER BY reihe, stand`;
+	"ORDER BY reihe, p.captured_at, p.id";
 
 export class PreiseRepository {
 	constructor(private readonly db: D1Database) {}
 
 	/**
-	 * Die Punkte eines Release, verdichtet und ohne verworfene Angebote.
+	 * Der Verlauf eines Release: `punkte` verdichtet fuers Diagramm, `reihen`
+	 * aus allen Punkten fuer den automatischen Alarmwert. Eine Abfrage.
 	 *
 	 * Gemessen am 11.10.2026 gegen die Produktion: 38 gelesene Zeilen fuer das
 	 * Release mit den meisten Punkten (12 Punkte in 3 Reihen). `EXPLAIN QUERY
 	 * PLAN` nimmt `idx_price_release (release_id=?)` und fuer die Sperrliste
 	 * den Primaerschluessel als COVERING INDEX.
 	 */
-	async verlauf(releaseId: number): Promise<PreisPunkt[]> {
-		const { results } = await this.db.prepare(VERLAUF_SQL).bind(releaseId, releaseId).all<PreisPunkt>();
-		return results ?? [];
+	async verlauf(releaseId: number): Promise<{ punkte: PreisPunkt[]; reihen: ReihenLage[] }> {
+		const { results } = await this.db.prepare(ROHPUNKTE_SQL).bind(releaseId, releaseId).all<Rohpunkt>();
+		const roh = results ?? [];
+		return { punkte: verdichten(roh), reihen: reihenLagen(roh) };
 	}
 }

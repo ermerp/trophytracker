@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { automatik, beimVerlassen } from "../frontend/src/spieldetail/preisautomatik";
+import { automatik as ausReihen, beimVerlassen } from "../frontend/src/spieldetail/preisautomatik";
 import { alarmPruefen, type AlarmLage } from "../src/domain/preisalarm";
+import { reihenLagen, type Rohpunkt } from "../src/domain/preisverlauf";
 
 /**
  * Das Feld "Preisalarm unter" zeigt den Wert, bei dem der Ausloeser wirklich
@@ -12,8 +13,14 @@ const JETZT = "2026-12-16 18:00:00";
 const TAG = 86_400_000;
 const vor = (tage: number, plusMs = 0) =>
 	new Date(Date.parse("2026-12-16T18:00:00Z") - tage * TAG + plusMs).toISOString().slice(0, 19).replace("T", " ");
-const p = (reihe: Reihe, tage: number, preisCents: number, plusMs = 0) => ({ reihe, stand: vor(tage, plusMs), preisCents, quelle: "x", fassung: null });
-type Punkte = ReturnType<typeof p>[];
+const p = (reihe: Reihe, tage: number, preisCents: number, plusMs = 0): Rohpunkt => {
+	const stand = vor(tage, plusMs);
+	return { reihe, stand, preisCents, quelle: "x", fassung: null, eimer: stand.slice(0, 10), nurPreisgleich: 0 };
+};
+type Punkte = Rohpunkt[];
+
+/** Der Weg der Route: erst die Reihen des Worker, daraus der Wert. */
+const automatik = (punkte: Punkte, kanal: "gebraucht" | "store", bis: string) => ausReihen(reihenLagen(punkte), kanal, bis);
 
 /** Meldet der echte Ausloeser bei diesem Preis in dieser Reihe ein Allzeittief? */
 function meldet(punkte: Punkte, kanal: "gebraucht" | "store", reihe: Reihe, preisCents: number): boolean {

@@ -1,5 +1,5 @@
 import { euroInCents } from '../preisalarm'
-import type { Preispunkt, Preisreihe } from './preisreihen'
+import type { Preisreihe, Reihenlage } from './preisreihen'
 import { zeit } from './preisreihen'
 
 /**
@@ -12,6 +12,9 @@ import { zeit } from './preisreihen'
  * rechnet je Reihe und verrechnet Händler und Markt nie: mindestens 30 Tage
  * seit dem ersten Punkt, mindestens drei Punkte mit dem neuen – also zwei
  * vorhandene –, und `preis * 10 <= tief * 9` in ganzen Cent.
+ *
+ * Gerechnet wird aus `reihen`, dem Stand VOR dem Verdichten: In den Punkten des
+ * Diagramms fehlt ein Tief, dem am selben Tag ein höherer Preis folgte.
  */
 
 const ANLAUF_MS = 30 * 86_400_000
@@ -34,18 +37,18 @@ export type Automatik = {
   wartet: boolean
 }
 
-/** `bis` ist die Uhr des Servers, wie sie mit den Punkten kommt. */
-export function automatik(punkte: readonly Preispunkt[], kanal: 'gebraucht' | 'store', bis: string): Automatik {
+/** `bis` ist die Uhr des Servers, wie sie mit den Reihen kommt. */
+export function automatik(reihen: readonly Reihenlage[], kanal: 'gebraucht' | 'store', bis: string): Automatik {
   const jetzt = zeit(bis)
   const schwellen: Automatik['schwellen'] = []
   let ab: number | null = null
   for (const reihe of REIHEN[kanal]) {
-    const eigene = punkte.filter((p) => p.reihe === reihe)
-    if (eigene.length === 0) continue
-    const frei = Math.min(...eigene.map((p) => zeit(p.stand))) + ANLAUF_MS
+    const lage = reihen.find((r) => r.reihe === reihe)
+    if (lage === undefined) continue
+    const frei = zeit(lage.ersterAm) + ANLAUF_MS
     ab = ab === null ? frei : Math.min(ab, frei)
-    if (jetzt < frei || eigene.length < PUNKTE_VORHER) continue
-    schwellen.push({ reihe, cents: Math.floor((Math.min(...eigene.map((p) => p.preisCents)) * 9) / 10) })
+    if (jetzt < frei || lage.anzahl < PUNKTE_VORHER) continue
+    schwellen.push({ reihe, cents: Math.floor((lage.tiefCents * 9) / 10) })
   }
   return {
     schwellen,

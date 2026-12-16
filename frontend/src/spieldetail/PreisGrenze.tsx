@@ -25,7 +25,7 @@ export function PreisGrenze({
   tue,
 }: {
   release: Release
-  /** Die Preispunkte, aus denen der automatische Wert entsteht; null: noch nicht da. */
+  /** Die Antwort, aus deren `reihen` der automatische Wert entsteht; null: noch nicht da. */
   verlauf: Preisantwort | null
   verlaufFehlt: boolean
   laeuft: boolean
@@ -39,7 +39,9 @@ export function PreisGrenze({
   if (!alarm) return null
 
   const eigen = alarm.grenzeCents
-  const auto = verlauf ? automatik(verlauf.punkte, alarm.kanal, verlauf.bis) : null
+  // Ohne `reihen` (Antwort aus dem Offline-Cache von vor f2l) lieber kein Wert
+  // als einer aus den verdichteten Punkten, der nicht stimmt.
+  const auto = verlauf?.reihen ? automatik(verlauf.reihen, alarm.kanal, verlauf.bis) : null
   const gilt = eigen ?? auto?.cents ?? null
 
   const speichern = (cents: number | null) => {
@@ -60,7 +62,7 @@ export function PreisGrenze({
 
   const kanal = alarm.kanal === 'gebraucht' ? 'den Gebrauchtpreis' : 'den Store-Preis'
   const darunter = eigen !== null && alarm.aktuellCents !== null && alarm.aktuellCents < eigen
-  const automatisch = auto === null ? (verlaufFehlt ? 'Automatischer Wert: unbekannt.' : 'Automatischer Wert wird gerechnet …') : automatikText(auto)
+  const automatisch = auto === null ? (verlaufFehlt || verlauf !== null ? 'Automatischer Wert: unbekannt.' : 'Automatischer Wert wird gerechnet …') : automatikText(auto)
 
   return (
     <div className="preisgrenze">

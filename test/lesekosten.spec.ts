@@ -36,7 +36,7 @@ import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
 const HEUTE_UTC = new Date().toISOString().slice(0, 10);
 import { EXPORT_ORDNUNG, EXPORT_TABELLEN } from "../src/db/export";
-import { VERLAUF_SQL } from "../src/db/preise";
+import { ROHPUNKTE_SQL } from "../src/db/preise";
 import { FAELLIG_IN_AUSWAHL } from "../src/db/markt";
 import {
 	LETZTE_TROPHAEE_SQL,
@@ -3035,15 +3035,15 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			...Array.from({ length: 60 }, (_, i) => ereignis.bind(releaseVon(1), "status_geaendert", "play_status", i)),
 		]);
 
-		const verlauf = await zeilenGelesen(VERLAUF_SQL, releaseVon(1), releaseVon(1));
-		const verlaufLeer = await zeilenGelesen(VERLAUF_SQL, 4711, 4711);
+		const verlauf = await zeilenGelesen(ROHPUNKTE_SQL, releaseVon(1), releaseVon(1));
+		const verlaufLeer = await zeilenGelesen(ROHPUNKTE_SQL, 4711, 4711);
 		console.info({ verlauf, verlaufLeer });
 		// Der letzte Zuordnungswechsel (06.12.2026) ist eine NICHT korrelierte
 		// Unterabfrage ueber idx_event_release: einmal je Aufruf, nicht je
 		// Punkt. Gegen die Produktion am 06.12.2026 derselbe Plan.
-		const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${VERLAUF_SQL}`).bind(1, 1).all<{ detail: string }>()).results.map((z) => z.detail);
+		const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${ROHPUNKTE_SQL}`).bind(1, 1).all<{ detail: string }>()).results.map((z) => z.detail);
 		expect(plan).toContain("SEARCH e USING INDEX idx_event_release (release_id=?)");
-		expect(plan).toContain("SCALAR SUBQUERY 1");
+		expect(plan.some((z) => /^SCALAR SUBQUERY \d+$/.test(z))).toBe(true);
 
 		// 450 Punkte, und je Punkt zwei Index-Lookups auf die Sperrliste.
 		// Heute gegen die Produktion gemessen: 38 Zeilen fuer das Release
