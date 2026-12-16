@@ -409,6 +409,26 @@
   max-width: min(22rem, calc(100vw - 2 * var(--a4) - var(--a3)));
 }
 
+/* Platz unter dem offenen Menue (Nachtrag f2j): Die Seite ist sonst mit ihm
+   zu Ende, und das Menue der letzten Zeile liesse sich nicht ueber die Leiste
+   scrollen (`verankertesMenue.ts`). Unsichtbar und ohne Platz im Fluss; er
+   zaehlt nur zur scrollbaren Hoehe und geht mit dem Menue. */
+.menueanker > .menuetafel::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 1px;
+  height: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + var(--a2));
+  visibility: hidden;
+}
+
+@media (min-width: 48rem) {
+  .menueanker > .menuetafel::after {
+    height: var(--a2);
+  }
+}
+
 /* Das Menue der Kopfzeile haengt an der klebenden Leiste, nicht an der Karte. */
 .kopfmenue {
   position: fixed;

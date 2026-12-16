@@ -130,6 +130,9 @@
 
 	--kopf-hoehe: 56px;
 	--leiste-hoehe: 64px;
+	/* Der runde Knopf „nach oben“ – auch der Platz, den die Seite unter dem
+	   letzten Inhalt fuer ihn haelt (Nachtrag f2j). */
+	--nach-oben: 44px;
 	/* Eine Pillenhoehe fuer Filter, Sortierung und Trophaeenliste (Stufe f2b,
 	   28px nach Wahl des Nutzers am Bild) - vorher hatten Filter 32px und die
 	   Sortierung daneben 28px. */

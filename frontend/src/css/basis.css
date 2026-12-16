@@ -631,8 +631,8 @@ textarea {
   right: var(--a4);
   bottom: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + var(--a4));
   z-index: 9;
-  width: 44px;
-  height: 44px;
+  width: var(--nach-oben);
+  height: var(--nach-oben);
   padding: 0;
   display: flex;
   align-items: center;
@@ -642,6 +642,14 @@ textarea {
   background: var(--flaeche-hoch);
   color: var(--text-leise);
   box-shadow: var(--schatten-1);
+}
+
+/* Platz fuer den Knopf unter dem letzten Inhalt (Nachtrag f2j), damit er am
+   Seitenende kein "..." verdeckt. Er steht in `main` UEBER dessen Polsterung:
+   Leiste und sicherer Bereich sind dort schon gerechnet, es fehlen der Knopf
+   und sein Abstand zur Leiste - die a2 der Polsterung bleibt als Luft. */
+.nach-oben-platz {
+  height: calc(var(--nach-oben) + var(--a4));
 }
 
 /* --- Desktop ----------------------------------------------------------- */
@@ -745,6 +753,12 @@ textarea {
 
   .nach-oben {
     bottom: var(--a5);
+  }
+
+  /* Hier polstert `main` mit a6, der Knopf sitzt a5 ueber dem Rand: Die
+     Differenz ist schon die Luft (a2). */
+  .nach-oben-platz {
+    height: var(--nach-oben);
   }
 }
 

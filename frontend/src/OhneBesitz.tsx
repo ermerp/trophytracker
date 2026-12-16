@@ -16,11 +16,12 @@ import {
   type Reiter,
   type Zeile,
 } from './ohnebesitzansicht'
-import { useDanebenSchliesst, useZeilenmenue } from './PreisZeile'
+import { useZeilenmenue } from './PreisZeile'
 import { useEscape } from './spieldetail/useEscape'
 import { spielzeitText } from './spielzeit'
 import { Cover, PlattformChip, zustandsFarbe } from './SpielTeile'
 import { Zeichen } from './Symbole'
+import { useDanebenSchliesst, useMenueInsBild } from './verankertesMenue'
 
 /**
  * Gespielt ohne Besitz (Nachtrag f1u, Abschnitt 13.1): Releases auf PS4 und
@@ -345,6 +346,7 @@ function OffeneZeile({
   const anker = useRef<HTMLSpanElement>(null)
   const navigate = useNavigate()
   useDanebenSchliesst(menueOffen, anker, zm.schliessen)
+  useMenueInsBild(anker, menueOffen)
   const ruhig = nichtsZuEntscheiden(e)
   const ziel = `/spiel/${e.spielId}`
 

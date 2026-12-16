@@ -118,8 +118,8 @@ function App() {
           <Route path="/aenderungen" element={<Aenderungen />} />
           <Route path="*" element={<Navigate to="/start" replace />} />
         </Routes>
+        <NachOben />
       </main>
-      <NachOben />
     </div>
   )
 }

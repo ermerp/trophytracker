@@ -27,10 +27,11 @@ import {
 } from './kaeufeansicht'
 import { Kopfzeile } from './Kopfzeile'
 import type { KaufOhneSpiel, KaufSpielDa, OffeneKaeufe } from './Offenes'
-import { useDanebenSchliesst, useZeilenmenue } from './PreisZeile'
+import { useZeilenmenue } from './PreisZeile'
 import { useEscape } from './spieldetail/useEscape'
 import { PlattformChip } from './SpielTeile'
 import { Zeichen } from './Symbole'
+import { useDanebenSchliesst, useMenueInsBild } from './verankertesMenue'
 
 /**
  * Käufe ohne Spiel (Stufe 18t-b, Abschnitt 7.7): was Sony als gekauft nennt,
@@ -433,6 +434,7 @@ function KaufZeile({
   const menueOffen = zm.offen === z.key
   const anker = useRef<HTMLSpanElement>(null)
   useDanebenSchliesst(menueOffen, anker, zm.schliessen)
+  useMenueInsBild(anker, menueOffen)
   const e = z.eintrag
 
   /** Erst zu, dann die Aktion – wie in der Preisliste. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { stateNachFilter } from './filterverlauf'
-import { STATUSTEXT, anfrage, gebrauchtpreisText, marktBefund, type DiscFassung, type PlayStatus } from './api'
+import { STATUSTEXT, anfrage, marktBefund, type DiscFassung, type PlayStatus } from './api'
 import { Sortierleiste, type Richtung } from './Sortierung'
 import { LUECKEN_NATUERLICH, LUECKEN_SORTIERUNG, lueckenVergleich, type LueckenSortierung } from './vergleich'
 import { PREIS_FILTER_TEXT, lueckeMenue, lueckenSortierwert, nachBefund, preisFilterAusParam, type MenueAktion } from './preisliste'
@@ -10,7 +10,7 @@ import { Chips, type ChipGruppe } from './Chips'
 import { Kopfzeile } from './Kopfzeile'
 import { Zeichen } from './Symbole'
 import { Cover, PlattformChip, zustandsFarbe } from './SpielTeile'
-import { Gebraucht, PreisZeile, RueckwegZeile, SortierwertText, Spaltenkopf, besitzErfassen, useRueckweg, type RueckwegZustand } from './PreisZeile'
+import { Gebraucht, PreisZeile, RueckwegZeile, SortierwertText, Spaltenkopf, besitzErfassen, gebrauchtangebotVerwerfen, useRueckweg, type RueckwegZustand } from './PreisZeile'
 import { WUNSCH_REITER } from './Wunschliste'
 import { hinweisdateiTeilen } from './hinweisdatei'
 
@@ -385,6 +385,12 @@ function LueckeZeile({
         if (!confirm(`Disc für ${l.plattform} erfassen?`)) return
         void weg.tue(() => besitzErfassen(l.releaseId, l.titel, { art: 'disc' }))
         return
+      case 'angebot': {
+        const itemId = l.gebrauchtpreisItemId
+        if (itemId === null) return
+        void weg.tue(() => gebrauchtangebotVerwerfen(l.releaseId, itemId, l.titel))
+        return
+      }
       case 'nichtGewuenscht':
         // „physisch nicht gewünscht" (5.3): kauf/luecke/verworfen; Rückgängig löscht den Eintrag.
         void weg.tue(async () => {
@@ -414,13 +420,7 @@ function LueckeZeile({
       })}
       laeuft={weg.laeuft}
       onAktion={aktion}
-      angebot={{
-        releaseId: l.releaseId,
-        itemId: l.besterGebrauchtpreisCents === null ? null : l.gebrauchtpreisItemId,
-        text: gebrauchtpreisText(l.besterGebrauchtpreisCents, l.gebrauchtpreisAnbieter),
-        ohneAngebot: l.besterGebrauchtpreisCents === null,
-        onGeaendert: () => void laden(),
-      }}
+      verworfene={{ releaseId: l.releaseId, onGeaendert: () => void laden() }}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   PLAN_ARTTEXT,
@@ -22,6 +22,7 @@ import { Zeichen } from '../Symbole'
 import { PreisGrenze } from './PreisGrenze'
 import { Preisverlauf } from './Preisverlauf'
 import { spielzeitText } from '../spielzeit'
+import { useMenueInsBild } from '../verankertesMenue'
 import { BesitzKnopf } from './BesitzKnopf'
 import { FassungTafel } from './FassungTafel'
 import { NICHT_IM_STORE_KARTE, digitalOhnePreis } from './fassungen'
@@ -47,6 +48,7 @@ export function ReleaseKarte({
   erfassen,
   onLoeschen,
   onGeaendert,
+  onAngebotVerwerfen,
   onVermerkAblehnen,
   onOhneBesitz,
   onUmstellen,
@@ -58,8 +60,10 @@ export function ReleaseKarte({
   tue: (aktion: () => Promise<unknown>, erfolg?: string) => Promise<void>
   erfassen: (aktion: () => Promise<ErfasstAntwort>, erfolg: string) => Promise<void>
   onLoeschen: () => void
-  /** Neu laden, nachdem ein Angebot verworfen oder zurueckgenommen wurde (Stufe 20h). */
+  /** Neu laden, nachdem ein verworfenes Angebot zurueckgenommen wurde (Stufe 20h). */
   onGeaendert: () => void
+  /** Das gezeigte Gebrauchtangebot verwerfen, direkt und mit „Rückgängig" an der Meldung (Nachtrag f2j). */
+  onAngebotVerwerfen: (itemId: string) => void
   /** „gilt nicht für …" am Cross-Gen-Vermerk eines Kaufs (Nachtrag f1o). */
   onVermerkAblehnen: (kauf: Digital) => void
   /** „Gespielt ohne Besitz" vermerken (true) oder entfernen (false) – Nachtrag f1u. */
@@ -70,6 +74,8 @@ export function ReleaseKarte({
   onGeschnitten: (setzen: boolean) => void
 }) {
   const [menue, setMenue] = useState(false)
+  const anker = useRef<HTMLSpanElement>(null)
+  useMenueInsBild(anker, menue)
   const [zustand, setZustand] = useState(false)
   const [quellenwahl, setQuellenwahl] = useState(false)
   const [fassungswahl, setFassungswahl] = useState(false)
@@ -144,7 +150,7 @@ export function ReleaseKarte({
         />
         </div>
 
-        <span className="menueanker">
+        <span className="menueanker" ref={anker}>
           <button
             type="button"
             className="ikone klein"
@@ -288,7 +294,8 @@ export function ReleaseKarte({
                 releaseId={r.id}
                 itemId={r.markt.preisCents === null ? null : r.markt.itemId}
                 verworfen={r.markt.verworfen}
-                ohneAngebot={r.markt.preisCents === null}
+                laeuft={laeuft}
+                onVerwerfen={onAngebotVerwerfen}
                 onGeaendert={onGeaendert}
               />
               {r.markt.zustand && r.markt.preisCents !== null && ` (${r.markt.zustand})`}

@@ -68,16 +68,24 @@ Der Preis steht seit Stufe 20e in **Lücken, Kaufliste und am offenen Wunsch** u
 
 #### Ein untaugliches Angebot verwerfen (Stufe 20h)
 
-Was der Abgleich nicht sieht, sieht der Mensch: „Nur Disc", eine Leerhülle, ein Bündel. Jeder
-Preis trägt deshalb ein Punktmenü — **dasselbe in allen vier Ansichten**, weil
-`frontend/src/Preis.tsx` seit 20h die eine Stelle dafür ist; das Spieldetail rendert seinen
-Preis nicht mehr selbst. Darin „Angebot verwerfen" und, was schon verworfen ist, mit Titel und
-Preis zum Zurücknehmen (Entscheidung des Nutzers vom 11.10.2026). Keine Rückfrage: Es ist
-vollständig umkehrbar, und die Rücknahme steht in derselben Tafel.
+Was der Abgleich nicht sieht, sieht der Mensch: „Nur Disc", eine Leerhülle, ein Bündel. Das
+Verwerfen steht deshalb **in allen vier Ansichten** (Entscheidung des Nutzers vom 11.10.2026): in
+Wunschliste, Kaufliste und Lücken im Menü „⋯" der Zeile, im Spieldetail im „⋯" am Preis – gleiche
+Wörter (`angebotEintraege`, `frontend/src/preisliste.ts`), gleiches Verhalten.
+
+- **„Gebrauchtangebot verwerfen"** verwirft das gezeigte Angebot **direkt** (Entscheidung des Nutzers
+  vom 14.12.2026, Nachtrag f2j; vorher öffnete „Gebrauchtangebot prüfen …" eine Tafel, deren Zweck
+  unklar war und die nur Escape oder Scrollen schloss). Angesehen wird es vorher über den verlinkten
+  Preis. Keine Rückfrage: Danach steht „Angebot verworfen" mit „Rückgängig", und das stellt den Stand
+  davor über `POST /api/sync/markt/verwerfen/ruecknahme` her. Gab eBay keinen neuen Preis, nennt die
+  Meldung den Grund; die Entscheidung gilt trotzdem. Ohne eBay-Kennung fehlt der Eintrag.
+- **„Verworfene Angebote (n)"** steht nur da, wenn es welche gibt, auch neben dem Verwerfen, und
+  öffnet die Liste mit Titel und Preis zum Zurücknehmen. Sie schließt wie das Menü selbst: Tipp
+  daneben, Escape, in den Listen auch Zurück.
 
 Die **Anzahl** steht in den Listen (`v_luecken`, `v_kaufkandidaten`, `PLAN_AUSWAHL`) — sonst
 sähe „Gebraucht: unbekannt" aus wie „eBay kennt nichts". Die **Titel** holt erst die
-aufgeklappte Tafel; sie in jede Zeile von vier Ansichten zu legen wären Lesekosten für etwas,
+aufgeklappte Liste; sie in jede Zeile von vier Ansichten zu legen wären Lesekosten für etwas,
 das fast nie zu sehen ist. Ein Angebot **ohne Kennung** ist gültig, nur nicht verwerfbar.
 
 Nach jeder Entscheidung fragt der **Worker** dieses eine Release neu ab (`einesPruefen`,

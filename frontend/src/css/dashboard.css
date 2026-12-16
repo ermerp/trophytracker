@@ -187,9 +187,16 @@
 
 /* Die Tafel der Glocke endet über der Leiste und scrollt in sich: Mit Rot,
    Hinweisen und Posten lief sie bei 360 px unten aus dem Bild (gesehen im
-   Bild vom 18.10.2026). Nur diese Tafel – `.tafel` tragen auch die Menüs. */
-.glockentafel {
-  max-height: calc(100dvh - var(--kopf-hoehe) - var(--leiste-hoehe) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--a4));
+   Bild vom 18.10.2026). Dasselbe gilt fuer das Menue der Kopfzeile im
+   Spieldetail, das ebenso fest im Bild haengt; die verankerten Menues
+   scrollen mit der Seite. `border-box`, weil die Hoechsthoehe die Polsterung
+   mitrechnen muss – bis f2j endete die Tafel 10 px unter dem Beginn der
+   Leiste. `100%` statt `100dvh`: Das ist der Block, an dem auch die Leiste
+   haengt; `dvh` zaehlt auf dem Geraet die Systemleisten mit (13.3). */
+.glockentafel,
+.menuetafel.kopfmenue {
+  box-sizing: border-box;
+  max-height: calc(100% - var(--kopf-hoehe) - var(--leiste-hoehe) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--a4));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

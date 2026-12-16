@@ -41,7 +41,7 @@ function releaseWert(f: SortierwertFelder): Sortierwert {
   if (f.angekuendigt) return { vor: 'erscheint', wert: f.erscheinungsdatum ? tagDatum(f.erscheinungsdatum) : 'unbekannt' }
   // Ohne Datum steht „unbekannt" ausgeschrieben, nie ein Strich (Abschnitt 3) –
   // und mit Beschriftung, sonst wüsste niemand, WAS unbekannt ist.
-  return f.erscheinungsdatum ? { vor: null, wert: f.erscheinungsdatum.slice(0, 4) } : { vor: 'Release', wert: 'unbekannt' }
+  return f.erscheinungsdatum ? { vor: null, wert: f.erscheinungsdatum.slice(0, 4) } : { vor: 'erschienen', wert: 'unbekannt' }
 }
 
 const wertung = (f: SortierwertFelder): Sortierwert => ({ vor: 'Wertung', wert: f.spieler === null ? 'unbekannt' : String(f.spieler) })
@@ -98,6 +98,7 @@ export type MenueAktion =
   | 'favorit'
   | 'plattform'
   | 'angebot'
+  | 'angeboteVerworfen'
   | 'verworfen'
   | 'oeffnen'
   | 'entfernen'
@@ -157,15 +158,21 @@ export function menueNurHandy(menue: readonly MenueEintrag[]): boolean {
 }
 
 /**
- * Das Gebrauchtangebot: prüfen, wenn es eines mit Kennung gibt – der Eintrag
- * öffnet die Tafel aus `Preis.tsx`, in der verworfen wird. Sonst,
- * wenn hier schon etwas verworfen ist, der Weg zurück (Stufe 20h: ohne ihn
- * stünde „unbekannt" da, WEIL du entschieden hast, und keine Rücknahme).
+ * Das Gebrauchtangebot, für das Menü der Zeile und das am Preis im
+ * Spieldetail (Entscheidung des Nutzers vom 14.12.2026, Nachtrag f2j):
+ *
+ * - **Verwerfen geschieht direkt**, mit „Rückgängig" an der Meldung. Ansehen
+ *   lässt sich das Angebot vorher über den verlinkten Preis. Ohne
+ *   eBay-Kennung kein Eintrag – die Sperrliste braucht etwas, worauf sie zeigt.
+ * - **„Verworfene Angebote (n)"** öffnet die Liste zum Zurücknehmen, auch
+ *   neben dem Verwerfen. Ohne sie stünde „unbekannt" da, WEIL du entschieden
+ *   hast, und keine Rücknahme (Stufe 20h).
  */
-export function angebotEintrag(itemId: string | null, verworfen: number): MenueEintrag | null {
-  if (itemId !== null) return { aktion: 'angebot', text: 'Gebrauchtangebot prüfen …', zeichen: 'disc' }
-  if (verworfen > 0) return { aktion: 'angebot', text: `Verworfene Angebote (${verworfen})`, zeichen: 'disc' }
-  return null
+export function angebotEintraege(itemId: string | null, verworfen: number): MenueEintrag[] {
+  const liste: MenueEintrag[] = []
+  if (itemId !== null) liste.push({ aktion: 'angebot', text: 'Gebrauchtangebot verwerfen', zeichen: 'disc' })
+  if (verworfen > 0) liste.push({ aktion: 'angeboteVerworfen', text: `Verworfene Angebote (${verworfen})`, zeichen: 'oeffnen' })
+  return liste
 }
 
 export type PlanMenueFelder = {
@@ -185,7 +192,7 @@ export type PlanMenueFelder = {
  * Das Menü einer Wunsch- oder Kaufzeile.
  *
  * - Wunsch offen: auf die Kaufliste (oder der Verweis, dass er dort steht),
- *   Disc und digital erfassen, Favorit, Plattform, Angebot, verworfen, entfernen.
+ *   Disc und digital erfassen, Favorit, Plattform, Angebot, verwerfen, entfernen.
  * - Kauf offen: Disc erfassen als Hauptaktion, sonst dasselbe.
  * - Erledigt oder verworfen: wieder öffnen, entfernen.
  *
@@ -220,7 +227,10 @@ export function planMenue(e: PlanMenueFelder): MenueEintrag[] {
         zeichen: 'stift',
       },
     ],
-    [mitRelease && angebotEintrag(e.angebotItemId, e.angebotVerworfen), { aktion: 'verworfen', text: 'Verworfen', zeichen: 'kreuz' }],
+    [
+      ...(mitRelease ? angebotEintraege(e.angebotItemId, e.angebotVerworfen) : []),
+      { aktion: 'verworfen', text: 'Verwerfen', zeichen: 'kreuz' },
+    ],
     [entfernen],
   ])
 }
@@ -242,7 +252,7 @@ export function lueckeMenue(l: LueckeMenueFelder): MenueEintrag[] {
       { aktion: 'aufKaufliste', text: 'Auf die Kaufliste', zeichen: 'wagen', haupt: { knopf: 'auf die Kaufliste' } },
       { aktion: 'disc', text: 'Disc erfassen', zeichen: 'disc' },
     ],
-    [{ aktion: 'nichtGewuenscht', text: 'Physisch nicht gewünscht', zeichen: 'kreuz' }, angebotEintrag(l.angebotItemId, l.angebotVerworfen)],
+    [{ aktion: 'nichtGewuenscht', text: 'Physisch nicht gewünscht', zeichen: 'kreuz' }, ...angebotEintraege(l.angebotItemId, l.angebotVerworfen)],
   ])
 }
 
@@ -288,6 +298,30 @@ export function erfassenZurueck(e: Erfasst): Schritt[] {
     schritte.push({ methode: 'PATCH', pfad: `/api/releases/${e.releaseId}`, koerper: { discFassung: 'unbekannt' } })
   }
   return schritte
+}
+
+/** Was `POST /api/sync/markt/verwerfen` und die Rücknahme antworten; `meldung` heißt: eBay gab keinen neuen Preis. */
+export type AngebotAntwort = { meldung?: string }
+
+/** Ein Angebot verwerfen – als Schritt, damit Liste und Spieldetail denselben Aufruf machen. */
+export function angebotVerwerfen(releaseId: number, itemId: string): Schritt {
+  return { methode: 'POST', pfad: '/api/sync/markt/verwerfen', koerper: { releaseId, itemId } }
+}
+
+/**
+ * Der Rückweg dazu: Der Worker nimmt die Kennung von der Sperrliste, bringt
+ * eine dabei entfallene Preismeldung zurück und fragt das Release neu ab.
+ */
+export function angebotZuruecknehmen(releaseId: number, itemId: string): Schritt {
+  return { methode: 'POST', pfad: '/api/sync/markt/verwerfen/ruecknahme', koerper: { releaseId, itemId } }
+}
+
+/**
+ * Die Entscheidung steht fest, auch wenn eBay nicht geantwortet hat – dann
+ * nennt der Satz den Grund, warum noch der alte Preis dasteht.
+ */
+export function mitMarktmeldung(satz: string, antwort: AngebotAntwort | null | undefined): string {
+  return antwort?.meldung ? `${satz} Noch kein neuer Preis: ${antwort.meldung}` : satz
 }
 
 /** Welche Liste der Worker erledigt hat – „Wunsch- und Kaufliste", „Kaufliste" oder „Wunschliste". */

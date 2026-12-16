@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AB_TIEFE, platzNoetig } from './nachoben'
 import { Zeichen } from './Symbole'
+import { scrollVerhalten } from './verankertesMenue'
 
 /**
  * Zurück nach oben (Stufe 19).
@@ -11,12 +13,17 @@ import { Zeichen } from './Symbole'
  * Der Knopf steht im App-Rahmen und gilt damit in jeder Ansicht. Er erscheint
  * erst ab einer Tiefe, in der er gebraucht wird – vorher wäre er nur ein
  * Punkt, der etwas verdeckt.
+ *
+ * **Am Seitenende verdeckt er nichts** (Nachtrag f2j): Wo er erscheinen kann,
+ * hält `.nach-oben-platz` unter dem letzten Inhalt Platz für ihn. Deshalb
+ * steht die Komponente am Ende von `main`, über dessen Polsterung – die
+ * rechnet Leiste und sicheren Bereich schon, der Platz nicht noch einmal.
  */
-
-const AB_TIEFE = 600
 
 export function NachOben() {
 	const [sichtbar, setSichtbar] = useState(false)
+	const [platz, setPlatz] = useState(false)
+	const platzhalter = useRef<HTMLDivElement>(null)
 
 	useEffect(() => {
 		const pruefen = () => setSichtbar(window.scrollY > AB_TIEFE)
@@ -25,23 +32,34 @@ export function NachOben() {
 		return () => window.removeEventListener('scroll', pruefen)
 	}, [])
 
-	if (!sichtbar) return null
+	// Die Seitenhöhe ändert sich mit jeder Ansicht, jedem Laden und jedem
+	// Aufklappen – deshalb beobachtet, nicht einmal gemessen.
+	useEffect(() => {
+		const messen = () =>
+			setPlatz(platzNoetig(document.body.offsetHeight, platzhalter.current?.offsetHeight ?? 0, window.innerHeight))
+		const waechter = new ResizeObserver(messen)
+		waechter.observe(document.body)
+		window.addEventListener('resize', messen)
+		return () => {
+			waechter.disconnect()
+			window.removeEventListener('resize', messen)
+		}
+	}, [])
 
 	return (
-		<button
-			type="button"
-			className="nach-oben"
-			aria-label="Nach oben"
-			title="Nach oben"
-			onClick={() =>
-				window.scrollTo({
-					top: 0,
-					// Wer Bewegung abgestellt hat, bekommt den Sprung.
-					behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-				})
-			}
-		>
-			<Zeichen name="hoch" groesse={20} strich={1.9} />
-		</button>
+		<>
+			{platz && <div className="nach-oben-platz" ref={platzhalter} aria-hidden="true" />}
+			{sichtbar && (
+				<button
+					type="button"
+					className="nach-oben"
+					aria-label="Nach oben"
+					title="Nach oben"
+					onClick={() => window.scrollTo({ top: 0, behavior: scrollVerhalten() })}
+				>
+					<Zeichen name="hoch" groesse={20} strich={1.9} />
+				</button>
+			)}
+		</>
 	)
 }

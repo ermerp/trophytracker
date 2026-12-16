@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-	angebotEintrag,
+	angebotEintraege,
+	angebotVerwerfen,
+	angebotZuruecknehmen,
 	digitalVorgesehen,
 	discFassungMeldung,
 	eintraegeText,
@@ -10,6 +12,7 @@ import {
 	lueckeMenue,
 	lueckenSortierwert,
 	menueNurHandy,
+	mitMarktmeldung,
 	nachBefund,
 	passtZuPreis,
 	preisFilterAusParam,
@@ -50,7 +53,7 @@ describe("sortierwert", () => {
 	it("schreibt einen fehlenden Wert als unbekannt aus", () => {
 		expect(sortierwert("wertung", felder({ spieler: null }))).toEqual({ vor: "Wertung", wert: "unbekannt" });
 		expect(sortierwert("kritik", felder({ kritik: null }))).toEqual({ vor: "Kritik", wert: "unbekannt" });
-		expect(sortierwert("release", felder({ erscheinungsdatum: null }))).toEqual({ vor: "Release", wert: "unbekannt" });
+		expect(sortierwert("release", felder({ erscheinungsdatum: null }))).toEqual({ vor: "erschienen", wert: "unbekannt" });
 		expect(sortierwert("release", felder({ erscheinungsdatum: null, angekuendigt: true }))).toEqual({ vor: "erscheint", wert: "unbekannt" });
 	});
 
@@ -152,11 +155,25 @@ describe("planMenue", () => {
 
 	it("bietet das Angebot nur an, wenn es eines gibt oder etwas verworfen ist", () => {
 		expect(aktionen(planMenue(plan()))).not.toContain("angebot");
-		expect(planMenue(plan({ angebotItemId: "v1|123|0" })).find((e) => e.aktion === "angebot")).toMatchObject({
-			text: "Gebrauchtangebot prüfen …",
+		expect(aktionen(planMenue(plan()))).not.toContain("angeboteVerworfen");
+		expect(planMenue(plan({ angebotItemId: "123" })).find((e) => e.aktion === "angebot")).toMatchObject({
+			text: "Gebrauchtangebot verwerfen",
 			trenner: true,
 		});
-		expect(planMenue(plan({ angebotVerworfen: 2 })).find((e) => e.aktion === "angebot")?.text).toBe("Verworfene Angebote (2)");
+		expect(planMenue(plan({ angebotVerworfen: 2 })).find((e) => e.aktion === "angeboteVerworfen")).toMatchObject({
+			text: "Verworfene Angebote (2)",
+			trenner: true,
+		});
+	});
+
+	it("bietet ohne Release weder Angebot noch Verworfenes an", () => {
+		const m = aktionen(planMenue(plan({ releaseId: null, angebotItemId: "123", angebotVerworfen: 1 })));
+		expect(m).not.toContain("angebot");
+		expect(m).not.toContain("angeboteVerworfen");
+	});
+
+	it('nennt die Handlung am Eintrag „Verwerfen", nicht „Verworfen"', () => {
+		expect(planMenue(plan()).find((e) => e.aktion === "verworfen")?.text).toBe("Verwerfen");
 	});
 
 	it("schaltet den Favoriten-Eintrag um", () => {
@@ -226,9 +243,42 @@ describe("lueckeMenue", () => {
 	});
 });
 
-describe("angebotEintrag", () => {
+describe("angebotEintraege", () => {
 	it("gibt ohne Angebot und ohne Verworfenes nichts", () => {
-		expect(angebotEintrag(null, 0)).toBeNull();
+		expect(angebotEintraege(null, 0)).toEqual([]);
+	});
+
+	it("stellt die Liste NEBEN das Verwerfen, nicht an seine Stelle", () => {
+		expect(angebotEintraege("123", 2).map((e) => [e.aktion, e.text])).toEqual([
+			["angebot", "Gebrauchtangebot verwerfen"],
+			["angeboteVerworfen", "Verworfene Angebote (2)"],
+		]);
+	});
+
+	it("bietet ohne eBay-Kennung kein Verwerfen an, die Liste schon", () => {
+		expect(angebotEintraege(null, 1).map((e) => e.aktion)).toEqual(["angeboteVerworfen"]);
+	});
+});
+
+describe("Gebrauchtangebot verwerfen und zuruecknehmen", () => {
+	it("nimmt dasselbe Angebot desselben Release zurueck", () => {
+		expect(angebotVerwerfen(7, "123")).toEqual({ methode: "POST", pfad: "/api/sync/markt/verwerfen", koerper: { releaseId: 7, itemId: "123" } });
+		expect(angebotZuruecknehmen(7, "123")).toEqual({
+			methode: "POST",
+			pfad: "/api/sync/markt/verwerfen/ruecknahme",
+			koerper: { releaseId: 7, itemId: "123" },
+		});
+	});
+
+	it("haengt die Meldung des Worker an, wenn eBay keinen Preis gab", () => {
+		expect(mitMarktmeldung("Angebot verworfen.", { meldung: "Die eBay-Abfrage ist fehlgeschlagen." })).toBe(
+			"Angebot verworfen. Noch kein neuer Preis: Die eBay-Abfrage ist fehlgeschlagen.",
+		);
+	});
+
+	it("bleibt mit Preis beim Satz – auch bei einer Antwort ohne Koerper", () => {
+		expect(mitMarktmeldung("Angebot verworfen.", {})).toBe("Angebot verworfen.");
+		expect(mitMarktmeldung("Angebot verworfen.", undefined)).toBe("Angebot verworfen.");
 	});
 });
 

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   HERKUNFTTEXT,
@@ -17,23 +17,28 @@ import {
 import type { PlanListe } from './Absichten'
 import { stateZumZeilenmenue, zeilenmenueOffen } from './filterverlauf'
 import {
+  angebotVerwerfen,
+  angebotZuruecknehmen,
   digitalVorgesehen,
   erfassenZurueck,
   erfasstText,
   menueNurHandy,
+  mitMarktmeldung,
   planMenue,
   rabattProzent,
   sortierwert,
+  type AngebotAntwort,
   type MenueAktion,
   type MenueEintrag,
   type Schritt,
   type Sortierwert,
 } from './preisliste'
-import { AngebotMenue, Preis } from './Preis'
+import { Preis, VerworfeneAngebote } from './Preis'
 import { QuellenTafel } from './spieldetail/QuellenTafel'
 import { useEscape } from './spieldetail/useEscape'
 import { Cover, PlattformChip, SchnittMarke } from './SpielTeile'
 import { Zeichen } from './Symbole'
+import { useDanebenSchliesst, useMenueInsBild } from './verankertesMenue'
 
 /**
  * Die Zeile der Preisliste (Nachtrag f2e): Wunschliste, Kaufliste und Lücken
@@ -63,37 +68,14 @@ export function useZeilenmenue() {
     offen,
     oeffnen: (schluessel: string) =>
       navigate({ pathname: location.pathname, search: location.search }, { state: stateZumZeilenmenue(location.state, schluessel) }),
+    /** Vom Menü zu einer zweiten Tafel am selben Knopf: derselbe Eintrag, ein Zurück schließt sie. */
+    wechseln: (schluessel: string) =>
+      navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state: stateZumZeilenmenue(location.state, schluessel) },
+      ),
     schliessen: () => navigate(-1),
   }
-}
-
-/**
- * Ein Tipp daneben schließt das Menü und tut sonst nichts – dasselbe Muster
- * wie die Sortierung (`Sortierung.tsx`): Ginge er durch, liefe sein Ziel
- * gegen das Zurück, das noch unterwegs ist. Seit Stufe 18t-b auch für die
- * Zeilen der Käufe ohne Spiel (`Kaeufe.tsx`).
- */
-export function useDanebenSchliesst(offen: boolean, anker: RefObject<HTMLElement | null>, schliessen: () => void) {
-  useEffect(() => {
-    if (!offen) return
-    const daneben = (ev: Event) => !anker.current?.contains(ev.target as Node)
-    const halten = (ev: MouseEvent) => {
-      if (daneben(ev)) ev.preventDefault()
-    }
-    const zu = (ev: MouseEvent) => {
-      if (!daneben(ev)) return
-      ev.preventDefault()
-      ev.stopPropagation()
-      schliessen()
-    }
-    document.addEventListener('mousedown', halten, true)
-    document.addEventListener('click', zu, true)
-    return () => {
-      document.removeEventListener('mousedown', halten, true)
-      document.removeEventListener('click', zu, true)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offen])
 }
 
 /** „Wertung 94" – die Beschriftung leise, der Wert betont. */
@@ -201,8 +183,8 @@ type ZeileProps = {
   plattform?: { aktuell: string | null; waehlen: (p: string) => void }
   /** „Digital erfassen …": die Quelle aus `QuellenTafel`. */
   onDigital?: (q: Quelle) => void
-  /** „Gebrauchtangebot prüfen …": die Tafel aus `Preis.tsx`, dort wird verworfen. */
-  angebot?: { releaseId: number; itemId: string | null; text: string; ohneAngebot: boolean; onGeaendert: () => void }
+  /** „Verworfene Angebote (n)": die Liste aus `Preis.tsx`, dort wird zurückgenommen. */
+  verworfene?: { releaseId: number; onGeaendert: () => void }
 }
 
 export function PreisZeile({
@@ -219,20 +201,21 @@ export function PreisZeile({
   onAktion,
   plattform,
   onDigital,
-  angebot,
+  verworfene,
 }: ZeileProps) {
   const navigate = useNavigate()
   const zm = useZeilenmenue()
   const offen = zm.offen === schluessel
+  const angeboteSchluessel = `${schluessel}:angebote`
+  const angeboteOffen = zm.offen === angeboteSchluessel
   const anker = useRef<HTMLSpanElement>(null)
-  const knopf = useRef<HTMLButtonElement>(null)
   const [plattformOffen, setPlattformOffen] = useState(false)
   const [quellen, setQuellen] = useState(false)
-  const [angebotOffen, setAngebotOffen] = useState(false)
   const ziel = spielId !== null ? `/spiel/${spielId}` : undefined
   const haupt = menue.find((m) => m.haupt)
 
-  useDanebenSchliesst(offen, anker, zm.schliessen)
+  useDanebenSchliesst(offen || angeboteOffen, anker, zm.schliessen)
+  useMenueInsBild(anker, offen)
 
   useEffect(() => {
     if (!offen) setPlattformOffen(false)
@@ -250,9 +233,12 @@ export function PreisZeile({
       navigate('/kaufliste', { replace: true })
       return
     }
+    if (m.aktion === 'angeboteVerworfen') {
+      zm.wechseln(angeboteSchluessel)
+      return
+    }
     zm.schliessen()
     if (m.aktion === 'digital') setQuellen(true)
-    else if (m.aktion === 'angebot') setAngebotOffen(true)
     else onAktion(m.aktion)
   }
 
@@ -293,12 +279,11 @@ export function PreisZeile({
       <span className={menueNurHandy(menue) ? 'menueanker nur-handy-platz' : 'menueanker'} ref={anker}>
         <button
           type="button"
-          ref={knopf}
           className="ikone"
           aria-label={`Mehr zu „${titel}"`}
           aria-haspopup="menu"
-          aria-expanded={offen}
-          onClick={() => (offen ? zm.schliessen() : zm.oeffnen(schluessel))}
+          aria-expanded={offen || angeboteOffen}
+          onClick={() => (offen || angeboteOffen ? zm.schliessen() : zm.oeffnen(schluessel))}
         >
           <Zeichen name="mehr" groesse={20} />
         </button>
@@ -324,6 +309,14 @@ export function PreisZeile({
             )}
           </ZeilenMenue>
         )}
+        {angeboteOffen && verworfene && (
+          <VerworfeneAngebote
+            releaseId={verworfene.releaseId}
+            anker={anker}
+            schliessen={zm.schliessen}
+            onGeaendert={verworfene.onGeaendert}
+          />
+        )}
       </span>
       {quellen && onDigital && (
         <QuellenTafel
@@ -334,17 +327,6 @@ export function PreisZeile({
             setQuellen(false)
             onDigital(q)
           }}
-        />
-      )}
-      {angebotOffen && angebot && (
-        <AngebotMenue
-          releaseId={angebot.releaseId}
-          itemId={angebot.itemId}
-          text={angebot.text}
-          ohneAngebot={angebot.ohneAngebot}
-          anker={knopf}
-          schliessen={() => setAngebotOffen(false)}
-          onGeaendert={angebot.onGeaendert}
         />
       )}
     </li>
@@ -426,17 +408,30 @@ export async function besitzErfassen(
   }
 }
 
+/** Das aktuelle Gebrauchtangebot verwerfen (Nachtrag f2j): ohne Rückfrage, weil der Rückweg daneben steht. */
+export async function gebrauchtangebotVerwerfen(releaseId: number, itemId: string, titel: string): Promise<Rueckweg> {
+  const s = angebotVerwerfen(releaseId, itemId)
+  const a = await anfrage<AngebotAntwort>(s.pfad, { methode: s.methode, koerper: s.koerper })
+  return { text: mitMarktmeldung(`„${titel}": Angebot verworfen.`, a), schritte: [angebotZuruecknehmen(releaseId, itemId)] }
+}
+
 /**
  * Eine Aktion mit „Rückgängig" daneben. `tue` führt aus und merkt sich den
  * Rückweg, `rueckgaengig` geht ihn Schritt für Schritt – in der Reihenfolge,
  * die `preisliste.ts` festlegt – und lädt danach in jedem Fall neu: Auch ein
  * halber Rückweg hat etwas geändert.
+ *
+ * `unterwegs` sperrt einen zweiten Tipp, solange die Anfrage läuft – `laeuft`
+ * schaltet die Knöpfe erst mit dem nächsten Zeichnen ab.
  */
 export function useRueckweg(laden: () => Promise<unknown>, setMeldung: (m: string | null) => void) {
   const [rueckweg, setRueckweg] = useState<Rueckweg | null>(null)
   const [laeuft, setLaeuft] = useState(false)
+  const unterwegs = useRef(false)
 
   async function tue(aktion: () => Promise<Rueckweg | null>) {
+    if (unterwegs.current) return
+    unterwegs.current = true
     setLaeuft(true)
     setMeldung(null)
     setRueckweg(null)
@@ -446,22 +441,28 @@ export function useRueckweg(laden: () => Promise<unknown>, setMeldung: (m: strin
     } catch (f) {
       setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
     } finally {
+      unterwegs.current = false
       setLaeuft(false)
     }
   }
 
   async function rueckgaengig() {
-    if (!rueckweg) return
+    if (!rueckweg || unterwegs.current) return
+    unterwegs.current = true
     const r = rueckweg
     setRueckweg(null)
     setLaeuft(true)
     setMeldung(null)
     try {
-      for (const s of r.schritte) await anfrage(s.pfad, { methode: s.methode, koerper: s.koerper })
+      for (const s of r.schritte) {
+        const a = await anfrage<AngebotAntwort | undefined>(s.pfad, { methode: s.methode, koerper: s.koerper })
+        if (a?.meldung) setMeldung(mitMarktmeldung('Rückgängig gemacht.', a))
+      }
     } catch (f) {
       setMeldung(f instanceof Error ? `Rückgängig nur zum Teil: ${f.message}` : 'Rückgängig fehlgeschlagen.')
     } finally {
       await laden()
+      unterwegs.current = false
       setLaeuft(false)
     }
   }
@@ -544,6 +545,13 @@ export function PlanPreisZeile({ e, liste, weg }: { e: PlanEintrag; liste: PlanL
         void weg.tue(() => besitzErfassen(releaseId, e.titel, { art: 'disc' }))
         return
       }
+      case 'angebot': {
+        const { releaseId, preisItemId } = e
+        if (releaseId === null || preisItemId === null) return
+        liste.setEben(null)
+        void weg.tue(() => gebrauchtangebotVerwerfen(releaseId, preisItemId, e.titel))
+        return
+      }
       case 'favorit':
         void liste.aendern(e.id, { favorit: !e.favorit })
         return
@@ -599,17 +607,7 @@ export function PlanPreisZeile({ e, liste, weg }: { e: PlanEintrag; liste: PlanL
         liste.setEben(null)
         void weg.tue(() => besitzErfassen(releaseId, e.titel, { art: 'digital', quelle: q }))
       }}
-      angebot={
-        e.releaseId === null
-          ? undefined
-          : {
-              releaseId: e.releaseId,
-              itemId: e.preisCents === null ? null : e.preisItemId,
-              text: gebrauchtpreisText(e.preisCents, e.preisAnbieter),
-              ohneAngebot: e.preisCents === null,
-              onGeaendert: () => void liste.laden(),
-            }
-      }
+      verworfene={e.releaseId === null ? undefined : { releaseId: e.releaseId, onGeaendert: () => void liste.laden() }}
     />
   )
 }
