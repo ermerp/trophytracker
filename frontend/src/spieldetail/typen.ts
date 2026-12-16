@@ -155,6 +155,12 @@ export type Plan = {
   notiz: string | null
 }
 
+/**
+ * Das Hintergrundbild hinter dem Kopf (f2l). `bild` ist die `image_id` von
+ * IGDB, nie eine Adresse; `gesuchtAm` null heißt: noch nie gesucht.
+ */
+export type Hintergrund = { bild: string | null; wahl: 'automatisch' | 'nutzer' | 'keines'; gesuchtAm: string | null }
+
 export type Spiel = {
   id: number
   titel: string
@@ -165,6 +171,8 @@ export type Spiel = {
   spieler: Spielerwertung | null
   erscheinungsdatum: string | null
   releaseStatus: ReleaseStatus
+  /** Fehlt in Antworten aus der Zeit davor (Offline-Cache) – dann wie ohne Bild. */
+  hintergrund?: Hintergrund
   plaene: Plan[]
   releases: Release[]
 }
