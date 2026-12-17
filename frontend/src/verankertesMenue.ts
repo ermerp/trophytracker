@@ -59,11 +59,22 @@ export function useMenueInsBild(anker: RefObject<HTMLElement | null>, wenn: stri
  * Ein Tipp daneben schließt das Menü und tut sonst nichts – dasselbe Muster
  * wie die Sortierung (`Sortierung.tsx`): Ginge er durch, liefe sein Ziel
  * gegen das Zurück, das noch unterwegs ist.
+ *
+ * `anker` ist alles, was als „drinnen" zählt. Mehrere sind es, wo Knopf und
+ * Tafel nicht in einem gemeinsamen Element stehen (die Glocke, `Start.tsx`,
+ * Nachtrag f2m). Geprüft wird in der Einfangphase, also **bevor** der Klick
+ * sein Ziel erreicht: Ein Knopf, der beim Klick seine eigene Zeile austauscht,
+ * hängt dann noch in der Tafel.
  */
-export function useDanebenSchliesst(offen: boolean, anker: RefObject<HTMLElement | null>, schliessen: () => void) {
+export function useDanebenSchliesst(
+  offen: boolean,
+  anker: RefObject<HTMLElement | null> | readonly RefObject<HTMLElement | null>[],
+  schliessen: () => void,
+) {
   useEffect(() => {
     if (!offen) return
-    const daneben = (ev: Event) => !anker.current?.contains(ev.target as Node)
+    const alle = 'current' in anker ? [anker] : anker
+    const daneben = (ev: Event) => !alle.some((a) => a.current?.contains(ev.target as Node))
     const halten = (ev: MouseEvent) => {
       if (daneben(ev)) ev.preventDefault()
     }
