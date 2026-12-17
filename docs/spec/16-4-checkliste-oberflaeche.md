@@ -54,6 +54,7 @@ Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-c
 | **f2k** To-Do und Backlog | B14, B25 (erledigt B8) | Sanduhr, neues Zeichen für „auf To-Do“, kein „entfernen“ an offenen Einträgen |
 
 **Offen aus dem Bau:**
-- Nicht geprüft: der Offline-Start in der Produktion und das Gerät des Nutzers.
+- Am Gerät des Nutzers gesehen am 17.12.2026: das Spieldetail (f2l) online und offline. Der Offline-Balken wirkt dort über dem Hintergrundbild deplatziert – **so lassen** (Entscheidung vom 17.12.2026, die App wird fast nie offline genutzt).
+- Nicht geprüft: ein Kaltstart der App ohne Netz in der Produktion.
 
 **Danach** der Prototyp zum Sortierwert der Sammlung; die [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) ist gebaut (f2l).

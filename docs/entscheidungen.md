@@ -534,3 +534,6 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 16.12.2026 | Bricht die Verbindung beim Speichern ab, bleibt es beim Satz **„vermutlich nicht gespeichert“** | [13.3](spec/13-3-gestaltung-und-pwa.md) |
 | 16.12.2026 | Spieldetail: Das **× an den Pillen** entfällt bei offenen To-Do- und Backlog-Einträgen; Release- und Kopfmenü **schließen mit einem Tipp daneben** | [13.1](spec/13-1-spieldetail.md), [13.3](spec/13-3-bedienung.md) |
 | 16.12.2026 | Spieldetail: Groß steht beim Wunsch der **Händlerpreis vor dem Markt**, wie in den Listen, auch wenn der Markt billiger ist – weicht vom Prototyp ab | [13.1](spec/13-1-spieldetail.md) |
+| 17.12.2026 | Wunschliste, Kaufliste, Lücken: Die **Meldung mit „Rückgängig“ klebt unten** über der Navigation und bekommt ein ×; was schon auf der Kaufliste steht, zeigen auch die Lücken | [13.3](spec/13-3-bedienung.md) |
+| 17.12.2026 | Der **Offline-Balken bleibt**, wie er ist, auch über dem Hintergrundbild im Spieldetail | [16.4](spec/16-4-checkliste-oberflaeche.md) |
+| 17.12.2026 | `/api/purchase-candidates` **entfällt**; die View `v_kaufkandidaten` geht mit der nächsten Migration, die `v_luecken` anfasst | [16.4](spec/16-4-finale-stufen.md) |
