@@ -54,6 +54,9 @@ function gesetztText(e: AngelegterEintrag): string {
   return { wunsch: 'auf die Wunschliste gesetzt', todo: 'auf To-Do gesetzt', backlog: 'ins Backlog gesetzt', kauf: 'auf die Kaufliste gesetzt' }[e.art]
 }
 
+/** „„Titel" auf die Kaufliste gesetzt." – die Meldung neben „Rückgängig" nach dem Anlegen. */
+export const ebenText = (e: AngelegterEintrag): string => `„${e.titel}" ${gesetztText(e)}.`
+
 type Antwort = { sortierung: Sortierung; eintraege: PlanEintrag[] }
 
 /** Was `POST /api/plans` antwortet: der Eintrag, bei To-Do/Backlog vielleicht ein umgehängter (f1m). */
@@ -69,6 +72,8 @@ export function usePlanListe(art: PlanArt) {
   const location = useLocation()
   const [daten, setDaten] = useState<Antwort | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
+  /** Getrennt von `meldung` (Nachtrag f2m): Dieser Fehler steht oben, wo die Liste fehlt. */
+  const [ladefehler, setLadefehler] = useState<string | null>(null)
   const [laeuft, setLaeuft] = useState(false)
   const [eben, setEben] = useState<AngelegterEintrag | null>(null)
 
@@ -102,8 +107,9 @@ export function usePlanListe(art: PlanArt) {
       // der Browser. Die Listen sind klein (nach dem Import rund 350 Zeilen),
       // und so braucht die Route keinen zweiten Parameter.
       setDaten({ ...d, eintraege: [...d.eintraege].sort(VERGLEICH(sortierung, richtung)) })
+      setLadefehler(null)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setLadefehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
     }
   }, [art, sortierung, richtung, nurFavoriten, alle, plattformParam, suche])
 
@@ -165,8 +171,10 @@ export function usePlanListe(art: PlanArt) {
     }
   }
 
-  async function entfernen(e: PlanEintrag) {
+  /** `bestaetigt` läuft nach der Rückfrage und vor der Anfrage. */
+  async function entfernen(e: PlanEintrag, bestaetigt?: () => void) {
     if (!confirm(`„${e.titel}" von ${LISTE_DATIV[art]} entfernen?`)) return
+    bestaetigt?.()
     setMeldung(null)
     try {
       await anfrage(`/api/plans/${e.id}`, { methode: 'DELETE' })
@@ -244,7 +252,7 @@ export function usePlanListe(art: PlanArt) {
   }
 
   return {
-    art, daten, setDaten, meldung, setMeldung, laeuft, setLaeuft, eben, setEben,
+    art, daten, setDaten, ladefehler, meldung, setMeldung, laeuft, setLaeuft, eben, setEben,
     sortierung, richtung, setzeSortierung, nurFavoriten, alle, plattformen, suche, preisFilter,
     laden, setzeParam, plattformFilterUmschalten, ersetze, aendern, entfernen, anlegen, rueckgaengig, bewerten, aufKaufliste,
   }
@@ -298,15 +306,21 @@ export const PREIS_GRUPPE: ChipGruppe = {
 /** Die Filter von Wunsch- und Kaufliste: die der Absichtslisten und die Preise. */
 export const PREISLISTE_CHIPS: readonly ChipGruppe[] = PLAN_CHIPS.flatMap((g) => (g.param === 'favorit' ? [g, PREIS_GRUPPE] : [g]))
 
-/** Fehlermeldung und die Rückgängig-Zeile nach dem Anlegen. */
+/** Was beim Laden einer Liste schiefging – oben, wo die Liste fehlt. */
+export function Ladefehler({ text }: { text: string | null }) {
+  return text && <p role="alert" className="auffaellig">{text}</p>
+}
+
+/** Fehlermeldung und die Rückgängig-Zeile nach dem Anlegen – To-Do und Backlog; die Preislisten haben `MeldeLeiste`. */
 export function Meldungen({ liste }: { liste: PlanListe }) {
-  const { meldung, eben, rueckgaengig } = liste
+  const { ladefehler, meldung, eben, rueckgaengig } = liste
   return (
     <>
+      <Ladefehler text={ladefehler} />
       {meldung && <p role="alert" className="auffaellig">{meldung}</p>}
       {eben && (
         <p role="status" className="hinweis">
-          „{eben.titel}" {gesetztText(eben)}.{' '}
+          {ebenText(eben)}{' '}
           <button type="button" onClick={rueckgaengig}>Rückgängig</button>
         </p>
       )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { alsDatum, datumMitJahr } from './api'
+import { Ladefehler } from './Absichten'
 import { Automatik, usePsnAktionen } from './Automatik'
 import { Diagnose } from './Diagnose'
 import { useEinstellungsdaten, type MarktStand, type Zugang, type ZugangVerlauf } from './einstellungsdaten'
@@ -10,6 +11,7 @@ import { ANKER_KAEUFE } from './Offenes'
 import { KAEUFE_PFAD } from './kaeufeansicht'
 import { Sicherung } from './Sicherung'
 import { Werkzeuge } from './Werkzeuge'
+import { ausZwischenablage, zugangSenden, type Rueckmeldung } from './zugangeintragen'
 import { zugangHaeltWeiter } from './zugangsatz'
 
 /**
@@ -80,8 +82,6 @@ function zustandAus(zugang: Zugang): Zustand {
   return 'ok'
 }
 
-type Rueckmeldung = { art: 'laeuft' | 'gut' | 'schlecht'; text: string } | null
-
 export function ZugangBlock({
   zugang,
   zugaenge,
@@ -94,7 +94,7 @@ export function ZugangBlock({
   neuLaden: () => Promise<void>
 }) {
   const [wartet, setWartet] = useState(false)
-  const [rueck, setRueck] = useState<Rueckmeldung>(null)
+  const [rueck, setRueck] = useState<Rueckmeldung | null>(null)
   const [handfeld, setHandfeld] = useState('')
   const [laeuft, setLaeuft] = useState(false)
 
@@ -102,29 +102,13 @@ export function ZugangBlock({
     async (text: string) => {
       setLaeuft(true)
       setRueck({ art: 'laeuft', text: 'Zugang erkannt – wird bei PlayStation geprüft …' })
-      try {
-        const antwort = await fetch('/api/settings/npsso', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ npsso: text }),
-        })
-        const daten = (await antwort.json()) as { fehler?: string; npssoLaeuftAbUm?: string | null }
-        if (!antwort.ok) {
-          setRueck({ art: 'schlecht', text: daten.fehler ?? 'Der Zugang konnte nicht gespeichert werden.' })
-          return false
-        }
+      const ergebnis = await zugangSenden(text)
+      setRueck(ergebnis)
+      if (ergebnis.art === 'gut') {
         setHandfeld('')
-        setRueck({
-          art: 'gut',
-          text: daten.npssoLaeuftAbUm
-            ? `Zugang geprüft und gespeichert. Gültig bis ${datumMitJahr(daten.npssoLaeuftAbUm)}.`
-            : 'Zugang geprüft und gespeichert.',
-        })
         await neuLaden()
-        return true
-      } finally {
-        setLaeuft(false)
       }
+      setLaeuft(false)
     },
     [neuLaden],
   )
@@ -133,10 +117,8 @@ export function ZugangBlock({
    * Zurück in der Anwendung: nachsehen, ob in der Zwischenablage etwas liegt,
    * das wie ein Zugang aussieht.
    *
-   * Die lose Prüfung hier entscheidet nur, ob es sich lohnt zu fragen – die
-   * verbindliche macht der Worker (`npssoAusText`). Jeder Fehler ist
-   * harmlos: keine Berechtigung, kein Fokus, nichts Passendes drin – dann
-   * bleibt der Weg von Hand.
+   * Geht das Lesen schief – keine Berechtigung, kein Fokus, nichts
+   * Passendes drin –, bleibt der Weg von Hand.
    */
   useEffect(() => {
     if (!wartet) return
@@ -144,22 +126,9 @@ export function ZugangBlock({
       if (document.visibilityState !== 'visible') return
       setWartet(false)
       void (async () => {
-        try {
-          const text = await navigator.clipboard.readText()
-          if (!/(^|[^A-Za-z0-9])[A-Za-z0-9]{64}([^A-Za-z0-9]|$)/.test(text)) {
-            setRueck({
-              art: 'schlecht',
-              text: 'In der Zwischenablage stand kein Zugang. Bist du bei PlayStation angemeldet?',
-            })
-            return
-          }
-          await eintragen(text)
-        } catch {
-          setRueck({
-            art: 'schlecht',
-            text: 'Die Zwischenablage ließ sich nicht lesen. Füge den Text unten von Hand ein.',
-          })
-        }
+        const a = await ausZwischenablage(() => navigator.clipboard.readText())
+        if ('rueck' in a) setRueck(a.rueck)
+        else await eintragen(a.text)
       })()
     }
     document.addEventListener('visibilitychange', zurueck)
@@ -405,6 +374,7 @@ export function Einstellungen() {
       <section>
         <h2 id="verbindungen">Verbindungen</h2>
         <p className="wozu">Woher die Daten kommen – und was dort gerade auf dich wartet.</p>
+        <Ladefehler text={d.ladefehler} />
         <div className="verbindungen">
           <ZugangBlock
             zugang={d.status?.zugang}

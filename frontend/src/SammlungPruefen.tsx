@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { anfrage, fehlersatz } from './api'
 
 /**
  * Sammlung prüfen: alle Zuordnungen als Tabelle, eine Zeile je Release.
@@ -42,6 +43,7 @@ export function SammlungPruefen() {
   const [offset, setOffset] = useState(0)
   const [laeuft, setLaeuft] = useState(false)
   const [meldung, setMeldung] = useState<string | null>(null)
+  const [ladefehler, setLadefehler] = useState<string | null>(null)
   /** releaseId der Zeile, deren Abtrenn-Formular offen ist. */
   const [trenntGerade, setTrenntGerade] = useState<number | null>(null)
   const [neuerTitel, setNeuerTitel] = useState('')
@@ -53,57 +55,56 @@ export function SammlungPruefen() {
       limit: String(SEITE),
       offset: String(offset),
     })
-    const antwort = await fetch(`/api/games/uebersicht?${abfrage}`)
-    if (antwort.ok) setDaten((await antwort.json()) as Antwort)
+    try {
+      setDaten(await anfrage<Antwort>(`/api/games/uebersicht?${abfrage}`))
+      setLadefehler(null)
+    } catch (f) {
+      setLadefehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
+    }
   }, [filter, suche, offset])
 
   useEffect(() => {
     void laden()
   }, [laden])
 
-  async function schluesselNeu() {
+  /** Eine Änderung: erst die Anfrage, dann ihr Satz, dann neu laden. `true`, wenn sie ankam. */
+  async function aendern(tue: () => Promise<string>, ersatz: string): Promise<boolean> {
     setLaeuft(true)
+    setMeldung(null)
     try {
-      const antwort = await fetch('/api/games/schluessel-neu-berechnen', { method: 'POST' })
-      const d = (await antwort.json()) as { geprueft: number; geaendert: number }
-      setMeldung(`${d.geaendert} von ${d.geprueft} Sortierschlüsseln neu berechnet.`)
+      setMeldung(await tue())
       await laden()
+      return true
+    } catch (f) {
+      setMeldung(fehlersatz(f, ersatz))
+      return false
     } finally {
       setLaeuft(false)
     }
   }
 
-  async function umbenennen(spielId: number, titel: string) {
-    setLaeuft(true)
-    try {
-      const antwort = await fetch(`/api/games/${spielId}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ titel }),
-      })
-      setMeldung(antwort.ok ? `Umbenannt: ${titel}` : 'Umbenennen fehlgeschlagen.')
-      await laden()
-    } finally {
-      setLaeuft(false)
-    }
-  }
+  const schluesselNeu = () =>
+    aendern(async () => {
+      const d = await anfrage<{ geprueft: number; geaendert: number }>('/api/games/schluessel-neu-berechnen', { methode: 'POST' })
+      return `${d.geaendert} von ${d.geprueft} Sortierschlüsseln neu berechnet.`
+    }, 'Neu berechnen fehlgeschlagen.')
+
+  const umbenennen = (spielId: number, titel: string) =>
+    aendern(async () => {
+      await anfrage(`/api/games/${spielId}`, { methode: 'PATCH', koerper: { titel } })
+      return `Umbenannt: ${titel}`
+    }, 'Umbenennen fehlgeschlagen.')
 
   async function abtrennen(releaseId: number) {
     if (neuerTitel.trim() === '') return
-    setLaeuft(true)
-    try {
-      const antwort = await fetch(`/api/games/release/${releaseId}/abtrennen`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ titel: neuerTitel }),
-      })
-      setMeldung(antwort.ok ? `Abgetrennt: ${neuerTitel}` : 'Abtrennen fehlgeschlagen.')
-      setTrenntGerade(null)
-      setNeuerTitel('')
-      await laden()
-    } finally {
-      setLaeuft(false)
-    }
+    const geklappt = await aendern(async () => {
+      await anfrage(`/api/games/release/${releaseId}/abtrennen`, { methode: 'POST', koerper: { titel: neuerTitel } })
+      return `Abgetrennt: ${neuerTitel}`
+    }, 'Abtrennen fehlgeschlagen.')
+    // Nach einem Fehler bleibt das Feld offen, mit dem getippten Titel.
+    if (!geklappt) return
+    setTrenntGerade(null)
+    setNeuerTitel('')
   }
 
   function wechsle(neu: Partial<{ filter: Filter; suche: string }>) {
@@ -112,7 +113,9 @@ export function SammlungPruefen() {
     setOffset(0)
   }
 
-  if (!daten) return <section><h2>Sammlung prüfen</h2><p>wird geladen …</p></section>
+  const fehlerzeile = ladefehler && <p role="alert" className="auffaellig">{ladefehler}</p>
+
+  if (!daten) return <section><h2>Sammlung prüfen</h2>{fehlerzeile || <p>wird geladen …</p>}</section>
 
   const bis = Math.min(offset + SEITE, daten.gesamt)
 
@@ -143,7 +146,7 @@ export function SammlungPruefen() {
           Einige Sortierschlüssel stammen aus einer älteren Fassung der Titelnormalisierung.
           Solange sie veraltet sind, findet die automatische Zuordnung beim nächsten Sync
           falsche oder gar keine Kandidaten.{' '}
-          <button type="button" onClick={schluesselNeu} disabled={laeuft}>
+          <button type="button" onClick={() => void schluesselNeu()} disabled={laeuft}>
             Jetzt neu berechnen
           </button>
         </p>
@@ -156,6 +159,7 @@ export function SammlungPruefen() {
             : 'Nichts gefunden.'
           : `${offset + 1}–${bis} von ${daten.gesamt} Releases`}
       </p>
+      {fehlerzeile}
       {meldung && <p role="status">{meldung}</p>}
 
       {daten.gesamt > 0 && (

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Kopfzeile } from './Kopfzeile'
 import { Kennzahlen } from './Kennzahlen'
 import { Neu } from './Neu'
 import { Glocke, Tafel, useOffenePosten, Warnblock } from './Offenes'
+import { useDanebenSchliesst } from './verankertesMenue'
 
 /**
  * Das Dashboard (Stufe 19a, Abschnitt 13).
@@ -29,6 +30,14 @@ export function Start() {
 	const offen = useOffenePosten()
 	const { rot, kenntnis, posten, preise } = offen
 	const [tafel, setTafel] = useState(false)
+	const knopf = useRef<HTMLButtonElement>(null)
+	const tafelRef = useRef<HTMLDivElement>(null)
+
+	// Ein Tipp daneben schliesst die Tafel und tut sonst nichts (Nachtrag
+	// f2m, gemeldet vom Nutzer am 17.12.2026). Knopf und Tafel stehen in
+	// getrennten Elementen und zählen beide als „drinnen": Sonst schlösse der
+	// Tipp auf die Glocke hier, und ihr eigener Klick öffnete sie wieder.
+	useDanebenSchliesst(tafel, [knopf, tafelRef], () => setTafel(false))
 
 	// Die Tafel schwebt über der Seite; Escape schliesst sie, wie jedes andere
 	// Aufgeklappte in der Anwendung (Suche, Filtertafel).
@@ -54,11 +63,12 @@ export function Start() {
 						posten={posten.length}
 						offen={tafel}
 						umschalten={() => setTafel((o) => !o)}
+						knopf={knopf}
 					/>
 				}
 			/>
 			<div className="seite dashboard">
-				{tafel && <Tafel {...offen} />}
+				{tafel && <Tafel {...offen} tafel={tafelRef} />}
 				<Warnblock rot={rot} />
 				<div className="dspalten">
 					<div className="dlinks">

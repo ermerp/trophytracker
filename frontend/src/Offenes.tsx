@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { anfrage, type IgdbStatus, type ImportLauf, type Preisalarm, type ReviewFortschritt } from './api'
 import { ANKER, STORE_NACHTRAGEN_PFAD, einstellungenZiel, warnungsZiel } from './einstellungstexte'
@@ -345,6 +345,7 @@ export function Glocke({
 	posten,
 	offen,
 	umschalten,
+	knopf,
 }: {
 	rot: number
 	preise: number
@@ -352,6 +353,8 @@ export function Glocke({
 	posten: number
 	offen: boolean
 	umschalten: () => void
+	/** Der Knopf, damit ein Tipp auf ihn nicht als „daneben" gilt (`Start.tsx`). */
+	knopf: RefObject<HTMLButtonElement | null>
 }) {
 	// Die Stufen in ihrer Rangfolge, nur die besetzten.
 	const besetzt = (
@@ -385,6 +388,7 @@ export function Glocke({
 	const marke = { rot: 'rot', preisalarm: 'preisalarm', posten: '', kenntnis: 'kenntnis' }
 	return (
 		<button
+			ref={knopf}
 			type="button"
 			className={`ikone ${glocke}`}
 			aria-label={text}
@@ -418,9 +422,18 @@ export function Warnblock({ rot }: { rot: Posten[] }) {
  * ist. Der Preisalarm aus 20g steht als eigene Gruppe zwischen Warnungen und
  * Posten, in seinem eigenen Ton (16.2).
  */
-export function Tafel({ rot, kenntnis, posten, alarmzeilen, quittieren, gesehen, zuruecknehmen }: OffeneDaten) {
+export function Tafel({
+	rot,
+	kenntnis,
+	posten,
+	alarmzeilen,
+	quittieren,
+	gesehen,
+	zuruecknehmen,
+	tafel,
+}: OffeneDaten & { tafel: RefObject<HTMLDivElement | null> }) {
 	return (
-		<div className="tafel glockentafel" role="region" aria-label="Offene Posten">
+		<div ref={tafel} className="tafel glockentafel" role="region" aria-label="Offene Posten">
 			{rot.length > 0 && (
 				<>
 					<div className="tafelname gefahr">Handeln</div>

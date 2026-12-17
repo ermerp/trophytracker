@@ -11,7 +11,7 @@ import { igdbRoutes, unmatchedRoutes } from "./api/igdb";
 import { importRoutes } from "./api/imports";
 import { gapRoutes } from "./api/gaps";
 import { marktRoutes } from "./api/markt";
-import { backlogCandidateRoutes, planRoutes, purchaseCandidateRoutes, upcomingRoutes } from "./api/plans";
+import { backlogCandidateRoutes, planRoutes, upcomingRoutes } from "./api/plans";
 import { kaeufeRoutes } from "./api/kaeufe";
 import { ohneBesitzRoutes, releaseOhneBesitzRoutes } from "./api/ohne-besitz";
 import { psnRoutes } from "./api/psn";
@@ -86,7 +86,6 @@ export function createApp(
 	app.route("/api/ohne-besitz", ohneBesitzRoutes);
 	app.route("/api/plans", planRoutes);
 	app.route("/api/backlog-candidates", backlogCandidateRoutes);
-	app.route("/api/purchase-candidates", purchaseCandidateRoutes);
 	app.route("/api/upcoming", upcomingRoutes);
 	app.route("/api/gaps", gapRoutes);
 	app.route("/api/sync", marktRoutes);

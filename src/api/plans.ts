@@ -4,7 +4,6 @@ import {
 	PLAN_STATUS,
 	type ErscheintBaldZeile,
 	type KandidatZeile,
-	type KaufKandidatZeile,
 	type PlanArt,
 	type PlanFelder,
 	type PlanHerkunft,
@@ -25,8 +24,7 @@ import { liesJson } from "./validierung";
  * Stufe 10 bedient die Wunschliste, Stufe 12 To-Do und Backlog, Stufe 15 die
  * Kaufliste; die Routen kennen alle vier Arten. PUT /reorder setzt die
  * manuelle Reihenfolge der To-Do-Liste, GET /api/backlog-candidates liest
- * v_backlog_kandidaten, GET /api/purchase-candidates v_kaufkandidaten und
- * GET /api/upcoming v_erscheint_bald.
+ * v_backlog_kandidaten, GET /api/upcoming v_erscheint_bald.
  *
  * Kaufliste (Entscheidungen des Nutzers vom 16.09.2026): Ein Wunsch kommt als
  * Kopie auf die Kaufliste (neuer Eintrag, origin 'wunsch'), und ein
@@ -191,29 +189,6 @@ export function storeAntwort(z: {
 		// Der Link fuehrt zur Fassung, deren Preis dasteht - bei einer
 		// hoeheren (20j-d) also dorthin, nicht zur eigenen.
 		produktId: z.store_hoeher_id ?? z.psn_product_id,
-	};
-}
-
-export function kaufKandidatAntwort(k: KaufKandidatZeile) {
-	return {
-		quelle: k.quelle,
-		planId: k.plan_id,
-		releaseId: k.release_id,
-		spielId: k.game_id,
-		titel: k.title,
-		plattform: k.platform,
-		bild: k.cover_url,
-		kritik: k.critic_score,
-		spieler: k.user_score,
-		favorit: k.is_favorite === 1,
-		/** null heisst unbekannt - nie 0 (Darstellungsregel, Abschnitt 13). */
-		besterGebrauchtpreisCents: k.bester_gebrauchtpreis_cents,
-		gebrauchtpreisAnbieter: k.gebrauchtpreis_anbieter,
-		gebrauchtpreisUrl: k.gebrauchtpreis_url,
-		/** eBays Angebotskennung (Stufe 20h); null heisst: nicht verwerfbar. */
-		gebrauchtpreisItemId: k.gebrauchtpreis_item_id,
-		/** Wie viele Angebote hier verworfen sind - 0 heisst: nichts zurueckzunehmen. */
-		gebrauchtpreisVerworfen: k.gebrauchtpreis_verworfen,
 	};
 }
 
@@ -565,17 +540,6 @@ export const backlogCandidateRoutes = new Hono<AppEnv>().get("/", async (c) => {
 	const kandidaten = (await c.var.repos.plan.backlogKandidaten()).map(kandidatAntwort);
 	const abgelehnt = await c.var.repos.plan.abgelehnteKandidaten();
 	return c.json({ anzahl: kandidaten.length, abgelehnt, kandidaten });
-});
-
-/**
- * Use Case 6: Kandidaten fuer die Kaufliste (Abschnitt 11, Migration 0018) -
- * belegte Luecken ohne Kaufeintrag und offene Wuensche, die noch nicht
- * kopiert wurden; Angekuendigte fehlen (8.4).
- */
-export const purchaseCandidateRoutes = new Hono<AppEnv>().get("/", async (c) => {
-	const kandidaten = (await c.var.repos.plan.kaufKandidaten()).map(kaufKandidatAntwort);
-	const luecken = kandidaten.filter((k) => k.quelle === "luecke").length;
-	return c.json({ anzahl: kandidaten.length, luecken, wuensche: kandidaten.length - luecken, kandidaten });
 });
 
 /** Use Case 11: vorgemerkte Titel, die noch erscheinen (v_erscheint_bald). */

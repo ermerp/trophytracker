@@ -10,7 +10,7 @@
 | 4 | Wunschliste | `plan_entry` mit `kind = 'wunsch'` |
 | 5a | To-Do: was spiele ich als nächstes (kurz, geordnet) | `plan_entry` mit `kind = 'todo'` |
 | 5b | Backlog / Pile of Shame: irgendwann mal | `plan_entry` mit `kind = 'backlog'` |
-| 6 | Kaufliste aus Lücken und Wunschliste | `plan_entry` mit `kind = 'kauf'`, gespeist aus `v_kaufkandidaten` |
+| 6 | Kaufliste aus Lücken und Wunschliste | `plan_entry` mit `kind = 'kauf'`, übernommen in der Lücken- und der Wunschzeile (13.1) |
 | 7 | Preise: PSN Store für digital, Gebrauchtmarkt für physisch | `price_snapshot.channel`, `market_offer` |
 | 8 | Prüfliste: Trophäen-Bestand durchgehen, erstmalig und bei Änderungen | `review_queue` |
 | 9 | Wunschlisten aus Textdateien importieren | Import-Ansicht, `plan_entry.origin = 'import'` |

@@ -4,13 +4,13 @@ import { stateNachFilter } from './filterverlauf'
 import { STATUSTEXT, anfrage, marktBefund, type DiscFassung, type PlayStatus } from './api'
 import { Sortierleiste, type Richtung } from './Sortierung'
 import { LUECKEN_NATUERLICH, LUECKEN_SORTIERUNG, lueckenVergleich, type LueckenSortierung } from './vergleich'
-import { PREIS_FILTER_TEXT, lueckeMenue, lueckenSortierwert, nachBefund, preisFilterAusParam, type MenueAktion } from './preisliste'
-import { Reiter } from './Absichten'
+import { PREIS_FILTER_TEXT, discFassungZurueck, erledigteListe, lueckeMenue, lueckenSortierwert, nachBefund, preisFilterAusParam, type MenueAktion } from './preisliste'
+import { Ladefehler, Reiter } from './Absichten'
 import { Chips, type ChipGruppe } from './Chips'
 import { Kopfzeile } from './Kopfzeile'
 import { Zeichen } from './Symbole'
 import { Cover, PlattformChip, zustandsFarbe } from './SpielTeile'
-import { Gebraucht, PreisZeile, RueckwegZeile, SortierwertText, Spaltenkopf, besitzErfassen, gebrauchtangebotVerwerfen, useRueckweg, type RueckwegZustand } from './PreisZeile'
+import { Gebraucht, MeldeLeiste, PreisZeile, SortierwertText, Spaltenkopf, Wagenzeichen, besitzErfassen, gebrauchtangebotVerwerfen, useRueckweg, type RueckwegZustand } from './PreisZeile'
 import { WUNSCH_REITER } from './Wunschliste'
 import { hinweisdateiTeilen } from './hinweisdatei'
 
@@ -37,10 +37,9 @@ import { hinweisdateiTeilen } from './hinweisdatei'
  * - **Zeilen wie Wunsch- und Kaufliste**, mit „auf die Kaufliste" als
  *   Hauptaktion. Bis hierher übernahm erst die Kaufliste die Lücken aus
  *   ihrem Kandidatenblock; jetzt geschieht es dort, wo die Lücke steht.
- * - **Ob eine Lücke schon auf der Kaufliste steht, weiß die Ansicht nicht:**
- *   `/api/gaps` nennt nur den verworfenen Kaufeintrag. Der Knopf bleibt
- *   deshalb stehen, und ein zweites Übernehmen beantwortet der Worker mit 409
- *   – die Meldung steht dann oben.
+ * - **Was schon auf der Kaufliste steht, trägt den Wagen** (Nachtrag f2m,
+ *   `aufKaufliste`), in beiden Umschaltern; „auf die Kaufliste" und „physisch
+ *   nicht gewünscht" entfallen dort (`lueckeMenue`).
  *
  * Der Gebrauchtpreis ist eine Forderung eines Anbieters, kein Wert. Die eBay-
  * Zahl bei „Disc unklar" sagt, wie viele Fälle eBay in der Plattform-
@@ -73,6 +72,8 @@ type Luecke = {
   marktRohangebote: number | null
   verworfen: boolean
   planId: number | null
+  /** Offener Kaufeintrag (Nachtrag f2m); fehlt in einer Antwort, die noch aus dem Offline-Cache davor stammt. */
+  aufKaufliste?: number | null
   /** Der jüngste Recherche-Hinweis (f1r), nur bei unbekannter Disc-Fassung; null heißt: keiner eingelesen. */
   hinweis: Hinweis | null
 }
@@ -109,6 +110,9 @@ const LUECKEN_CHIPS_BELEGT: readonly ChipGruppe[] = [
   { param: 'preis', titel: 'Auswahl', mehrfach: true, werte: [['gebraucht', PREIS_FILTER_TEXT.gebraucht]] },
 ]
 
+/** Ob die Lücke auf der Kaufliste steht; ein fehlendes Feld heißt „nicht bekannt" und zeigt nichts. */
+const aufListe = (l: Luecke) => (l.aufKaufliste ?? null) !== null
+
 type Antwort = { anzahl: number; verworfen: number; unbekannt: number; mitHinweis: number; luecken: Luecke[]; moeglich: Luecke[] }
 
 export function Luecken() {
@@ -127,6 +131,7 @@ export function Luecken() {
   // Umschalter zählen dann nur Treffer, wie Wunsch- und Kaufliste.
   const suche = (params.get('suche') ?? '').trim()
   const [daten, setDaten] = useState<Antwort | null>(null)
+  const [ladefehler, setLadefehler] = useState<string | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
 
   const laden = useCallback(async () => {
@@ -135,8 +140,9 @@ export function Luecken() {
       if (mitVerworfenen) abfrage.set('verworfene', '1')
       if (suche) abfrage.set('suche', suche)
       setDaten(await anfrage<Antwort>(`/api/gaps?${abfrage}`))
+      setLadefehler(null)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setLadefehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
     }
   }, [mitVerworfenen, suche])
 
@@ -157,10 +163,16 @@ export function Luecken() {
   /** Die Disc-Frage unter „Disc unklar"; Rückgängig setzt sie auf „unbekannt" zurück. */
   const discSetzen = (l: Luecke, fassung: DiscFassung) =>
     weg.tue(async () => {
-      await anfrage(`/api/releases/${l.releaseId}`, { methode: 'PATCH', koerper: { discFassung: fassung } })
+      const a = await anfrage<{ absichtenErledigt?: Array<{ id: number; art: string }> }>(`/api/releases/${l.releaseId}`, {
+        methode: 'PATCH',
+        koerper: { discFassung: fassung },
+      })
+      const erledigt = a.absichtenErledigt ?? []
       return {
-        text: `„${l.titel}": Disc-Fassung auf „${fassung}" gesetzt.`,
-        schritte: [{ methode: 'PATCH', pfad: `/api/releases/${l.releaseId}`, koerper: { discFassung: 'unbekannt' } }],
+        text: `„${l.titel}": Disc-Fassung auf „${fassung}" gesetzt${
+          erledigt.length > 0 ? `, von der ${erledigteListe(erledigt.map((x) => x.art))} erledigt` : ''
+        }.`,
+        schritte: discFassungZurueck(l.releaseId, erledigt),
       }
     })
 
@@ -280,8 +292,7 @@ export function Luecken() {
           </div>
         )}
 
-        {meldung && <p role="alert" className="auffaellig">{meldung}</p>}
-        <RueckwegZeile weg={weg} />
+        <Ladefehler text={ladefehler} />
 
         {!daten ? (
           <p className="ruhig">wird geladen …</p>
@@ -324,6 +335,8 @@ export function Luecken() {
             </ul>
           </>
         )}
+
+        <MeldeLeiste weg={weg} fehler={meldung} setFehler={setMeldung} />
       </div>
     </>
   )
@@ -367,6 +380,7 @@ function LueckeZeile({
   ]
   if (l.eigenerStatus) meta.push(STATUSTEXT[l.eigenerStatus])
   if (w) meta.push(<SortierwertText w={w} />)
+  if (aufListe(l)) meta.push(<Wagenzeichen />)
   if (l.verworfen) meta.push('verworfen')
 
   function aktion(a: MenueAktion) {
@@ -415,6 +429,7 @@ function LueckeZeile({
       preise={<Gebraucht cents={l.besterGebrauchtpreisCents} anbieter={l.gebrauchtpreisAnbieter} url={l.gebrauchtpreisUrl} />}
       menue={lueckeMenue({
         verworfen: l.verworfen,
+        aufKaufliste: l.aufKaufliste,
         angebotItemId: l.besterGebrauchtpreisCents === null ? null : l.gebrauchtpreisItemId,
         angebotVerworfen: l.gebrauchtpreisVerworfen,
       })}
@@ -443,6 +458,11 @@ function FrageZeile({ l, children }: { l: Luecke; children: ReactNode }) {
           <span>
             <PlattformChip plattform={l.plattform} />
           </span>
+          {aufListe(l) && (
+            <span>
+              <Wagenzeichen />
+            </span>
+          )}
           {l.verworfen && <span>verworfen</span>}
         </span>
         {befund && <span className="preisbefund">{befund}</span>}

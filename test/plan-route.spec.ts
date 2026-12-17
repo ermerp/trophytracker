@@ -826,8 +826,6 @@ describe("Kaufliste (Stufe 15)", () => {
 		const liste = await hole(a, "/api/plans?kind=wunsch");
 		expect(liste.eintraege).toHaveLength(1);
 		expect(liste.eintraege[0]).toMatchObject({ id: w.id, status: "offen", aufKaufliste: k.id });
-		// Der Wunsch ist kein Kandidat mehr, die Kopie liegt schon dort.
-		expect(await hole(a, "/api/purchase-candidates")).toMatchObject({ anzahl: 0, wuensche: 0 });
 	});
 
 	it("Kauf erledigt erledigt den offenen Wunsch am Release und am Spiel mit; verworfen nicht", async () => {
@@ -864,37 +862,6 @@ describe("Kaufliste (Stufe 15)", () => {
 		await repos().plan.anlegen("wunsch", { gameId: 1 }, "import");
 		const liste = await hole(app(), "/api/plans?kind=wunsch&sort=angelegt");
 		expect(liste.eintraege.map((e: { imBesitz: boolean }) => e.imBesitz)).toEqual([false, true]);
-	});
-
-	it("GET /api/purchase-candidates liefert Luecken und Wuensche mit Zaehlern; Angekuendigte fehlen", async () => {
-		const [ps4] = await spiel(1, "Persona 5", ["PS4"], { cover_url: "p5.jpg", critic_score: 93, user_score: 89 });
-		await env.DB.prepare("UPDATE release SET physical_release_status = 'ja' WHERE id = ?").bind(ps4).run();
-		await env.DB.prepare(
-			"INSERT INTO trophy_progress (np_communication_id, np_service_name, title_name, platform, progress_pct, synced_at, release_id) " +
-				"VALUES ('NPWR1', 'trophy', 'x', 'PS4', 40, '2026-01-01', ?)",
-		).bind(ps4).run();
-		await spiel(2, "Bald", [], { release_status: "angekuendigt", release_date: "2099-01-01" });
-		await spiel(3, "Wunsch", []);
-		const r = repos().plan;
-		await r.anlegen("wunsch", { gameId: 2 }, "manuell");
-		const w = await r.anlegen("wunsch", { gameId: 3 }, "manuell", { isFavorite: true });
-
-		const a = app();
-		expect(await hole(a, "/api/purchase-candidates")).toEqual({
-			anzahl: 2,
-			luecken: 1,
-			wuensche: 1,
-			kandidaten: [
-				{ quelle: "luecke", planId: null, releaseId: ps4, spielId: 1, titel: "Persona 5", plattform: "PS4", bild: "p5.jpg", kritik: 93, spieler: 89, favorit: false, besterGebrauchtpreisCents: null, gebrauchtpreisAnbieter: null, gebrauchtpreisUrl: null, gebrauchtpreisItemId: null, gebrauchtpreisVerworfen: 0 },
-				{ quelle: "wunsch", planId: w, releaseId: null, spielId: 3, titel: "Wunsch", plattform: null, bild: null, kritik: null, spieler: null, favorit: true, besterGebrauchtpreisCents: null, gebrauchtpreisAnbieter: null, gebrauchtpreisUrl: null, gebrauchtpreisItemId: null, gebrauchtpreisVerworfen: 0 },
-			],
-		});
-
-		// Luecke uebernehmen: kein Kandidat mehr, Eintrag mit Herkunft luecke.
-		await sende(a, "POST", "/api/plans", { art: "kauf", releaseId: ps4, herkunft: "luecke" });
-		expect(await hole(a, "/api/purchase-candidates")).toMatchObject({ anzahl: 1, luecken: 0, wuensche: 1 });
-		const kauf = await hole(a, "/api/plans?kind=kauf");
-		expect(kauf.eintraege[0]).toMatchObject({ titel: "Persona 5", herkunft: "luecke" });
 	});
 
 	it("GET /api/upcoming nennt vorgemerkte, noch nicht erschienene Titel mit Datum zuerst", async () => {

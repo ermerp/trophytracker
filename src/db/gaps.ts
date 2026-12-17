@@ -26,6 +26,8 @@ export type LueckeZeile = {
 	eigener_status: string | null;
 	verworfen: number;
 	plan_id: number | null;
+	/** Offener Kaufeintrag am Release (Nachtrag f2m); null, wenn keiner. */
+	kauf_id: number | null;
 	bester_gebrauchtpreis_cents: number | null;
 	/** Wer das Angebot stellt - 'rebuy', 'medimops' oder 'eBay' (Stufe 20). */
 	gebrauchtpreis_anbieter: string | null;
@@ -73,6 +75,34 @@ export const HINWEIS_JOIN = `LEFT JOIN disc_hinweis h ON l.disc_fassung = 'unbek
 				                        ORDER BY h2.einlesung DESC LIMIT 1)`;
 
 /**
+ * Der offene Kaufeintrag je Zeile (Nachtrag f2m) - die Ansicht zeigt damit,
+ * was schon auf der Kaufliste steht. Ein Lookup ueber idx_plan_release. Das
+ * unaere + an kind und status ist zwingend: Ohne es nimmt D1 in der
+ * Produktion idx_plan_offen (EXPLAIN QUERY PLAN vom 17.12.2026) und liest je
+ * Luecke alle offenen Kaeufe. Exportiert fuer den Plan-Test, keine Abschrift.
+ */
+export const OFFENER_KAUF =
+	"(SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id " +
+	"AND +pe.kind = 'kauf' AND +pe.status = 'offen' ORDER BY pe.id LIMIT 1)";
+
+/** Die Lueckenliste; exportiert, damit der Plan-Test sie selbst nimmt. */
+export const LUECKEN_AUSWAHL = `SELECT l.game_id, l.title, l.cover_url, l.release_id, l.platform,
+	        l.disc_fassung, l.disc_quelle, l.progress_pct, l.hat_platin,
+	        l.eigener_status, l.verworfen, l.bester_gebrauchtpreis_cents,
+	        l.gebrauchtpreis_anbieter, l.gebrauchtpreis_url, l.gebrauchtpreis_item_id,
+	        l.gebrauchtpreis_verworfen, l.markt_geprueft_am, l.markt_rohangebote,
+	        g.critic_score, g.user_score, g.release_date,
+	        h.tendenz AS hinweis_tendenz, h.grund AS hinweis_grund,
+	        h.quelle AS hinweis_quelle, h.sonderfall AS hinweis_sonderfall,
+	        (SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id
+	           AND pe.kind = 'kauf' AND pe.status = 'verworfen' ORDER BY pe.id LIMIT 1) AS plan_id,
+	        ${OFFENER_KAUF} AS kauf_id
+	 FROM v_luecken l
+	 JOIN game g ON g.id = l.game_id
+	 ${HINWEIS_JOIN}
+	 ORDER BY l.title, l.platform`;
+
+/**
  * Ein Hinweis wird nur geschrieben, wenn es das Release gibt und seine
  * Disc-Fassung `unbekannt` ist - Bedingung und Schreiben in EINER Anweisung,
  * damit `meta.changes` je Hinweis sagt, ob er steht.
@@ -84,24 +114,7 @@ export class GapsRepository {
 	constructor(private readonly db: D1Database) {}
 
 	async liste(): Promise<LueckeZeile[]> {
-		const { results } = await this.db
-			.prepare(
-				`SELECT l.game_id, l.title, l.cover_url, l.release_id, l.platform,
-				        l.disc_fassung, l.disc_quelle, l.progress_pct, l.hat_platin,
-				        l.eigener_status, l.verworfen, l.bester_gebrauchtpreis_cents,
-				        l.gebrauchtpreis_anbieter, l.gebrauchtpreis_url, l.gebrauchtpreis_item_id,
-				        l.gebrauchtpreis_verworfen, l.markt_geprueft_am, l.markt_rohangebote,
-				        g.critic_score, g.user_score, g.release_date,
-				        h.tendenz AS hinweis_tendenz, h.grund AS hinweis_grund,
-				        h.quelle AS hinweis_quelle, h.sonderfall AS hinweis_sonderfall,
-				        (SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id
-				           AND pe.kind = 'kauf' AND pe.status = 'verworfen' ORDER BY pe.id LIMIT 1) AS plan_id
-				 FROM v_luecken l
-				 JOIN game g ON g.id = l.game_id
-				 ${HINWEIS_JOIN}
-				 ORDER BY l.title, l.platform`,
-			)
-			.all<LueckeZeile>();
+		const { results } = await this.db.prepare(LUECKEN_AUSWAHL).all<LueckeZeile>();
 		return results;
 	}
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { anfrage, type IgdbStatus } from './api'
+import { anfrage, fehlersatz, type IgdbStatus } from './api'
 import type { OffeneKaeufe } from './Offenes'
 
 /**
@@ -97,6 +97,8 @@ export type Sicherungsstand = {
 
 export type Einstellungsdaten = {
   status: StatusAntwort | null
+  /** Warum `status` fehlt (Nachtrag f2m); `null`, sobald ein Stand da ist – auch einer aus dem Offline-Cache. */
+  ladefehler: string | null
   trophaeen: TrophaeenStand | null
   markt: MarktStand | null
   store: StoreStand | null
@@ -117,7 +119,11 @@ export type Einstellungsdaten = {
   setTrophaeen: Dispatch<SetStateAction<TrophaeenStand | null>>
 }
 
-/** Eine Anfrage, deren Fehler still bleibt: Was sich nicht laden lässt, fehlt – der Rest steht. */
+/**
+ * Eine Anfrage, deren Fehler still bleibt: Was sich nicht laden lässt, fehlt –
+ * der Rest steht. Ausgenommen ist `/api/sync/status`: An ihm hängen Zugang und
+ * Automatik, und ohne Satz stünde dort endlos „wird geladen …".
+ */
 const still = async <T>(pfad: string, setzen: (wert: T) => void) => {
   try {
     setzen(await anfrage<T>(pfad))
@@ -128,6 +134,7 @@ const still = async <T>(pfad: string, setzen: (wert: T) => void) => {
 
 export function useEinstellungsdaten(): Einstellungsdaten {
   const [status, setStatus] = useState<StatusAntwort | null>(null)
+  const [ladefehler, setLadefehler] = useState<string | null>(null)
   const [trophaeen, setTrophaeen] = useState<TrophaeenStand | null>(null)
   const [markt, setMarkt] = useState<MarktStand | null>(null)
   const [store, setStore] = useState<StoreStand | null>(null)
@@ -138,7 +145,14 @@ export function useEinstellungsdaten(): Einstellungsdaten {
   const [sicherung, setSicherung] = useState<Sicherungsstand | null>(null)
   const [bereit, setBereit] = useState(false)
 
-  const statusLaden = useCallback(() => still<StatusAntwort>('/api/sync/status', setStatus), [])
+  const statusLaden = useCallback(async () => {
+    try {
+      setStatus(await anfrage<StatusAntwort>('/api/sync/status'))
+      setLadefehler(null)
+    } catch (f) {
+      setLadefehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
+    }
+  }, [])
   const trophaeenLaden = useCallback(() => still<TrophaeenStand>('/api/sync/trophaeen', setTrophaeen), [])
   const storeLaden = useCallback(async () => {
     await Promise.all([
@@ -164,6 +178,7 @@ export function useEinstellungsdaten(): Einstellungsdaten {
 
   return {
     status,
+    ladefehler: status === null ? ladefehler : null,
     trophaeen,
     markt,
     store,

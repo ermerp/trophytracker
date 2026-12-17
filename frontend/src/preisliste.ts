@@ -235,24 +235,35 @@ export function planMenue(e: PlanMenueFelder): MenueEintrag[] {
   ])
 }
 
-export type LueckeMenueFelder = { verworfen: boolean; angebotItemId: string | null; angebotVerworfen: number }
+export type LueckeMenueFelder = {
+  verworfen: boolean
+  /** Offener Kaufeintrag am Release (Nachtrag f2m); fehlt das Feld (Offline-Cache von vorher), gilt „keiner bekannt". */
+  aufKaufliste?: number | null
+  angebotItemId: string | null
+  angebotVerworfen: number
+}
 
 /**
  * Das Menü einer belegten Lücke: auf die Kaufliste, Disc erfassen, physisch
  * nicht gewünscht, Gebrauchtangebot. Eine verworfene Lücke kennt nur den
  * Weg zurück. Entfernen gibt es nicht – eine Lücke ist eine Tatsache, keine
  * Absicht (5.3).
+ *
+ * Steht sie schon auf der Kaufliste (Nachtrag f2m), entfallen „auf die
+ * Kaufliste" und „physisch nicht gewünscht": Beides beantwortete der Worker
+ * mit 409, und das zweite widerspräche dem offenen Kauf.
  */
 export function lueckeMenue(l: LueckeMenueFelder): MenueEintrag[] {
   if (l.verworfen) {
     return hauptNurAmHandy([{ aktion: 'wiederZeigen', text: 'Wieder als Lücke zeigen', zeichen: 'luecke', haupt: { knopf: 'wieder als Lücke zeigen' } }])
   }
+  const aufListe = (l.aufKaufliste ?? null) !== null
   return gruppiert([
     [
-      { aktion: 'aufKaufliste', text: 'Auf die Kaufliste', zeichen: 'wagen', haupt: { knopf: 'auf die Kaufliste' } },
+      !aufListe && { aktion: 'aufKaufliste', text: 'Auf die Kaufliste', zeichen: 'wagen', haupt: { knopf: 'auf die Kaufliste' } },
       { aktion: 'disc', text: 'Disc erfassen', zeichen: 'disc' },
     ],
-    [{ aktion: 'nichtGewuenscht', text: 'Physisch nicht gewünscht', zeichen: 'kreuz' }, ...angebotEintraege(l.angebotItemId, l.angebotVerworfen)],
+    [!aufListe && { aktion: 'nichtGewuenscht', text: 'Physisch nicht gewünscht', zeichen: 'kreuz' }, ...angebotEintraege(l.angebotItemId, l.angebotVerworfen)],
   ])
 }
 
@@ -298,6 +309,37 @@ export function erfassenZurueck(e: Erfasst): Schritt[] {
     schritte.push({ methode: 'PATCH', pfad: `/api/releases/${e.releaseId}`, koerper: { discFassung: 'unbekannt' } })
   }
   return schritte
+}
+
+/**
+ * Der Rückweg nach „gibt es nicht" unter „Disc unklar": Wird die Disc-Fassung
+ * „nein", erledigt der Worker Kauf und Wunsch, die ein Kauf oder gespieltes
+ * PS Plus erfüllt (f1p). Wie in `erfassenZurueck` gehen zuerst die Einträge
+ * wieder auf, dann die Disc-Fassung zurück.
+ */
+export function discFassungZurueck(releaseId: number, absichtenErledigt: ReadonlyArray<{ id: number }>): Schritt[] {
+  return [
+    ...absichtenErledigt.map((a): Schritt => ({ methode: 'PATCH', pfad: `/api/plans/${a.id}`, koerper: { status: 'offen' } })),
+    { methode: 'PATCH', pfad: `/api/releases/${releaseId}`, koerper: { discFassung: 'unbekannt' } },
+  ]
+}
+
+/**
+ * Was die Meldeleiste zeigt (Nachtrag f2m) – immer nur eines. Ein Fehler geht
+ * vor: Er ist das Ergebnis der letzten Aktion.
+ */
+export type Leistenmeldung = { art: 'fehler' | 'stand'; text: string; zurueck: 'rueckweg' | 'eben' | null }
+
+export function leistenmeldung(m: {
+  fehler: string | null
+  rueckweg: { text: string; schritte: readonly unknown[] } | null
+  eben: string | null
+}): Leistenmeldung | null {
+  if (m.fehler) return { art: 'fehler', text: m.fehler, zurueck: null }
+  // Ohne Schritte ist es eine Folgemeldung: Es gibt nichts zurückzunehmen.
+  if (m.rueckweg) return { art: 'stand', text: m.rueckweg.text, zurueck: m.rueckweg.schritte.length > 0 ? 'rueckweg' : null }
+  if (m.eben) return { art: 'stand', text: m.eben, zurueck: 'eben' }
+  return null
 }
 
 /** Was `POST /api/sync/markt/verwerfen` und die Rücknahme antworten; `meldung` heißt: eBay gab keinen neuen Preis. */
