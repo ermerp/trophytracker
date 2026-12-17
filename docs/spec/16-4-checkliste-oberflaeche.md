@@ -53,8 +53,8 @@ Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-c
 | **f2j** Menüs und verdeckte Knöpfe | B3, B9, B10, B22 („Verwerfen“), B24 | Platz unter der letzten Zeile, Menü ins Bild scrollen, Gebrauchtangebot direkt verwerfen |
 | **f2k** To-Do und Backlog | B14, B25 (erledigt B8) | Sanduhr, neues Zeichen für „auf To-Do“, kein „entfernen“ an offenen Einträgen |
 
-**Offen aus dem Bau:**
+**Nach dem Bau am Gerät geprüft:**
 - Am Gerät des Nutzers gesehen am 17.12.2026: das Spieldetail (f2l) online und offline. Der Offline-Balken wirkt dort über dem Hintergrundbild deplatziert – **so lassen** (Entscheidung vom 17.12.2026, die App wird fast nie offline genutzt).
-- Nicht geprüft: ein Kaltstart der App ohne Netz in der Produktion.
+- Vom Nutzer am Gerät bestätigt am 17.12.2026: Die App startet im Flugmodus und wechselt von selbst in den Online-Stand, sobald er aus ist.
 
 **Danach** der Prototyp zum Sortierwert der Sammlung; die [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) ist gebaut (f2l).
