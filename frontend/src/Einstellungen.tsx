@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { alsDatum, datumMitJahr } from './api'
+import { Ladefehler } from './Absichten'
 import { Automatik, usePsnAktionen } from './Automatik'
 import { Diagnose } from './Diagnose'
 import { useEinstellungsdaten, type MarktStand, type Zugang, type ZugangVerlauf } from './einstellungsdaten'
@@ -373,6 +374,7 @@ export function Einstellungen() {
       <section>
         <h2 id="verbindungen">Verbindungen</h2>
         <p className="wozu">Woher die Daten kommen – und was dort gerade auf dich wartet.</p>
+        <Ladefehler text={d.ladefehler} />
         <div className="verbindungen">
           <ZugangBlock
             zugang={d.status?.zugang}
