@@ -4,11 +4,13 @@ import {
 	angebotVerwerfen,
 	angebotZuruecknehmen,
 	digitalVorgesehen,
+	discFassungZurueck,
 	discFassungMeldung,
 	eintraegeText,
 	erfassenZurueck,
 	erfasstText,
 	erledigteListe,
+	leistenmeldung,
 	lueckeMenue,
 	lueckenSortierwert,
 	menueNurHandy,
@@ -217,6 +219,21 @@ describe("lueckeMenue", () => {
 		expect(m.some((e) => e.aktion === "entfernen")).toBe(false);
 	});
 
+	it("laesst bei offenem Kauf weg, was der Worker mit 409 abwiese (Nachtrag f2m)", () => {
+		const m = lueckeMenue({ verworfen: false, aufKaufliste: 12, angebotItemId: "v1|9|0", angebotVerworfen: 0 });
+		expect(m.map((e) => e.aktion)).toEqual(["disc", "angebot"]);
+		// Ohne Hauptaktion steht am Desktop kein Knopf - alles bleibt im Menue.
+		expect(m.some((e) => e.haupt || e.nurHandy)).toBe(false);
+		expect(menueNurHandy(m)).toBe(false);
+	});
+
+	it("verhaelt sich ohne das Feld wie ohne Kaufeintrag - Antwort aus dem Offline-Cache", () => {
+		const felder = { verworfen: false, angebotItemId: null, angebotVerworfen: 0 };
+		const ohneFeld = lueckeMenue(felder);
+		expect(ohneFeld.map((e) => e.aktion)).toEqual(["aufKaufliste", "disc", "nichtGewuenscht"]);
+		expect(lueckeMenue({ ...felder, aufKaufliste: null })).toEqual(ohneFeld);
+	});
+
 	it("laesst das Angebot ohne Angebot weg", () => {
 		expect(lueckeMenue({ verworfen: false, angebotItemId: null, angebotVerworfen: 0 }).map((e) => e.aktion)).toEqual([
 			"aufKaufliste",
@@ -240,6 +257,35 @@ describe("lueckeMenue", () => {
 		}
 		expect(menueNurHandy(planMenue(plan({ aufKaufliste: 12 })))).toBe(false);
 		expect(menueNurHandy([])).toBe(false);
+	});
+});
+
+describe("leistenmeldung (Nachtrag f2m)", () => {
+	const rueckweg = { text: "Disc erfasst.", schritte: [{}] };
+
+	it("zeigt nichts, wenn nichts geschehen ist", () => {
+		expect(leistenmeldung({ fehler: null, rueckweg: null, eben: null })).toBeNull();
+	});
+
+	it("zeigt immer nur eines, der Fehler zuerst und ohne Rueckgaengig", () => {
+		expect(leistenmeldung({ fehler: "Keine Verbindung", rueckweg, eben: "gesetzt" })).toEqual({ art: "fehler", text: "Keine Verbindung", zurueck: null });
+		expect(leistenmeldung({ fehler: null, rueckweg, eben: "gesetzt" })).toEqual({ art: "stand", text: "Disc erfasst.", zurueck: "rueckweg" });
+		expect(leistenmeldung({ fehler: null, rueckweg: null, eben: "gesetzt" })).toEqual({ art: "stand", text: "gesetzt", zurueck: "eben" });
+	});
+
+	it("bietet an einer Folgemeldung ohne Schritte kein Rueckgaengig an", () => {
+		expect(leistenmeldung({ fehler: null, rueckweg: { text: "Rückgängig gemacht.", schritte: [] }, eben: null })?.zurueck).toBeNull();
+	});
+});
+
+describe("discFassungZurueck (Nachtrag f2m)", () => {
+	it("oeffnet erst, was der Worker erledigt hat, und setzt dann die Disc-Fassung zurueck", () => {
+		expect(discFassungZurueck(7, [{ id: 3 }, { id: 4 }])).toEqual([
+			{ methode: "PATCH", pfad: "/api/plans/3", koerper: { status: "offen" } },
+			{ methode: "PATCH", pfad: "/api/plans/4", koerper: { status: "offen" } },
+			{ methode: "PATCH", pfad: "/api/releases/7", koerper: { discFassung: "unbekannt" } },
+		]);
+		expect(discFassungZurueck(7, [])).toHaveLength(1);
 	});
 });
 

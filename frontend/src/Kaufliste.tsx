@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ErscheintBaldLink, Meldungen, PREISLISTE_CHIPS, Reiter, SORTIERBAR, SORTIER_NATUERLICH, type ListenSortierung, usePlanListe } from './Absichten'
+import { ErscheintBaldLink, Ladefehler, PREISLISTE_CHIPS, Reiter, SORTIERBAR, SORTIER_NATUERLICH, type ListenSortierung, usePlanListe } from './Absichten'
 import { Chips } from './Chips'
 import { Sortierleiste } from './Sortierung'
 import { Kopfzeile } from './Kopfzeile'
 import { eintraegeText, passtZuPreis } from './preisliste'
-import { KopfSatz, PlanPreisZeile, RueckwegZeile, Spaltenkopf, useRueckweg } from './PreisZeile'
+import { KopfSatz, PlanMeldeLeiste, PlanPreisZeile, Spaltenkopf, useRueckweg } from './PreisZeile'
 import { WUNSCH_REITER } from './Wunschliste'
 
 /**
@@ -19,8 +19,6 @@ import { WUNSCH_REITER } from './Wunschliste'
  *   gibt es nicht mehr.
  * - **Keine Kandidatenblöcke mehr.** Übernommen wird dort, wo die Kandidaten
  *   stehen – in den Reitern Lücken und Wunschliste, mit „auf die Kaufliste".
- *   Die Route `/api/purchase-candidates` bleibt im Worker; diese Ansicht ruft
- *   sie nicht mehr ab.
  *
  * Gebrauchtpreise sind eine Forderung eines Anbieters, kein Wert; ohne
  * Angebot steht „unbekannt", nie „0".
@@ -50,8 +48,7 @@ export function Kaufliste() {
       />
 
       <div className="seite">
-        <Meldungen liste={liste} />
-        <RueckwegZeile weg={weg} />
+        <Ladefehler text={liste.ladefehler} />
 
         {!sichtbar ? (
           <p className="ruhig">wird geladen …</p>
@@ -72,12 +69,13 @@ export function Kaufliste() {
           </>
         )}
 
-        {/* Ohne Zahlen: Sie kämen aus `/api/purchase-candidates`, und genau
-            diesen Abruf spart die Ansicht seit f2e. */}
+        {/* Ohne Zahlen: Sie kosteten einen eigenen Abruf, den die Ansicht seit f2e spart. */}
         <p className="kaufverweis">
           Noch nicht auf der Kaufliste? Übernommen wird in den Reitern <Link to="/luecken">Lücken</Link> und{' '}
           <Link to="/wunschliste">Wunschliste</Link>.
         </p>
+
+        <PlanMeldeLeiste liste={liste} weg={weg} />
       </div>
     </>
   )

@@ -178,6 +178,55 @@
   display: inline-flex;
 }
 
+/* --- Die Meldung nach einer Aktion (Nachtrag f2m) -------------------------
+   Klebt unten ueber der Navigation wie `.auswahlleiste` (kaeufe.css), damit
+   sie auch weit unten in der Liste zu sehen ist. Rechts bleibt immer Platz
+   fuer "nach oben": Kaeme er erst mit dem Knopf, spraenge die Leiste beim Scrollen.
+   Unter dem Zeilenmenue (`.tafel`, 10) und dem Knopf (9), ueber der Liste. */
+.meldeleiste {
+  position: sticky;
+  bottom: calc(var(--leiste-hoehe) + env(safe-area-inset-bottom) + var(--a2));
+  z-index: 7;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--a1) var(--a2);
+  margin: var(--a3) calc(var(--nach-oben) + var(--a2)) 0 0;
+  padding: var(--a1) var(--a1) var(--a2) var(--a3);
+  border: 1px solid var(--linie);
+  border-radius: var(--r2);
+  background: var(--flaeche-hoch);
+  box-shadow: var(--schatten-2);
+  font-size: 0.9rem;
+}
+
+/* Lange Titel brechen um, auch mitten im Wort - nie ein Ueberstand. */
+.meldetext {
+  padding-top: var(--a1);
+  overflow-wrap: anywhere;
+}
+
+.meldeleiste.schlecht {
+  border-color: var(--gefahr);
+}
+
+.meldeleiste.schlecht .meldetext {
+  color: var(--gefahr);
+}
+
+/* Handy: das x neben dem Text, "Rueckgaengig" darunter. */
+.meldeleiste > .ikone {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+}
+
+.meldeleiste > .knopf {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
 .platinzeichen {
   display: inline-flex;
   color: var(--troph-platin);
@@ -570,5 +619,26 @@
 
   .preisfrage .entscheid {
     grid-column: 3;
+  }
+
+  /* Keine untere Leiste, und Platz fuer eine Zeile. */
+  .meldeleiste {
+    bottom: var(--a4);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    max-width: 40rem;
+    padding: var(--a1) var(--a1) var(--a1) var(--a3);
+  }
+
+  .meldetext {
+    padding: var(--a1) 0;
+  }
+
+  .meldeleiste > .ikone {
+    grid-column: 3;
+  }
+
+  .meldeleiste > .knopf {
+    grid-column: 2;
+    grid-row: 1;
   }
 }

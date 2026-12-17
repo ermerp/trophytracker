@@ -346,6 +346,7 @@ describe("GET /api/gaps und verwerfen", () => {
 				erscheinungsdatum: null,
 				verworfen: false,
 				planId: null,
+				aufKaufliste: null,
 				// Eine belegte Luecke traegt nie einen Recherche-Hinweis (f1r).
 				hinweis: null,
 			},
@@ -392,6 +393,33 @@ describe("GET /api/gaps und verwerfen", () => {
 		const alles = await json(await SELF.fetch(`${B}/api/gaps?unbekannte=1&verworfene=1`));
 		expect(alles.body.moeglich.map((l: any) => [l.discFassung, l.verworfen])).toEqual([["unbekannt", true]]);
 		expect(await env.DB.prepare("SELECT physical_release_status AS s FROM release").first()).toEqual({ s: "unbekannt" });
+	});
+
+	it("nennt nur den OFFENEN Kaufeintrag am Release, nicht den verworfenen oder erledigten und keinen Wunsch (Nachtrag f2m)", async () => {
+		for (const n of [1, 2, 3, 4, 5]) await spiel(n, null, [["PS4", "ja", "igdb"]]);
+		await spiel(6, null, [["PS4", "unbekannt"]]);
+		const ids = (await env.DB.prepare("SELECT id FROM release ORDER BY game_id").all<{ id: number }>()).results.map((r) => r.id);
+		for (const id of ids) await trophaeen(id, 50);
+		const eintrag = async (art: string, release: number, status: string) =>
+			(await env.DB.prepare(
+				"INSERT INTO plan_entry (kind, release_id, origin, status, resolved_at) VALUES (?1, ?2, 'manuell', ?3, CASE WHEN ?3 = 'offen' THEN NULL ELSE '2026-12-01' END) RETURNING id",
+			).bind(art, release, status).first<{ id: number }>())!.id;
+		const offen = await eintrag("kauf", ids[0]!, "offen");
+		const verworfen = await eintrag("kauf", ids[1]!, "verworfen");
+		await eintrag("kauf", ids[2]!, "erledigt");
+		await eintrag("wunsch", ids[3]!, "offen");
+		// Spiel 5 bleibt ohne Eintrag.
+		const unklar = await eintrag("kauf", ids[5]!, "offen");
+
+		const body = (await json(await SELF.fetch(`${B}/api/gaps?verworfene=1&unbekannte=1`))).body;
+		expect(body.luecken.map((l: any) => [l.titel, l.aufKaufliste, l.planId])).toEqual([
+			["Spiel 1", offen, null],
+			["Spiel 2", null, verworfen],
+			["Spiel 3", null, null],
+			["Spiel 4", null, null],
+			["Spiel 5", null, null],
+		]);
+		expect(body.moeglich.map((l: any) => [l.titel, l.aufKaufliste])).toEqual([["Spiel 6", unklar]]);
 	});
 
 	it("weist verwerfen ab, wenn schon ein offener Kaufeintrag am Release haengt", async () => {

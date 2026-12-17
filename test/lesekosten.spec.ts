@@ -1,5 +1,5 @@
 import { env, SELF } from "cloudflare:test";
-import { BACKLOG_KANDIDATEN, KAUF_KANDIDATEN, OFFENE_WUNSCHTITEL, PLAN_AUSWAHL } from "../src/db/plan";
+import { BACKLOG_KANDIDATEN, OFFENE_WUNSCHTITEL, PLAN_AUSWAHL } from "../src/db/plan";
 import { describe, it, expect, beforeAll } from "vitest";
 import { EREIGNIS_AUSWAHL } from "../src/db/events";
 import { FEED_HOECHSTENS } from "../src/api/feed";
@@ -22,6 +22,7 @@ import { createApp, createScheduled } from "../src/index";
 import { erstellePsnClient } from "../src/psn/client";
 import { zaehlendeDb } from "./d1-zaehler";
 import { OFFENER_DER_ANDEREN_ART } from "../src/db/kopplung";
+import { LUECKEN_AUSWAHL, OFFENER_KAUF } from "../src/db/gaps";
 import { fakeIgdb, spielRoh } from "./igdb-fake";
 import { AUFFRISCHEN_JE_AUFRUF, igdbAuffrischSchritt, igdbPhysischSchritt } from "../src/sync/igdb";
 import { fakeFetch, jsonAntwort } from "./psn-fake";
@@ -1462,6 +1463,52 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 	});
 
 	/**
+	 * Der offene Kaufeintrag je Luecke (Nachtrag f2m): 200 offene Kaeufe, 100
+	 * davon an Luecken und 100 an Releases ohne Liste und am Spiel. Ein
+	 * Lookup je Zeile ueber idx_plan_release. Die lokale D1 nimmt ihn auch
+	 * ohne `+`, nur die Produktion weicht auf idx_plan_offen aus - deshalb wie
+	 * in 24d der Plan mit erzwungenem idx_plan_offen: Darin darf SQLite nur
+	 * scannen, nicht suchen.
+	 */
+	it("misst die Lueckenliste mit vielen offenen Kaeufen (Nachtrag f2m)", async () => {
+		await env.DB.prepare("DELETE FROM plan_entry").run();
+		const ohneKaeufe = await routeGelesen("/api/gaps?verworfene=1&unbekannte=1");
+
+		const amRelease = env.DB.prepare("INSERT INTO plan_entry (kind, release_id, origin) VALUES ('kauf', ?, 'luecke')");
+		const amSpiel = env.DB.prepare("INSERT INTO plan_entry (kind, game_id, origin) VALUES ('kauf', ?, 'manuell')");
+		await env.DB.batch([
+			...RELEASE_IDS.slice(0, 100).map((id) => amRelease.bind(id)),
+			...Array.from({ length: 100 }, (_, k) => amSpiel.bind(k + 1)),
+		]);
+		try {
+			const luecken = await routeGemessen("/api/gaps?verworfene=1&unbekannte=1");
+			console.info({ offeneKaeufe: 200, ohneKaeufe, luecken });
+			expect(luecken.gelesen).toBeLessThan(5_000);
+
+			const d = (await (await SELF.fetch(`${B}/api/gaps?verworfene=1&unbekannte=1`)).json()) as Record<
+				"luecken" | "moeglich",
+				Array<{ aufKaufliste: number | null }>
+			>;
+			expect([...d.luecken, ...d.moeglich].filter((l) => l.aufKaufliste !== null)).toHaveLength(100);
+
+			const erzwungen = LUECKEN_AUSWAHL.replace(OFFENER_KAUF, OFFENER_KAUF.replace("FROM plan_entry pe WHERE", "FROM plan_entry pe INDEXED BY idx_plan_offen WHERE"));
+			// Liegt die Probe am falschen Pfad, bliebe alles gruen.
+			expect(erzwungen).toContain("pe INDEXED BY idx_plan_offen");
+			const plan = async (sql: string) =>
+				(await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`).all<{ detail: string }>()).results.map((z) => z.detail);
+			const mitZwang = await plan(erzwungen);
+			expect(mitZwang.some((x) => x.includes("idx_plan_offen")), mitZwang.join("\n")).toBe(true);
+			expect(mitZwang.filter((x) => x.includes("idx_plan_offen (")), mitZwang.join("\n")).toEqual([]);
+			// Ohne Zwang: der Release-Index, und idx_plan_offen gar nicht.
+			const frei = await plan(LUECKEN_AUSWAHL);
+			expect(frei.filter((x) => x.includes("pe") && x.includes("idx_plan_release")).length, frei.join("\n")).toBeGreaterThan(0);
+			expect(frei.filter((x) => x.includes("idx_plan_offen")), frei.join("\n")).toEqual([]);
+		} finally {
+			await env.DB.prepare("DELETE FROM plan_entry").run();
+		}
+	});
+
+	/**
 	 * Recherche-Hinweise (Nachtrag f1r): `/api/gaps` traegt je Zeile mit
 	 * unbekannter Disc-Fassung einen Lookup ueber den Primaerschluessel von
 	 * `disc_hinweis` (`HINWEIS_JOIN`, aus dem Code). Bestand wie am 09.12.2026:
@@ -1999,7 +2046,7 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		]);
 	});
 
-	it("misst Kaufkandidaten, Kaufliste, Erscheint bald und das Erledigen beim Erfassen (Stufe 15)", async () => {
+	it("misst Kaufliste, Erscheint bald und das Erledigen beim Erfassen (Stufe 15)", async () => {
 		// Die belegten Luecken des Grundzustands, dazu 300 Wuensche wie nach dem
 		// Import, 30 davon schon als Kopie auf der Kaufliste, 20 angekuendigt.
 		await env.DB.batch([
@@ -2014,7 +2061,6 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		for (let i = 3; i <= 90; i += 3) anweisungen.push(kauf.bind(releaseVon(i)));
 		for (let i = 0; i < anweisungen.length; i += 200) await env.DB.batch(anweisungen.slice(i, i + 200));
 
-		const kandidaten = await zeilenGelesen(KAUF_KANDIDATEN);
 		const kaufliste = await zeilenGelesen(
 			PLAN_AUSWAHL + "WHERE pe.kind = ? AND pe.status = ? ORDER BY pe.position IS NULL, pe.position, pe.id",
 			"kauf",
@@ -2029,21 +2075,11 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 				"UNION SELECT id FROM plan_entry WHERE game_id = ? AND status = 'offen' AND kind IN (?, ?)) ORDER BY pe.id",
 			releaseVon(6), "kauf", "wunsch", 6, "kauf", "wunsch",
 		);
-		console.info({ kandidaten, kaufliste, bald, amZiel });
+		console.info({ kaufliste, bald, amZiel });
 
-		// Kandidaten: v_luecken (rund 430 trophy_progress mit Index-Lookups) plus 300 Wuensche mit je zwei Lookups.
-		// 3 502 mit 215 belegten Luecken, 4 192 mit den 285 des Grundzustands (18s).
-		expect(kandidaten).toBeLessThan(4_500);
 		expect(kaufliste).toBeLessThan(500);
 		expect(bald).toBeLessThan(2_000);
 		expect(amZiel).toBeLessThan(50);
-
-		const antwort = await SELF.fetch(`${B}/api/purchase-candidates`);
-		expect(antwort.status).toBe(200);
-		const daten = (await antwort.json()) as { luecken: number; wuensche: number };
-		// 300 Wuensche minus 30 kopierte minus die angekuendigten am Spiel (die letzten 20 haben keinen Wunsch) → 270
-		expect(daten.wuensche).toBe(270);
-		expect(daten.luecken).toBeGreaterThan(100);
 
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM plan_entry"),

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { type IgdbKandidat } from './api'
-import { ErscheintBaldLink, Meldungen, PREISLISTE_CHIPS, Reiter, SORTIERBAR, SORTIER_NATUERLICH, type ListenSortierung, usePlanListe } from './Absichten'
+import { ErscheintBaldLink, Ladefehler, PREISLISTE_CHIPS, Reiter, SORTIERBAR, SORTIER_NATUERLICH, type ListenSortierung, usePlanListe } from './Absichten'
 import { Chips } from './Chips'
 import { Sortierleiste } from './Sortierung'
 import { IgdbSuche } from './IgdbSuche'
 import { Kopfzeile } from './Kopfzeile'
 import { passtZuPreis, wunschKopf } from './preisliste'
-import { KopfSatz, PlanPreisZeile, RueckwegZeile, Spaltenkopf, useRueckweg } from './PreisZeile'
+import { KopfSatz, PlanMeldeLeiste, PlanPreisZeile, Spaltenkopf, useRueckweg } from './PreisZeile'
 
 /**
  * Wunschliste (Use Case 4, ab Stufe 10; Use Case 11 für das Datum).
@@ -44,6 +44,7 @@ export function Wunschliste() {
 
 	async function anlegen(koerper: Record<string, unknown>) {
 		weg.setRueckweg(null)
+		liste.setEben(null)
 		if (await liste.anlegen(koerper)) setHinzufuegen(false)
 	}
 	const igdbWaehlen = (k: IgdbKandidat, plattform: string) => anlegen({ igdbId: k.igdbId, plattform })
@@ -88,8 +89,7 @@ export function Wunschliste() {
 					</section>
 				)}
 
-				<Meldungen liste={liste} />
-				<RueckwegZeile weg={weg} />
+				<Ladefehler text={liste.ladefehler} />
 
 				{!sichtbar ? (
 					<p className="ruhig">wird geladen …</p>
@@ -113,6 +113,8 @@ export function Wunschliste() {
 						</ul>
 					</>
 				)}
+
+				<PlanMeldeLeiste liste={liste} weg={weg} />
 			</div>
 		</>
 	)

@@ -14,7 +14,7 @@ import {
   type Quelle,
   type StorePreis,
 } from './api'
-import type { PlanListe } from './Absichten'
+import { ebenText, type PlanListe } from './Absichten'
 import { stateZumZeilenmenue, zeilenmenueOffen } from './filterverlauf'
 import {
   angebotVerwerfen,
@@ -22,6 +22,7 @@ import {
   digitalVorgesehen,
   erfassenZurueck,
   erfasstText,
+  leistenmeldung,
   menueNurHandy,
   mitMarktmeldung,
   planMenue,
@@ -419,7 +420,7 @@ export async function gebrauchtangebotVerwerfen(releaseId: number, itemId: strin
  * Eine Aktion mit „Rückgängig" daneben. `tue` führt aus und merkt sich den
  * Rückweg, `rueckgaengig` geht ihn Schritt für Schritt – in der Reihenfolge,
  * die `preisliste.ts` festlegt – und lädt danach in jedem Fall neu: Auch ein
- * halber Rückweg hat etwas geändert.
+ * halber Rückweg hat etwas geändert. `setMeldung` bekommt nur Fehler.
  *
  * `unterwegs` sperrt einen zweiten Tipp, solange die Anfrage läuft – `laeuft`
  * schaltet die Knöpfe erst mit dem nächsten Zeichnen ab.
@@ -453,11 +454,14 @@ export function useRueckweg(laden: () => Promise<unknown>, setMeldung: (m: strin
     setRueckweg(null)
     setLaeuft(true)
     setMeldung(null)
+    let folge: string | null = null
     try {
       for (const s of r.schritte) {
         const a = await anfrage<AngebotAntwort | undefined>(s.pfad, { methode: s.methode, koerper: s.koerper })
-        if (a?.meldung) setMeldung(mitMarktmeldung('Rückgängig gemacht.', a))
+        if (a?.meldung) folge = mitMarktmeldung('Rückgängig gemacht.', a)
       }
+      // Kein Fehler, nur ein Stand – ohne Schritte, also ohne „Rückgängig".
+      if (folge !== null) setRueckweg({ text: folge, schritte: [] })
     } catch (f) {
       setMeldung(f instanceof Error ? `Rückgängig nur zum Teil: ${f.message}` : 'Rückgängig fehlgeschlagen.')
     } finally {
@@ -472,16 +476,82 @@ export function useRueckweg(laden: () => Promise<unknown>, setMeldung: (m: strin
 
 export type RueckwegZustand = ReturnType<typeof useRueckweg>
 
-/** Die Meldungszeile mit „Rückgängig". */
-export function RueckwegZeile({ weg }: { weg: RueckwegZustand }) {
-  if (!weg.rueckweg) return null
+/**
+ * Die Meldung nach einer Aktion, mit „Rückgängig" und × (Nachtrag f2m). Sie
+ * klebt unten über der Navigation: Wer weit unten in der Liste handelt, sah
+ * sie oben erst nach dem Hochscrollen. Sie bleibt bis zur nächsten Aktion
+ * stehen. Gehört als **letztes** Kind in `.seite` – nur dann klebt sie über
+ * der ganzen Liste und verdeckt an deren Ende nichts.
+ *
+ * `fehler` sind die Fehler der Aktionen, nicht die des Ladens – die stehen
+ * oben, wo die Liste fehlt. `eben` ist ein gerade angelegter Eintrag der
+ * Wunsch- und Kaufliste (`usePlanListe`), der seinen eigenen Rückweg hat.
+ */
+export function MeldeLeiste({
+  weg,
+  fehler,
+  setFehler,
+  eben,
+}: {
+  weg: RueckwegZustand
+  fehler: string | null
+  setFehler: (m: string | null) => void
+  eben?: { text: string | null; rueckgaengig: () => Promise<void>; vergessen: () => void }
+}) {
+  const m = leistenmeldung({ fehler, rueckweg: weg.rueckweg, eben: eben?.text ?? null })
+  if (!m) return null
   return (
-    <p role="status" className="hinweis">
-      {weg.rueckweg.text}{' '}
-      <button type="button" onClick={() => void weg.rueckgaengig()} disabled={weg.laeuft}>
-        Rückgängig
+    <div className={m.art === 'fehler' ? 'meldeleiste schlecht' : 'meldeleiste'} role={m.art === 'fehler' ? 'alert' : 'status'}>
+      <span className="meldetext">{m.text}</span>
+      {m.zurueck && (
+        <button
+          type="button"
+          className="knopf"
+          disabled={weg.laeuft}
+          onClick={() => void (m.zurueck === 'eben' ? eben?.rueckgaengig() : weg.rueckgaengig())}
+        >
+          Rückgängig
+        </button>
+      )}
+      <button
+        type="button"
+        className="ikone"
+        aria-label="Meldung schließen"
+        title="Meldung schließen"
+        onClick={() => {
+          setFehler(null)
+          weg.setRueckweg(null)
+          eben?.vergessen()
+        }}
+      >
+        <Zeichen name="kreuz" groesse={18} />
       </button>
-    </p>
+    </div>
+  )
+}
+
+/** Die Leiste von Wunsch- und Kaufliste: dazu „auf die Kaufliste gesetzt" aus `usePlanListe`. */
+export function PlanMeldeLeiste({ liste, weg }: { liste: PlanListe; weg: RueckwegZustand }) {
+  return (
+    <MeldeLeiste
+      weg={weg}
+      fehler={liste.meldung}
+      setFehler={liste.setMeldung}
+      eben={{
+        text: liste.eben && ebenText(liste.eben),
+        rueckgaengig: liste.rueckgaengig,
+        vergessen: () => liste.setEben(null),
+      }}
+    />
+  )
+}
+
+/** Der Wagen in der Meta-Zeile: Dieser Wunsch, diese Lücke steht schon auf der Kaufliste. */
+export function Wagenzeichen() {
+  return (
+    <span className="wagenzeichen" title="steht auf der Kaufliste" role="img" aria-label="steht auf der Kaufliste">
+      <Zeichen name="wagen" groesse={14} />
+    </span>
   )
 }
 
@@ -521,21 +591,23 @@ export function PlanPreisZeile({ e, liste, weg }: { e: PlanEintrag; liste: PlanL
   // deren Release er hängt. Ohne Vermerk steht nichts da.
   if (e.geschnitten) meta.splice(1, 0, <SchnittMarke />)
   if (e.art === 'wunsch' && offen && e.aufKaufliste !== null) {
-    meta.push(
-      <span className="wagenzeichen" title="steht auf der Kaufliste" aria-label="steht auf der Kaufliste">
-        <Zeichen name="wagen" groesse={14} />
-      </span>,
-    )
+    meta.push(<Wagenzeichen />)
   }
   if (e.art === 'kauf' && e.herkunft) meta.push(HERKUNFTTEXT[e.herkunft] ?? e.herkunft)
   // Altfälle: Seit Stufe 15 erledigt das Erfassen den Eintrag selbst.
   if (offen && e.imBesitz) meta.push('im Besitz')
   if (!offen) meta.push(PLAN_STATUSTEXT[e.status])
 
+  /** Die vorige Meldung räumen: Sie bleibt nur bis zur nächsten Aktion. */
+  const neueAktion = () => {
+    weg.setRueckweg(null)
+    liste.setEben(null)
+  }
+
   function aktion(a: MenueAktion) {
     switch (a) {
       case 'aufKaufliste':
-        weg.setRueckweg(null)
+        neueAktion()
         void liste.aufKaufliste(e)
         return
       case 'disc': {
@@ -553,16 +625,20 @@ export function PlanPreisZeile({ e, liste, weg }: { e: PlanEintrag; liste: PlanL
         return
       }
       case 'favorit':
+        neueAktion()
         void liste.aendern(e.id, { favorit: !e.favorit })
         return
       case 'verworfen':
+        neueAktion()
         void liste.aendern(e.id, { status: 'verworfen' })
         return
       case 'oeffnen':
+        neueAktion()
         void liste.aendern(e.id, { status: 'offen' })
         return
       case 'entfernen':
-        void liste.entfernen(e)
+        // Erst nach der Rückfrage: Wer abbricht, behält sein „Rückgängig".
+        void liste.entfernen(e, neueAktion)
         return
     }
   }
@@ -600,7 +676,13 @@ export function PlanPreisZeile({ e, liste, weg }: { e: PlanEintrag; liste: PlanL
       })}
       laeuft={laeuft}
       onAktion={aktion}
-      plattform={{ aktuell: e.plattform, waehlen: (p) => void liste.aendern(e.id, { plattform: p }) }}
+      plattform={{
+        aktuell: e.plattform,
+        waehlen: (p) => {
+          neueAktion()
+          void liste.aendern(e.id, { plattform: p })
+        },
+      }}
       onDigital={(q) => {
         const releaseId = e.releaseId
         if (releaseId === null) return

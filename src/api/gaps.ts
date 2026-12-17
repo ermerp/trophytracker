@@ -53,6 +53,8 @@ function lueckeAntwort(z: LueckeZeile) {
 		erscheinungsdatum: z.release_date,
 		verworfen: z.verworfen === 1,
 		planId: z.plan_id,
+		/** Offener Kaufeintrag am Release (Nachtrag f2m); null, wenn keiner. */
+		aufKaufliste: z.kauf_id,
 		/**
 		 * Der juengste Recherche-Hinweis (Nachtrag f1r), nur bei unbekannter
 		 * Disc-Fassung; null heisst: keiner eingelesen.
