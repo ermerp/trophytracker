@@ -15,7 +15,9 @@ import {
   type Zutun,
 } from './einstellungstexte'
 import { KAEUFE_PFAD } from './kaeufeansicht'
+import { holen } from './netz'
 import { ortsstunde, ortszeit } from './ortszeit'
+import { auswertungslauf, kauflisteLauf, syncLauf, type Laufstand } from './psnlauf'
 
 /**
  * Die Automatik in den Einstellungen (Stufe f1l, Prototyp vom 04.12.2026):
@@ -78,35 +80,6 @@ export function ZutunZeile({ zutun, children }: { zutun: Zutun; children: ReactN
 
 // --- Abläufe der PlayStation-Seite ------------------------------------------------
 
-type SyncAntwort = {
-  status: 'erfolg' | 'laufend' | 'fehler'
-  phase: 'abruf' | 'normalisierung'
-  offset: number
-  seitenGeholt: number
-  titlesSeen: number | null
-  offeneSeiten?: number
-  vorbelegt?: number
-  eingereiht?: number
-  eingereihtNachGrund?: { erstimport: number; neueTrophaeen: number; dlcErweitert: number }
-  weiter: boolean
-  meldung?: string
-  /** Fehlversuche an derselben Seite, wenn dieser Aufruf einen hatte (Stufe 18e). */
-  fehlversuche?: number
-}
-
-/** Was POST /api/sync/besitz zurückgibt (Stufe 18e). */
-type BesitzAntwort = {
-  status: 'erfolg' | 'fehler'
-  geholt: number
-  kauf: number
-  plus: number
-  entfallen: number
-  erledigt?: number
-  weiter: boolean
-  meldung?: string
-  fehler?: string
-}
-
 /** Was eine Portion zurueckgibt (`POST /api/sync/trophaeen`). */
 type TrophaeenAntwort = {
   listen: number
@@ -114,20 +87,6 @@ type TrophaeenAntwort = {
   offen: number
   gesamt: number
   meldung?: string
-}
-
-/** "3 neu in der Prüfliste (1 zum ersten Mal, 1 weitergespielt, 1 DLC)" - nur, was nicht null ist. */
-function eingereihtText(d: SyncAntwort): string {
-  if (!d.eingereiht) return ''
-  const teile = d.eingereihtNachGrund
-    ? [
-        [d.eingereihtNachGrund.erstimport, 'zum ersten Mal'],
-        [d.eingereihtNachGrund.neueTrophaeen, 'weitergespielt'],
-        [d.eingereihtNachGrund.dlcErweitert, 'DLC'],
-      ].filter(([n]) => n)
-    : []
-  const klammer = teile.length > 1 ? ` (${teile.map(([n, t]) => `${n} ${t}`).join(', ')})` : ''
-  return ` ${d.eingereiht} neu in der Prüfliste${klammer}.`
 }
 
 const datum = (wert: string | null) => (wert ? alsDatum(wert).toLocaleString('de-DE') : 'unbekannt')
@@ -165,102 +124,30 @@ export function usePsnAktionen(d: Einstellungsdaten): PsnAktionen {
   const [meldung, setMeldung] = useState<string | null>(null)
   const [trophText, setTrophText] = useState<string | null>(null)
 
-  /**
-   * Normalisierung erneut ausführen – ohne PSN-Zugriff.
-   * Nützlich, wenn die Abbildung korrigiert wurde: Die Rohdaten liegen schon.
-   */
-  async function neuNormalisieren() {
-    setWo('auswerten')
-    setMeldung(null)
+  const zeigen = (s: Laufstand) => {
+    setFortschritt(s.fortschritt)
+    setMeldung(s.meldung)
+  }
+
+  /** Ein Lauf aus `psnlauf.ts`: Er wirft nie, sondern zeigt seinen Fehler selbst. */
+  async function laufen(wo: Wo, lauf: () => Promise<void>, danach: () => Promise<void>) {
+    setWo(wo)
     setLaeuft(true)
-    setFortschritt('Normalisierung wird zurückgesetzt …')
     try {
-      const antwort = await fetch('/api/sync/normalize', { method: 'POST' })
-      const daten = (await antwort.json()) as { fehler?: string; zurueckgesetzt?: number }
-      if (!antwort.ok) {
-        setMeldung(daten.fehler ?? 'Zurücksetzen fehlgeschlagen.')
-        setFortschritt(null)
-        return
-      }
-      await weiterlaufen(`${daten.zurueckgesetzt} Seiten werden neu ausgewertet …`)
+      await lauf()
+      await danach()
     } finally {
       setLaeuft(false)
     }
   }
 
-  /** Ruft POST /api/sync, solange etwas offen ist. */
-  async function weiterlaufen(start: string) {
-    setFortschritt(start)
-    for (let runde = 0; runde < 100; runde++) {
-      const antwort = await fetch('/api/sync', { method: 'POST' })
-      const daten = (await antwort.json()) as SyncAntwort
-
-      if (daten.status === 'fehler') {
-        setMeldung(daten.meldung ?? 'Der Abruf ist fehlgeschlagen.')
-        break
-      }
-      // Ein Fehlversuch beendet den Lauf nicht mehr (Stufe 18e): Er bleibt
-      // offen und wird fortgesetzt. Ohne diesen Zweig endete die Schleife
-      // stumm, weil `weiter` dann false ist.
-      if (daten.meldung) {
-        setMeldung(
-          `${daten.meldung} Versuch ${daten.fehlversuche ?? 1} von 3 – der Lauf bleibt offen, „Jetzt abrufen" macht weiter.`,
-        )
-        break
-      }
-      setFortschritt(
-        daten.phase === 'abruf'
-          ? `Abruf: ${daten.offset} von ${daten.titlesSeen ?? '?'} Titeln …`
-          : daten.weiter
-            ? `Auswertung: noch ${daten.offeneSeiten ?? '?'} Seiten …`
-            : `Fertig: ${daten.titlesSeen ?? 0} Titel ausgewertet.` +
-              (daten.vorbelegt ? ` ${daten.vorbelegt} Status vorbelegt.` : '') +
-              eingereihtText(daten),
-      )
-      if (!daten.weiter) break
-    }
-    await d.statusLaden()
-  }
-
-  /**
-   * Die Kaufliste von Hand holen (Stufe 18e, 7.7).
-   *
-   * Der Schritt lief bisher nur wöchentlich im Cron, und als er am
-   * 23.09.2026 stumm scheiterte, war er von hier aus nicht anzustoßen.
-   * Fünfzehn Seiten à 50 Einträge – dieselbe Schleife wie beim Sync.
-   */
-  async function kauflisteHolen() {
-    setWo('kaufliste')
-    setMeldung(null)
-    setLaeuft(true)
-    setFortschritt('Kaufliste wird abgerufen …')
-    let kauf = 0
-    let plus = 0
-    try {
-      for (let runde = 0; runde < 40; runde++) {
-        const antwort = await fetch('/api/sync/besitz', { method: 'POST' })
-        const daten = (await antwort.json()) as BesitzAntwort
-        if (daten.status !== 'erfolg') {
-          setMeldung(daten.meldung ?? daten.fehler ?? 'Der Abruf der Kaufliste ist fehlgeschlagen.')
-          setFortschritt(null)
-          break
-        }
-        kauf += daten.kauf
-        plus += daten.plus
-        setFortschritt(
-          daten.weiter
-            ? `Kaufliste: ${kauf} gekauft, ${plus} über PS Plus erkannt …`
-            : `Fertig: ${kauf} gekauft, ${plus} über PS Plus, ${daten.entfallen} nicht mehr im Katalog.` +
-              (daten.erledigt ? ` ${daten.erledigt} Einträge erledigt.` : ''),
-        )
-        if (!daten.weiter) break
-      }
+  const synchronisieren = () => laufen('abruf', () => syncLauf('Abruf läuft …', zeigen), d.statusLaden)
+  const neuNormalisieren = () => laufen('auswerten', () => auswertungslauf(zeigen), d.statusLaden)
+  const kauflisteHolen = () =>
+    laufen('kaufliste', () => kauflisteLauf(zeigen), async () => {
       await d.statusLaden()
       await d.kaeufeLaden()
-    } finally {
-      setLaeuft(false)
-    }
-  }
+    })
 
   /**
    * Einzeltrophäen holen (Stufe 19b, 7.7).
@@ -392,24 +279,13 @@ export function usePsnAktionen(d: Einstellungsdaten): PsnAktionen {
    * Wahrheit hing die Schleife mitten im Abruf.
    */
   async function einePortion(): Promise<TrophaeenAntwort> {
-    const antwort = await fetch('/api/sync/trophaeen', {
+    const antwort = await holen('/api/sync/trophaeen', {
       method: 'POST',
       signal: AbortSignal.timeout(30_000),
     })
     const daten = (await antwort.json()) as TrophaeenAntwort
     if (!antwort.ok) throw new Error(daten.meldung ?? 'Der Abruf der Trophäen ist fehlgeschlagen.')
     return daten
-  }
-
-  async function synchronisieren() {
-    setWo('abruf')
-    setMeldung(null)
-    setLaeuft(true)
-    try {
-      await weiterlaufen('Abruf läuft …')
-    } finally {
-      setLaeuft(false)
-    }
   }
 
   return { laeuft, wo, fortschritt, meldung, trophText, synchronisieren, neuNormalisieren, kauflisteHolen, trophaeenHolen }

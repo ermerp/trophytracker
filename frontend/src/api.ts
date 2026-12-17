@@ -20,6 +20,12 @@ export class ApiFehler extends Error {
   }
 }
 
+/** Der Satz zu einem Fehler: was Netz oder Worker sagen, sonst `ersatz` – nie „HTTP 500". */
+export function fehlersatz(f: unknown, ersatz: string): string {
+  if (f instanceof ApiFehler) return typeof f.antwort.fehler === 'string' ? f.antwort.fehler : ersatz
+  return f instanceof Error ? f.message : ersatz
+}
+
 export async function anfrage<T>(
   pfad: string,
   init?: { methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; koerper?: unknown },

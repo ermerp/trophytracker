@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { anfrage, fehlersatz } from './api'
+import { alleUebernehmen } from './zuordnunglauf'
 
 /**
  * Zuordnung: aus Trophäenlisten werden Spiele und Releases.
@@ -69,6 +71,7 @@ export function Zuordnung() {
   const [uebersprungen, setUebersprungenRoh] = useState<Set<string>>(ladeUebersprungen)
   const [laeuft, setLaeuft] = useState(false)
   const [meldung, setMeldung] = useState<string | null>(null)
+  const [ladefehler, setLadefehler] = useState<string | null>(null)
   /** Titel je Liste, wenn sie einzeln angelegt wird. */
   const [eigenTitel, setEigenTitel] = useState<Record<string, string>>({})
 
@@ -78,9 +81,14 @@ export function Zuordnung() {
   }, [])
 
   const laden = useCallback(async () => {
-    const antwort = await fetch(`/api/zuordnung/offen?limit=${SEITE}`)
-    if (!antwort.ok) return
-    const a = (await antwort.json()) as Antwort
+    let a: Antwort
+    try {
+      a = await anfrage<Antwort>(`/api/zuordnung/offen?limit=${SEITE}`)
+      setLadefehler(null)
+    } catch (f) {
+      setLadefehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
+      return
+    }
     setDaten(a)
     setEntwuerfe(
       Object.fromEntries(
@@ -101,6 +109,7 @@ export function Zuordnung() {
     void laden()
   }, [laden])
 
+  /** Legt die Gruppe an; `false`, wenn keine Plattform gewählt ist. Ein Fehler wird geworfen. */
   async function uebernehmen(gruppe: Gruppe): Promise<boolean> {
     const entwurf = entwuerfe[gruppe.schluessel]
     const releases = gruppe.releases
@@ -112,17 +121,25 @@ export function Zuordnung() {
 
     if (releases.length === 0) return false
 
-    const antwort = await fetch('/api/zuordnung/gruppe', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ titel: entwurf.titel, releases }),
-    })
-    if (!antwort.ok) {
-      const fehler = (await antwort.json()) as { fehler?: string }
-      setMeldung(`${entwurf.titel}: ${fehler.fehler ?? 'Übernahme fehlgeschlagen.'}`)
-      return false
-    }
+    await anfrage('/api/zuordnung/gruppe', { methode: 'POST', koerper: { titel: entwurf.titel, releases } })
     return true
+  }
+
+  /**
+   * Nach einem Abbruch die schon übernommenen Gruppen selbst aus der Liste
+   * nehmen statt neu zu laden: Ohne Verbindung käme der gespeicherte Stand
+   * von vorher, und sie stünden wieder da.
+   */
+  function entferne(weg: readonly Gruppe[]) {
+    const schluessel = new Set(weg.map((g) => g.schluessel))
+    setDaten(
+      (d) =>
+        d && {
+          gesamt: d.gesamt - weg.length,
+          listenOffen: d.listenOffen - weg.reduce((n, g) => n + g.releases.length, 0),
+          gruppen: d.gruppen.filter((g) => !schluessel.has(g.schluessel)),
+        },
+    )
   }
 
   /**
@@ -141,21 +158,14 @@ export function Zuordnung() {
     setLaeuft(true)
     setMeldung(null)
     try {
-      const antwort = await fetch('/api/zuordnung/gruppe', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          titel: titel.trim(),
-          releases: [{ npCommunicationId: release.npCommunicationId, plattform }],
-        }),
+      await anfrage('/api/zuordnung/gruppe', {
+        methode: 'POST',
+        koerper: { titel: titel.trim(), releases: [{ npCommunicationId: release.npCommunicationId, plattform }] },
       })
-      if (!antwort.ok) {
-        const f = (await antwort.json()) as { fehler?: string }
-        setMeldung(f.fehler ?? 'Anlegen fehlgeschlagen.')
-        return
-      }
       setMeldung(`Angelegt: ${titel.trim()}`)
       await laden()
+    } catch (f) {
+      setMeldung(fehlersatz(f, 'Anlegen fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }
@@ -166,32 +176,28 @@ export function Zuordnung() {
     setMeldung(null)
     try {
       if (await uebernehmen(gruppe)) await laden()
+    } catch (f) {
+      setMeldung(`${entwuerfe[gruppe.schluessel].titel}: ${fehlersatz(f, 'Übernahme fehlgeschlagen.')}`)
     } finally {
       setLaeuft(false)
     }
   }
 
-  async function alleUebernehmen() {
+  async function alle() {
     if (!daten) return
     setLaeuft(true)
     setMeldung(null)
-    let n = 0
-    try {
-      for (const g of daten.gruppen) {
-        if (uebersprungen.has(g.schluessel)) continue
-        if (await uebernehmen(g)) n++
-      }
-      setMeldung(
-        n === 0
-          ? 'Nichts übernommen – alle Gruppen auf dieser Seite sind übersprungen.'
-          : `${n} Gruppen übernommen.`,
-      )
-      // Markierungen bleiben bewusst stehen: Sie sind eine Entscheidung,
-      // keine Ansicht.
-      await laden()
-    } finally {
-      setLaeuft(false)
-    }
+    // Mit dem Titel aus dem Feld: Ihn sieht der Nutzer, nicht den Vorschlag.
+    const offen = daten.gruppen
+      .filter((g) => !uebersprungen.has(g.schluessel))
+      .map((gruppe) => ({ gruppe, titel: entwuerfe[gruppe.schluessel].titel }))
+    const ergebnis = await alleUebernehmen(offen, ({ gruppe }) => uebernehmen(gruppe))
+    setMeldung(ergebnis.meldung)
+    // Markierungen bleiben bewusst stehen: Sie sind eine Entscheidung,
+    // keine Ansicht.
+    if (ergebnis.abgebrochen) entferne(ergebnis.uebernommen.map((u) => u.gruppe))
+    else await laden()
+    setLaeuft(false)
   }
 
   function setzeTitel(schluessel: string, titel: string) {
@@ -208,7 +214,9 @@ export function Zuordnung() {
     }))
   }
 
-  if (!daten) return <section><h2>Zuordnung</h2><p>wird geladen …</p></section>
+  const fehlerzeile = ladefehler && <p role="alert" className="auffaellig">{ladefehler}</p>
+
+  if (!daten) return <section><h2>Zuordnung</h2>{fehlerzeile || <p>wird geladen …</p>}</section>
 
   if (daten.gesamt === 0) {
     return (
@@ -227,7 +235,7 @@ export function Zuordnung() {
         Eine Gruppe wird ein Spiel mit je einem Release pro Liste.
       </p>
       <p>
-        <button type="button" onClick={alleUebernehmen} disabled={laeuft}>
+        <button type="button" onClick={() => void alle()} disabled={laeuft}>
           Alle auf dieser Seite übernehmen
         </button>{' '}
         {uebersprungen.size > 0 && (
@@ -246,6 +254,7 @@ export function Zuordnung() {
         Übersprungene Gruppen bleiben unzugeordnet und werden von „Alle übernehmen"
         ausgelassen – auch nach dem Neuladen.
       </p>
+      {fehlerzeile}
       {meldung && <p role="status">{meldung}</p>}
 
       <ul className="gruppen">
