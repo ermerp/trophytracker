@@ -25,31 +25,6 @@ export type PlanFelder = {
 	kind?: PlanArt;
 };
 
-/** Eine Zeile aus v_kaufkandidaten (Stufe 15): Luecke oder offener Wunsch, noch nicht auf der Kaufliste. */
-export type KaufKandidatZeile = {
-	quelle: "luecke" | "wunsch";
-	/** Der Wunsch, bei Luecken NULL. */
-	plan_id: number | null;
-	release_id: number | null;
-	game_id: number | null;
-	title: string;
-	platform: string | null;
-	cover_url: string | null;
-	critic_score: number | null;
-	/** Spielerwertung (Stufe 20k) - per Join auf game, nicht aus der View. */
-	user_score: number | null;
-	is_favorite: number;
-	bester_gebrauchtpreis_cents: number | null;
-	/** Wer das Angebot stellt - 'rebuy', 'medimops' oder 'eBay' (Stufe 20). */
-	gebrauchtpreis_anbieter: string | null;
-	/** Link auf das Angebot; kann bis zu einer Auffrischung alt sein (Stufe 20e). */
-	gebrauchtpreis_url: string | null;
-	/** eBays Angebotskennung - was der Verwerfen-Knopf verwirft (Stufe 20h); null heisst: nicht verwerfbar. */
-	gebrauchtpreis_item_id: string | null;
-	/** Wie viele Angebote fuer dieses Release verworfen sind (Stufe 20h). */
-	gebrauchtpreis_verworfen: number;
-};
-
 /** Eine Zeile aus v_erscheint_bald (Stufe 15): vorgemerkt, noch nicht erschienen. */
 export type ErscheintBaldZeile = {
 	game_id: number;
@@ -155,18 +130,6 @@ function wert(feld: keyof PlanFelder, felder: PlanFelder): unknown {
 	if (feld === "isFavorite") return felder.isFavorite ? 1 : 0;
 	return felder[feld] ?? null;
 }
-
-/**
- * Kandidaten der Kaufliste und des Backlogs; exportiert, damit
- * test/lesekosten.spec.ts dieselbe Abfrage misst. Die Spielerwertung
- * (Stufe 20k) kommt per Join auf game ueber den Primaerschluessel statt ueber
- * die View - wie bei den Luecken seit 20e-b, ohne die Views neu anzulegen.
- */
-export const KAUF_KANDIDATEN =
-	"SELECT k.quelle, k.plan_id, k.release_id, k.game_id, k.title, k.platform, k.cover_url, k.critic_score, " +
-	"g.user_score, k.is_favorite, k.bester_gebrauchtpreis_cents, k.gebrauchtpreis_anbieter, " +
-	"k.gebrauchtpreis_url, k.gebrauchtpreis_item_id, k.gebrauchtpreis_verworfen " +
-	"FROM v_kaufkandidaten k LEFT JOIN game g ON g.id = k.game_id ORDER BY k.quelle, k.title, k.platform";
 
 /**
  * Backlog-Kandidaten mit `nur_plus` (Nachtrag f1e-b): 1, wenn das Release
@@ -687,14 +650,6 @@ export class PlanRepository {
 		const ergebnisse = await this.db.batch(statements);
 		// Nur die UPDATEs zaehlen, nicht die Protokollzeilen davor.
 		return updates.reduce((n, i) => n + (ergebnisse[i].meta.changes ?? 0), 0);
-	}
-
-	/** Kandidaten fuer die Kaufliste aus v_kaufkandidaten (Migration 0018): Luecken zuerst, dann Wuensche. */
-	async kaufKandidaten(): Promise<KaufKandidatZeile[]> {
-		const { results } = await this.db
-			.prepare(KAUF_KANDIDATEN)
-			.all<KaufKandidatZeile>();
-		return results;
 	}
 
 	/** Vorgemerkte Titel, die noch erscheinen, aus v_erscheint_bald (Use Case 11). */
