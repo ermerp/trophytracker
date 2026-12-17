@@ -95,3 +95,30 @@ Ausgewertet am 16.12.2026 um 15:55 UTC.
 - **`rows_read_24h` am 16.12. um 15:51 UTC 163 768**, `rows_written_24h` 4 238. Auffällige Stunden, an der Telemetry
   als App-Nutzung belegt: 14.12. 15–17 UTC zusammen 343 720 (221 Aufrufe, vor allem Startseite, Planlisten,
   „Erscheint bald") und 15.12. 21 UTC 81 509 (60 Aufrufe, Startseite). Die Preisläufe lasen je Tag rund 36 000.
+
+#### Nacht zum 17.12.2026
+
+60 Cron-Aufrufe, alle ok (`workersInvocationsAdaptive` 59, 00:00 ohne Standort), 10 Standorte, kein Leerlauf über
+10 ms. Keine Kaufliste. Erste Nacht mit f2l. Ausgewertet am 17.12.2026 um 16:00 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Kaufliste | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|---|
+| 17.12. | 9 (5–15), 3 / 0 (n = 11) | 13 (AMS), `spitze`, 25 Spiele | – | 4 / 4 | 18 416 / 26 193 |
+
+- **Arbeitende Aufrufe (n = 17): Median 8, P90 14, keiner über 15** – Median und Höchstwert im Budget, P90 verfehlt.
+  Über 10: Sync 00:00 (14, Standort unbekannt, mit Anmeldung), 00:05 (11 HKG), 00:50 (15 ORD, Abschluss des Laufs)
+  und Spielzeit 00:55 (13 AMS, mit Anmeldung; 16.12. AMS 14).
+- **Leerlauf im Budget:** PSN 1–9 ms, Wartung 1–5. **DEN diesmal unauffällig** – Sync 5–9, Trophäen 8, Leerlauf 1–6 ms
+  (16.12.: Sync bis 21, Leerlauf bis 16). Der offene Punkt „DEN-Abweichung" (16.2) bleibt: eine Nacht.
+- **Disc-Prüfung wie erwartet:** 03:05 UTC **11 Spiele** (12 Releases), 0 gesetzt, **9 ms** (FRA). Die Portion bestimmt
+  die CPU-Zeit bisher nicht erkennbar: 50 Spiele 7 ms (LHR, 28.11.), 18 Spiele 9 ms (DFW, 28.11.), 1 Spiel 7 ms (LHR, 15.12.) –
+  je n = 1. Nächste größere Portion unverändert 49 Spiele am 28.12.
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. Level 8 (OTP), `jahre` 5 (LHR), `igdb_auffrischen` 8 ms (FRA, 27 Spiele).
+- **Anmeldung:** zwei `refresh` (00:00, 00:55), kein Rückfall. Frist unverändert **26.12. 00:55 UTC**.
+- **Preisläufe vom 16.12.:** Gebrauchtpreise 21:44 (10:44 min) und 22:38 (34 s), Store 21:55 (7:57 min) und 22:47 (31 s) –
+  **Verspätung 7 h 00 bis 8 h 27**, nach 15 bis 21 Stunden an den beiden Vortagen. Alle erfolgreich und vollständig
+  (527 und 389 geprüft, 0 offen), vor den Cron-Fenstern.
+- **`rows_read_24h` am 17.12. um 15:58 UTC 574 478** (16.12.: 163 768), `rows_written_24h` 4 229. Zwei Stunden tragen
+  es, beide vom 16.12. und an der Telemetry belegt: **16 UTC 258 480** (147 Aufrufe: Startseite, Planlisten, Spieldetails)
+  und **22 UTC 208 620** (221 Aufrufe: 40 Spieldetails, 28 Abrufe der Hintergrundbilder, Sammlung). In beide fällt ein
+  Deploy (16:52 und 22:10) mit Sicherung und Zählabfragen. Kein Import, kein Ausreißer einer Abfrage.
