@@ -101,7 +101,7 @@ const OHNE_DISC_UND_KAUF =
 export const AUSSER_SAMMLUNG =
 	`(NOT EXISTS (SELECT 1 FROM trophy_progress t0 WHERE t0.release_id = r.id) AND ${OHNE_DISC_UND_KAUF})`;
 
-/** Dieselbe Bedingung fuer Abfragen mit `LEFT JOIN trophy_progress t` (GamesRepository). */
+/** Dieselbe Bedingung fuer Abfragen mit `LEFT JOIN trophy_progress t` (SammlungRepository). */
 export const AUSSER_SAMMLUNG_GEJOINT = `(t.release_id IS NULL AND ${OHNE_DISC_UND_KAUF})`;
 
 /**

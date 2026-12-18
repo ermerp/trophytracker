@@ -110,7 +110,7 @@ const ereignisse = async () =>
 describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 	it("legt das Ziel-Release an und zieht Liste, Bewertung, To-Do/Backlog, Pruefliste und Berechtigung um", async () => {
 		await bestand();
-		const r = await repos().games.plattformUmstellen(ALT, "PS3");
+		const r = await repos().plattformumzug.plattformUmstellen(ALT, "PS3");
 		if ("fehler" in r) throw new Error(r.fehler);
 		expect(r.zielAngelegt).toBe(true);
 		expect(r).toMatchObject({ altId: ALT, von: "PS4", nach: "PS3" });
@@ -162,7 +162,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 			env.DB.prepare("INSERT INTO plan_entry (id, kind, release_id, origin) VALUES (103, 'wunsch', 20, 'manuell')"),
 			env.DB.prepare("INSERT INTO digital_entitlement (id, release_id, source) VALUES (201, 20, 'plus')"),
 		]);
-		const r = await repos().games.plattformUmstellen(ALT, "PSVITA");
+		const r = await repos().plattformumzug.plattformUmstellen(ALT, "PSVITA");
 		if ("fehler" in r) throw new Error(r.fehler);
 		expect(r).toMatchObject({ zielId: 20, zielAngelegt: false });
 		expect(r.umgezogen.berechtigungen).toEqual([200]);
@@ -182,7 +182,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 			env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (20, ?, 'PS3')").bind(SPIEL),
 			env.DB.prepare("INSERT INTO digital_entitlement (id, release_id, source, herkunft) VALUES (203, 20, 'plus', 'nutzer')"),
 		]);
-		const r = await repos().games.plattformUmstellen(ALT, "PS3");
+		const r = await repos().plattformumzug.plattformUmstellen(ALT, "PS3");
 		if ("fehler" in r) throw new Error(r.fehler);
 		expect(r.umgezogen.berechtigungen).toEqual([200]);
 		const d = await env.DB.prepare("SELECT id, release_id FROM digital_entitlement ORDER BY id").all();
@@ -199,7 +199,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 			env.DB.prepare("DELETE FROM digital_entitlement"),
 			env.DB.prepare("INSERT INTO ohne_besitz_vermerk (release_id, vermerkt_am) VALUES (?, '2026-12-01 10:00:00')").bind(ALT),
 		]);
-		const r = await repos().games.plattformUmstellen(ALT, "PS3");
+		const r = await repos().plattformumzug.plattformUmstellen(ALT, "PS3");
 		if ("fehler" in r) throw new Error(r.fehler);
 		expect(r.umgezogen.vermerk).toBe(true);
 		const v = await env.DB.prepare("SELECT release_id FROM ohne_besitz_vermerk").first();
@@ -214,7 +214,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 
 		it("auf eine Plattform, die Sony fuer die Liste nicht nennt", async () => {
 			await bestand("PS4,PS5");
-			expect(await repos().games.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "nicht_genannt", genannt: ["PS4", "PS5"] });
+			expect(await repos().plattformumzug.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "nicht_genannt", genannt: ["PS4", "PS5"] });
 			const route = await ruf(`/api/releases/${ALT}/plattform`, { plattform: "PS3" });
 			expect(route.status).toBe(409);
 			expect(route.json.fehler).toContain("Sony nennt PS3");
@@ -236,7 +236,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 		it("ohne Trophaeenliste", async () => {
 			await bestand();
 			await env.DB.prepare("UPDATE trophy_progress SET release_id = NULL").run();
-			expect(await repos().games.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "ohne_liste" });
+			expect(await repos().plattformumzug.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "ohne_liste" });
 			expect(await ereignisse()).toEqual([]);
 		});
 
@@ -260,7 +260,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 				await bestand();
 				await env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (20, ?, 'PS3')").bind(SPIEL).run();
 				await env.DB.prepare(anlage).run();
-				expect(await repos().games.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "ziel_belegt", grund });
+				expect(await repos().plattformumzug.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "ziel_belegt", grund });
 				expect((await ruf(`/api/releases/${ALT}/plattform`, { plattform: "PS3" })).status).toBe(409);
 				await unberuehrt();
 			});
@@ -272,7 +272,7 @@ describe("Plattform umstellen per Umzug (Nachtrag f1z)", () => {
 				env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (20, ?, 'PS3')").bind(SPIEL),
 				env.DB.prepare("INSERT INTO digital_entitlement (release_id, source) VALUES (20, 'kauf')"),
 			]);
-			expect(await repos().games.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "berechtigung_doppelt", quelle: "kauf" });
+			expect(await repos().plattformumzug.plattformUmstellen(ALT, "PS3")).toEqual({ fehler: "berechtigung_doppelt", quelle: "kauf" });
 			await unberuehrt();
 		});
 	});

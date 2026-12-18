@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import type { SpielDetail, SpielNachIgdbZeile } from "../db/games";
+import type { SpielNachIgdbZeile } from "../db/games";
+import type { SpielDetail } from "../db/sammlung";
 import type { KandidatSpalten, KandidatZeile } from "../db/igdb";
 import type { PlanArt } from "../db/plan";
 import { heuteIso, metadatenAus, normalisiereTrefferliste, ordneKandidaten, suchWoerter, type IgdbKandidat } from "../domain/igdb";

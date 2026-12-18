@@ -97,7 +97,7 @@ describe("Kennzahlen fuers Dashboard (Stufe 19a)", () => {
 
 	/**
 	 * Die Bedingung hat zwei Fassungen (AUSSER_SAMMLUNG und AUSSER_SAMMLUNG_GEJOINT
-	 * fuer GamesRepository, seit 24d aus einem gemeinsamen Rest). Laufen sie
+	 * fuer SammlungRepository, seit 24d aus einem gemeinsamen Rest). Laufen sie
 	 * auseinander, zaehlt das Dashboard eine andere Sammlung als die
 	 * Sammlungsansicht - dieser Test faellt dann.
 	 */
