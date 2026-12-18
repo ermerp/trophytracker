@@ -15,9 +15,9 @@ Die vollständige Spezifikation steht in [`docs/spec/`](docs/spec/README.md).
 ## Stand
 
 **Alle Funktionsstufen sind durch; Stufe 21 ist am 08.10.2026 abgenommen.** Der
-Preisalarm (20g) ist seit dem 30.10.2026 dabei. Offen sind die fünf finalen
-Stufen: Sammlung finalisieren, Oberfläche und Bedienbarkeit, Refactoring,
-Wiederherstellungsprobe, Außendarstellung. Die Einzelheiten stehen in
+Preisalarm (20g) ist seit dem 30.10.2026 dabei. Von den fünf
+finalen Stufen sind Sammlung, Oberfläche und Refactoring abgeschlossen
+(18.12.2026); offen sind Wiederherstellungsprobe und Außendarstellung. Die Einzelheiten stehen in
 [Abschnitt 16](docs/spec/16-umsetzung.md), die Fassungsgeschichte in
 [`docs/changelog.md`](docs/changelog.md).
 
