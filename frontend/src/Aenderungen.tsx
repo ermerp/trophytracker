@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { gesetzteQuelle, leererSatz } from './aenderungsfilter'
-import { EREIGNIS_QUELLEN, QUELLETEXT, alsDatum, anfrage, type Ereignis, type EreignisSeite } from './api'
+import { EREIGNIS_QUELLEN, QUELLETEXT, alsDatum, anfrage, fehlersatz, type Ereignis, type EreignisSeite } from './api'
 import { Chips, type ChipGruppe } from './Chips'
 import { FeedZeile } from './FeedZeile'
 import { Kopfzeile } from './Kopfzeile'
@@ -48,7 +48,7 @@ export function Aenderungen() {
         setWeiter(seite.weiter)
         setMeldung(null)
       } catch (f) {
-        if (meiner === abruf.current) setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+        if (meiner === abruf.current) setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
       } finally {
         if (meiner === abruf.current) setLaeuft(false)
       }

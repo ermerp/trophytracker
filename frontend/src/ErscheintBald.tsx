@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PLAN_ARTTEXT, anfrage, datum, type ErscheintBaldEintrag } from './api'
+import { PLAN_ARTTEXT, anfrage, datum, fehlersatz, type ErscheintBaldEintrag } from './api'
 import { Kopfzeile } from './Kopfzeile'
 
 /**
@@ -19,7 +19,7 @@ export function ErscheintBald() {
   useEffect(() => {
     anfrage<{ anzahl: number; eintraege: ErscheintBaldEintrag[] }>('/api/upcoming')
       .then(setDaten)
-      .catch((f) => setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.'))
+      .catch((f) => setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.')))
   }, [])
 
   return (

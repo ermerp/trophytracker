@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { anfrage, STATUSTEXT, type BacklogKandidat, type PlayStatus } from './api'
+import { anfrage, fehlersatz, STATUSTEXT, type BacklogKandidat, type PlayStatus } from './api'
 import { Meldungen, PLAN_CHIPS, PlanKarte, Reiter, SORTIERBAR, SORTIER_NATUERLICH, type ListenSortierung, usePlanListe } from './Absichten'
 import { useAnsicht } from './Ansicht'
 import { Chips } from './Chips'
@@ -75,7 +75,7 @@ export function Backlog() {
       setGesetzt(`„${k.titel}" (${k.plattform}): ${STATUSTEXT[status]}.`)
       await Promise.all([liste.laden(), kandidatenLaden()])
     } catch (f) {
-      liste.setMeldung(f instanceof Error ? f.message : 'Zustand setzen fehlgeschlagen.')
+      liste.setMeldung(fehlersatz(f, 'Zustand setzen fehlgeschlagen.'))
     } finally {
       liste.setLaeuft(false)
     }

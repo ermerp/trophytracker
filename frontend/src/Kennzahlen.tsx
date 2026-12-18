@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
 	anfrage,
 	datum,
+	fehlersatz,
 	PLATTFORMEN,
 	PLAY_STATUS,
 	STATUSTEXT,
@@ -44,7 +45,7 @@ export function Kennzahlen() {
 		// 27.09.2026) – anders als die Kachel-/Zeilen-Wahl aus Stufe 19.
 		anfrage<Zahlen>('/api/stats')
 			.then(setZahlen)
-			.catch((f) => setMeldung(f instanceof Error ? f.message : 'Die Kennzahlen ließen sich nicht laden.'))
+			.catch((f) => setMeldung(fehlersatz(f, 'Die Kennzahlen ließen sich nicht laden.')))
 	}, [])
 
 	if (meldung) return <p className="ruhig">{meldung}</p>

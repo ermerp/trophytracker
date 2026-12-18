@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { anfrage, kurzesDatum, type EreignisQuelle } from './api'
+import { anfrage, fehlersatz, kurzesDatum, type EreignisQuelle } from './api'
 import { FeedZeile } from './FeedZeile'
 import { useMedienabfrage } from './useMedienabfrage'
 import { FEED_DESKTOP, FEED_HANDY, passendeEintraege } from './feedhoehe'
@@ -66,7 +66,7 @@ export function Neu() {
 				if (aktuell) setZeilen(s.zeilen)
 			})
 			.catch((f) => {
-				if (aktuell) setMeldung(f instanceof Error ? f.message : 'Der Verlauf ließ sich nicht laden.')
+				if (aktuell) setMeldung(fehlersatz(f, 'Der Verlauf ließ sich nicht laden.'))
 			})
 		return () => {
 			aktuell = false

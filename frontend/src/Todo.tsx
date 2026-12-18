@@ -2,7 +2,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from 'react-router-dom'
-import { anfrage, type PlanEintrag } from './api'
+import { anfrage, fehlersatz, type PlanEintrag } from './api'
 import { Meldungen, PLAN_CHIPS, PlanKarte, Reiter, usePlanListe, type PlanListe } from './Absichten'
 import { Chips } from './Chips'
 import { Kopfzeile } from './Kopfzeile'
@@ -55,7 +55,7 @@ export function Todo() {
 		try {
 			await anfrage('/api/plans/reorder', { methode: 'PUT', koerper: { art: 'todo', orderedIds: offene.map((e) => e.id) } })
 		} catch (f) {
-			setMeldung(f instanceof Error ? f.message : 'Sortieren fehlgeschlagen.')
+			setMeldung(fehlersatz(f, 'Sortieren fehlgeschlagen.'))
 			await laden()
 		}
 	}

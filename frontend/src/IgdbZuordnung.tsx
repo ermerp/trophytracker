@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { anfrage, type IgdbKandidat } from './api'
+import { anfrage, fehlersatz, type IgdbKandidat } from './api'
 import { ANKER, einstellungenZiel } from './einstellungstexte'
 import { IgdbSuche, KandidatenListe } from './IgdbSuche'
 
@@ -40,7 +40,7 @@ export function IgdbZuordnung() {
     try {
       setDaten(await anfrage<Antwort>(`/api/igdb/offen?limit=${SEITE}&offset=${offset}`))
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [offset])
 
@@ -62,7 +62,7 @@ export function IgdbZuordnung() {
       setMeldung(erfolg)
       erledigt(id)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
     } finally {
       setLaeuft(null)
     }

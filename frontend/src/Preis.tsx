@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { anfrage, euro, type VerworfenesAngebot } from './api'
+import { anfrage, euro, fehlersatz, type VerworfenesAngebot } from './api'
 import { angebotEintraege, angebotZuruecknehmen, mitMarktmeldung, type AngebotAntwort } from './preisliste'
 import { useEscape } from './spieldetail/useEscape'
 import { Zeichen } from './Symbole'
@@ -179,7 +179,7 @@ export function VerworfeneAngebote({
         if (!abgelegt) setVerworfene(a.verworfene)
       })
       .catch((f: unknown) => {
-        if (!abgelegt) setMeldung(f instanceof Error ? f.message : 'Die verworfenen Angebote ließen sich nicht laden.')
+        if (!abgelegt) setMeldung(fehlersatz(f, 'Die verworfenen Angebote ließen sich nicht laden.'))
       })
       .finally(() => {
         if (!abgelegt) setGeladen(true)
@@ -201,7 +201,7 @@ export function VerworfeneAngebote({
       if (a.meldung) setMeldung(mitMarktmeldung('Zurückgenommen.', a))
       onGeaendert()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }

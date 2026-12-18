@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import {
   anfrage,
+  fehlersatz,
   gebrauchtpreisText,
   marktBefund,
   produktNameAbweichend,
@@ -65,7 +66,7 @@ export function PreisBlock({
         setFehler(null)
       })
       .catch((f: unknown) => {
-        if (aktuell) setFehler(f instanceof Error ? f.message : 'Der Preisverlauf ließ sich nicht laden.')
+        if (aktuell) setFehler(fehlersatz(f, 'Der Preisverlauf ließ sich nicht laden.'))
       })
     return () => {
       aktuell = false

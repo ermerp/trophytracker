@@ -5,7 +5,7 @@
  * Text des Browsers („Failed to fetch"). Offline kommt er auch beim Lesen:
  * Der Service Worker antwortet aus dem Cache und hat für nie Geöffnetes
  * nichts. Hier wird daraus ein `NetzFehler` mit deutschem Satz – an einer
- * Stelle, weil die Ansichten `f.message` zeigen, wie es kommt.
+ * Stelle, weil `fehlersatz` (api.ts) den Satz zeigt, wie er kommt.
  *
  * Eigene Datei ohne React und ohne DOM-Typen, damit ein Test sie erreicht.
  */

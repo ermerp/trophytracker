@@ -8,6 +8,7 @@ import {
   STATUSTEXT,
   anfrage,
   datum,
+  fehlersatz,
   type Platin,
   type PlayStatus,
   type ReviewAktion,
@@ -59,7 +60,7 @@ export function Pruefliste() {
       setEintrag(q.eintraege[0] ?? null)
       setFortschritt(f)
     } catch (fehler) {
-      setMeldung(fehler instanceof Error ? fehler.message : 'Laden fehlgeschlagen.')
+      setMeldung(fehlersatz(fehler, 'Laden fehlgeschlagen.'))
     }
   }, [])
 
@@ -92,7 +93,7 @@ export function Pruefliste() {
         const q = await anfrage<Queue>('/api/review/queue?limit=1')
         setEintrag(q.eintraege[0] ?? null)
       } catch (fehler) {
-        setMeldung(fehler instanceof Error ? fehler.message : 'Entscheidung fehlgeschlagen.')
+        setMeldung(fehlersatz(fehler, 'Entscheidung fehlgeschlagen.'))
       } finally {
         setLaeuft(false)
       }

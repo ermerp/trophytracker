@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { stateNachFilter } from './filterverlauf'
-import { PLAN_STATUSTEXT, PLATTFORMEN, anfrage, datum, umhaengenZuruecknehmen, type PlanArt, type PlanEintrag, type PlayStatus, type Umgehaengt } from './api'
+import { PLAN_STATUSTEXT, PLATTFORMEN, anfrage, datum, fehlersatz, umhaengenZuruecknehmen, type PlanArt, type PlanEintrag, type PlayStatus, type Umgehaengt } from './api'
 import { SORTIERBAR, SORTIERTEXT, SORTIER_NATUERLICH, VERGLEICH, type Richtung, type Sortierung } from './vergleich'
 import type { Ansichtsart } from './Ansicht'
 import type { ChipGruppe } from './Chips'
@@ -109,7 +109,7 @@ export function usePlanListe(art: PlanArt) {
       setDaten({ ...d, eintraege: [...d.eintraege].sort(VERGLEICH(sortierung, richtung)) })
       setLadefehler(null)
     } catch (f) {
-      setLadefehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setLadefehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [art, sortierung, richtung, nurFavoriten, alle, plattformParam, suche])
 
@@ -167,7 +167,7 @@ export function usePlanListe(art: PlanArt) {
       // Kauf noch von Hand auf erledigt.
       ersetze(await anfrage<PlanEintrag>(`/api/plans/${id}`, { methode: 'PATCH', koerper }))
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Ändern fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Ändern fehlgeschlagen.'))
     }
   }
 
@@ -181,7 +181,7 @@ export function usePlanListe(art: PlanArt) {
       setDaten((d) => d && { ...d, eintraege: d.eintraege.filter((x) => x.id !== e.id) })
       if (eben?.id === e.id) setEben(null)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Entfernen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Entfernen fehlgeschlagen.'))
     }
   }
 
@@ -198,7 +198,7 @@ export function usePlanListe(art: PlanArt) {
       await laden()
       return e
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Anlegen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Anlegen fehlgeschlagen.'))
       return null
     } finally {
       setLaeuft(false)
@@ -216,7 +216,7 @@ export function usePlanListe(art: PlanArt) {
       await anfrage(`/api/releases/${e.releaseId}/play-status`, { methode: 'PATCH', koerper: { status } })
       await laden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Bewerten fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Bewerten fehlgeschlagen.'))
     }
   }
 
@@ -240,7 +240,7 @@ export function usePlanListe(art: PlanArt) {
       if (e.art !== art) await laden()
       else setDaten((d) => d && { ...d, eintraege: d.eintraege.filter((x) => x.id !== e.id) })
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Rückgängig fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Rückgängig fehlgeschlagen.'))
     }
   }
 

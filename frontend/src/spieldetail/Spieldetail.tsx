@@ -4,6 +4,7 @@ import {
   PLAN_ARTTEXT,
   PLATTFORMEN,
   anfrage,
+  fehlersatz,
   igdbLink,
   zeitpunkt,
   type Ereignis,
@@ -119,7 +120,7 @@ function Ansicht({ id }: { id: string | undefined }) {
       setFehler(null)
       await verlaufLaden(null)
     } catch (f) {
-      setFehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setFehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [id, verlaufLaden])
 
@@ -210,7 +211,7 @@ function Ansicht({ id }: { id: string | undefined }) {
       if (text) setMeldung(text)
       await laden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }
@@ -250,7 +251,7 @@ function Ansicht({ id }: { id: string | undefined }) {
       setMeldung('Von der Liste entfernt.')
       await laden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }
@@ -452,7 +453,7 @@ function Ansicht({ id }: { id: string | undefined }) {
       await anfrage(`/api/games/${spiel.id}`, { methode: 'DELETE' })
       navigate('/sammlung')
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Löschen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Löschen fehlgeschlagen.'))
       setLaeuft(false)
     }
   }
@@ -474,7 +475,7 @@ function Ansicht({ id }: { id: string | undefined }) {
         await anfrage(`/api/releases/${r.id}`, { methode: 'DELETE' })
         navigate('/sammlung')
       } catch (f) {
-        setMeldung(f instanceof Error ? f.message : 'Löschen fehlgeschlagen.')
+        setMeldung(fehlersatz(f, 'Löschen fehlgeschlagen.'))
         setLaeuft(false)
       }
       return

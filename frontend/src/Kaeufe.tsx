@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { anfrage, datumMitJahr, type IgdbKandidat } from './api'
+import { anfrage, datumMitJahr, fehlersatz, type IgdbKandidat } from './api'
 import { stateNachFilter } from './filterverlauf'
 import {
   alleGewaehlt,
@@ -56,8 +56,6 @@ import { useDanebenSchliesst, useMenueInsBild } from './verankertesMenue'
 type Reiter = 'offen' | 'ausgeblendet'
 
 const plattformText = (p: string) => (p === 'PSVITA' ? 'Vita' : p)
-const fehlerText = (f: unknown, sonst: string) => (f instanceof Error ? f.message : sonst)
-
 export function Kaeufe() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -76,7 +74,7 @@ export function Kaeufe() {
     try {
       setDaten(await anfrage<OffeneKaeufe>('/api/psn/kaeufe-offen'))
     } catch (f) {
-      setMeldung(fehlerText(f, 'Die Käufe ließen sich nicht laden.'))
+      setMeldung(fehlersatz(f, 'Die Käufe ließen sich nicht laden.'))
     }
   }, [])
 
@@ -104,7 +102,7 @@ export function Kaeufe() {
     try {
       await aktion()
     } catch (f) {
-      setMeldung(fehlerText(f, sonst))
+      setMeldung(fehlersatz(f, sonst))
     } finally {
       setLaeuft(false)
     }
@@ -196,7 +194,7 @@ export function Kaeufe() {
       platzWeg(key)
     } catch (f) {
       setPlatz((m) => new Map(m).set(key, { ...p, schritte: p.schritte.slice(i) }))
-      setMeldung(`Rückgängig nur zum Teil: ${fehlerText(f, 'fehlgeschlagen')} – „Rückgängig" an der Zeile versucht den Rest noch einmal.`)
+      setMeldung(`Rückgängig nur zum Teil: ${fehlersatz(f, 'fehlgeschlagen')} – „Rückgängig" an der Zeile versucht den Rest noch einmal.`)
     } finally {
       setLaeuft(false)
     }
@@ -562,7 +560,7 @@ function UebernahmeTafel({
         setWahl(undefined)
         if (q !== null) setGesucht(true)
       } catch (f) {
-        setFehler(fehlerText(f, 'IGDB ließ sich nicht fragen.'))
+        setFehler(fehlersatz(f, 'IGDB ließ sich nicht fragen.'))
       } finally {
         setSucht(false)
       }

@@ -7,6 +7,7 @@ import {
   QUELLENTEXT,
   anfrage,
   euro,
+  fehlersatz,
   gebrauchtpreisText,
   storeUrl,
   type ErfasstAntwort,
@@ -440,7 +441,7 @@ export function useRueckweg(laden: () => Promise<unknown>, setMeldung: (m: strin
       setRueckweg(await aktion())
       await laden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
     } finally {
       unterwegs.current = false
       setLaeuft(false)
@@ -463,7 +464,7 @@ export function useRueckweg(laden: () => Promise<unknown>, setMeldung: (m: strin
       // Kein Fehler, nur ein Stand – ohne Schritte, also ohne „Rückgängig".
       if (folge !== null) setRueckweg({ text: folge, schritte: [] })
     } catch (f) {
-      setMeldung(f instanceof Error ? `Rückgängig nur zum Teil: ${f.message}` : 'Rückgängig fehlgeschlagen.')
+      setMeldung(f instanceof Error ? `Rückgängig nur zum Teil: ${fehlersatz(f, 'Ein Schritt ist fehlgeschlagen.')}` : 'Rückgängig fehlgeschlagen.')
     } finally {
       await laden()
       unterwegs.current = false

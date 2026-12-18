@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { STATUSTEXT, anfrage, type PlayStatus } from './api'
+import { STATUSTEXT, anfrage, fehlersatz, type PlayStatus } from './api'
 import { ANKER } from './einstellungstexte'
 
 /**
@@ -31,7 +31,7 @@ export function Abweichungen() {
   useEffect(() => {
     anfrage<Antwort>('/api/deviations')
       .then(setDaten)
-      .catch((f: unknown) => setFehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.'))
+      .catch((f: unknown) => setFehler(fehlersatz(f, 'Laden fehlgeschlagen.')))
   }, [])
 
   return (
