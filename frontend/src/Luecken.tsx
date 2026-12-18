@@ -4,7 +4,22 @@ import { stateNachFilter } from './filterverlauf'
 import { STATUSTEXT, anfrage, marktBefund, type DiscFassung, type PlayStatus } from './api'
 import { Sortierleiste, type Richtung } from './Sortierung'
 import { LUECKEN_NATUERLICH, LUECKEN_SORTIERUNG, lueckenVergleich, type LueckenSortierung } from './vergleich'
-import { PREIS_FILTER_TEXT, discFassungZurueck, erledigteListe, lueckeMenue, lueckenSortierwert, nachBefund, preisFilterAusParam, type MenueAktion } from './preisliste'
+import {
+  LUECKEN_PARAMETER,
+  PREIS_FILTER_TEXT,
+  discFassungZurueck,
+  erledigteListe,
+  lueckeMenue,
+  lueckenAnsicht,
+  lueckenAufteilen,
+  lueckenLeertext,
+  lueckenParameter,
+  lueckenSortierwert,
+  nachBefund,
+  preisFilterAusParam,
+  type LueckenAnsicht,
+  type MenueAktion,
+} from './preisliste'
 import { Ladefehler, Reiter } from './Absichten'
 import { Chips, type ChipGruppe } from './Chips'
 import { Kopfzeile } from './Kopfzeile'
@@ -15,30 +30,32 @@ import { WUNSCH_REITER } from './Wunschliste'
 import { hinweisdateiTeilen } from './hinweisdatei'
 
 /**
- * Lücken (Use Case 3, Stufe 14): digital gespielt, Disc-Fassung belegt,
- * nicht im Regal. „physisch nicht gewünscht" ist ein verworfener Kaufeintrag
- * (5.3) – die Lücke bleibt als Tatsache in der View, die Ansicht blendet sie
- * nur aus; „Rückgängig" und „wieder zeigen" löschen den Eintrag (wie
- * „nicht vorgesehen" im Backlog).
+ * Lücken (Use Case 3, Stufe 14): digital gespielt, nicht im Regal – in drei
+ * Kategorien hinter einem Umschalter. Welche gilt, steht in der URL und
+ * übersteht ein Neuladen (`lueckenAnsicht`). Jede Zeile steht in genau einer:
  *
- * Daneben „Disc unklar": digital gespielt, nicht im Regal, aber ohne Beleg
- * für eine Disc (Entscheidung des Nutzers vom 16.09.2026, Block B). Dort
- * entsteht das „nein" von Hand – oder ein „ja", wenn er es besser weiß als
- * IGDB. **„physisch nicht gewünscht" gibt es dort nicht** (Entscheidung des
- * Nutzers vom 02.10.2026): eine einzige Frage – gibt es die Disc? Die Absicht
- * entscheidet sich danach unter „Disc belegt".
+ * - **Disc belegt:** Die Disc gibt es. Hier entscheidet sich die Absicht:
+ *   auf die Kaufliste oder physisch nicht gewünscht.
+ * - **Disc unklar** (`unbekannte=1`): ohne Beleg für eine Disc (Entscheidung
+ *   des Nutzers vom 16.09.2026, Block B). Dort entsteht das „nein" von Hand –
+ *   oder ein „ja", wenn er es besser weiß als IGDB. **„physisch nicht
+ *   gewünscht" gibt es dort nicht** (Entscheidung des Nutzers vom
+ *   02.10.2026): eine einzige Frage – gibt es die Disc?
+ * - **Nicht gewünscht** (`verworfene=1`, Nachtrag f2o): was der Nutzer
+ *   physisch nicht will, gleich ob die Disc belegt ist. Dahinter steht ein
+ *   verworfener Kaufeintrag (5.3) – die Lücke bleibt als Tatsache in der
+ *   View; „Rückgängig" und „Wieder als Lücke zeigen" löschen den Eintrag.
+ *
+ * Die Ansicht holt immer alles und teilt im Browser auf (`lueckenAufteilen`),
+ * Umschalten kostet keinen Abruf.
  *
  * Seit Nachtrag f2e (Entscheidung des Nutzers vom 27.11.2026):
  *
- * - **Ein Umschalter statt zweier Blöcke.** „Disc belegt | Disc unklar" steht
- *   oben; vorher lag der zweite Block erst nach allen Lücken und war
- *   zugeklappt kaum zu finden (Rückmeldung vom 02.10.2026). Der Zustand
- *   bleibt im URL-Parameter `unbekannte=1` und übersteht ein Neuladen.
  * - **Zeilen wie Wunsch- und Kaufliste**, mit „auf die Kaufliste" als
  *   Hauptaktion. Bis hierher übernahm erst die Kaufliste die Lücken aus
  *   ihrem Kandidatenblock; jetzt geschieht es dort, wo die Lücke steht.
  * - **Was schon auf der Kaufliste steht, trägt den Wagen** (Nachtrag f2m,
- *   `aufKaufliste`), in beiden Umschaltern; „auf die Kaufliste" und „physisch
+ *   `aufKaufliste`), in jeder Kategorie; „auf die Kaufliste" und „physisch
  *   nicht gewünscht" entfallen dort (`lueckeMenue`).
  *
  * Der Gebrauchtpreis ist eine Forderung eines Anbieters, kein Wert. Die eBay-
@@ -95,31 +112,34 @@ const SONDERFALLTEXT: Record<NonNullable<Hinweis['sonderfall']>, string> = { cod
 
 type EinleseAntwort = { einlesung: string; eingelesen: number; uebersprungen: number }
 
-/** Nur noch „auch verworfene" – „Disc unklar" ist seit f2e der Umschalter oben. */
-const LUECKEN_CHIPS: readonly ChipGruppe[] = [{ param: 'verworfene', titel: 'Verworfene', werte: [['1', 'auch verworfene']] }]
-
 /**
- * Unter „Disc belegt" dazu der Gebrauchtpreis (Nachtrag f2e-c), mit demselben
- * Parameter wie auf Wunsch- und Kaufliste. Digitalpreis und Angebot fehlen:
- * Eine Lücke ist digital schon gespielt, die Zeile trägt keinen Store-Preis.
- * Unter „Disc unklar" fehlt auch er, weil die Frage-Zeile keinen Preis zeigt –
- * ein gesetzter Filter bleibt in der URL und wirkt beim Zurückschalten wieder.
+ * Der Gebrauchtpreis (Nachtrag f2e-c), mit demselben Parameter wie auf
+ * Wunsch- und Kaufliste. Digitalpreis und Angebot fehlen: Eine Lücke ist
+ * digital schon gespielt, die Zeile trägt keinen Store-Preis. Unter „Disc
+ * unklar" fehlt auch er, weil die Frage-Zeile keinen Preis zeigt – ein
+ * gesetzter Filter bleibt in der URL und wirkt beim Zurückschalten wieder.
  */
-const LUECKEN_CHIPS_BELEGT: readonly ChipGruppe[] = [
-  ...LUECKEN_CHIPS,
+const LUECKEN_CHIPS: readonly ChipGruppe[] = [
   { param: 'preis', titel: 'Auswahl', mehrfach: true, werte: [['gebraucht', PREIS_FILTER_TEXT.gebraucht]] },
+]
+const KEINE_CHIPS: readonly ChipGruppe[] = []
+
+const ANSICHTEN: ReadonlyArray<readonly [LueckenAnsicht, string]> = [
+  ['belegt', 'Disc belegt'],
+  ['unklar', 'Disc unklar'],
+  ['verworfen', 'Nicht gewünscht'],
 ]
 
 /** Ob die Lücke auf der Kaufliste steht; ein fehlendes Feld heißt „nicht bekannt" und zeigt nichts. */
 const aufListe = (l: Luecke) => (l.aufKaufliste ?? null) !== null
 
-type Antwort = { anzahl: number; verworfen: number; unbekannt: number; mitHinweis: number; luecken: Luecke[]; moeglich: Luecke[] }
+type Antwort = { mitHinweis: number; luecken: Luecke[]; moeglich: Luecke[] }
 
 export function Luecken() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
-  const mitVerworfenen = params.get('verworfene') === '1'
-  const unklar = params.get('unbekannte') === '1'
+  const ansicht = lueckenAnsicht(params)
+  const unklar = ansicht === 'unklar'
   // Nur „mit Gebrauchtpreis" hat hier eine Bedeutung (Nachtrag f2e-c).
   const nurGebraucht = preisFilterAusParam(params.get('preis')).has('gebraucht')
   const sortierung: LueckenSortierung =
@@ -127,8 +147,8 @@ export function Luecken() {
   const richtung: Richtung = params.get('richtung') === 'ab' || params.get('richtung') === 'auf'
     ? (params.get('richtung') as Richtung)
     : LUECKEN_NATUERLICH[sortierung]
-  // Die Suche filtert im Worker Listen und Zähler mit (Nachtrag f1s) – die
-  // Umschalter zählen dann nur Treffer, wie Wunsch- und Kaufliste.
+  // Die Suche filtert im Worker (Nachtrag f1s), die Umschalter zählen die
+  // geladenen Listen und damit nur Treffer, wie Wunsch- und Kaufliste.
   const suche = (params.get('suche') ?? '').trim()
   const [daten, setDaten] = useState<Antwort | null>(null)
   const [ladefehler, setLadefehler] = useState<string | null>(null)
@@ -136,15 +156,14 @@ export function Luecken() {
 
   const laden = useCallback(async () => {
     try {
-      const abfrage = new URLSearchParams({ unbekannte: '1' })
-      if (mitVerworfenen) abfrage.set('verworfene', '1')
+      const abfrage = new URLSearchParams({ unbekannte: '1', verworfene: '1' })
       if (suche) abfrage.set('suche', suche)
       setDaten(await anfrage<Antwort>(`/api/gaps?${abfrage}`))
       setLadefehler(null)
     } catch (f) {
       setLadefehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
     }
-  }, [mitVerworfenen, suche])
+  }, [suche])
 
   useEffect(() => {
     void laden()
@@ -152,12 +171,9 @@ export function Luecken() {
 
   const weg = useRueckweg(laden, setMeldung)
 
-  function segment(zuUnklar: boolean) {
-    if (zuUnklar === unklar) return
-    const neu = new URLSearchParams(params)
-    if (zuUnklar) neu.set('unbekannte', '1')
-    else neu.delete('unbekannte')
-    setParams(neu, { replace: true, state: stateNachFilter(location.state) })
+  function segment(ziel: LueckenAnsicht) {
+    if (ziel === ansicht) return
+    setParams(lueckenParameter(params, ziel), { replace: true, state: stateNachFilter(location.state) })
   }
 
   /** Die Disc-Frage unter „Disc unklar"; Rückgängig setzt sie auf „unbekannt" zurück. */
@@ -214,20 +230,27 @@ export function Luecken() {
     if (planId === null) return
     void weg.tue(async () => {
       await anfrage(`/api/plans/${planId}`, { methode: 'DELETE' })
-      return null
+      return {
+        text: `„${l.titel}" steht wieder unter „${l.discFassung === 'ja' ? 'Disc belegt' : 'Disc unklar'}".`,
+        schritte: [{ methode: 'POST', pfad: `/api/gaps/${l.releaseId}/verwerfen` }],
+      }
     })
   }
 
-  const belegt = daten?.luecken.filter((l) => !nurGebraucht || l.besterGebrauchtpreisCents !== null)
+  const listen = daten && lueckenAufteilen(daten)
+  const alle = listen?.[ansicht] ?? []
+  // Die Frage-Zeile zeigt keinen Preis, dort wirkt der Filter nicht.
+  const gezeigt = nurGebraucht && !unklar ? alle.filter((l) => l.besterGebrauchtpreisCents !== null) : alle
 
-  const ebayUnbekannt = daten ? daten.moeglich.filter((l) => !l.verworfen && l.marktRohangebote === 0).length : 0
+  const ebayUnbekannt = listen ? listen.unklar.filter((l) => l.marktRohangebote === 0).length : 0
 
   return (
     <>
       <Kopfzeile titel="Lücken" sucheParam="suche" />
       <Reiter eintraege={WUNSCH_REITER} />
       <Chips
-        gruppen={unklar ? LUECKEN_CHIPS : LUECKEN_CHIPS_BELEGT}
+        gruppen={unklar ? KEINE_CHIPS : LUECKEN_CHIPS}
+        behalten={LUECKEN_PARAMETER}
         rechts={
           // Unter „Disc unklar" ordnet der Befund (`nachBefund`), nicht die Sortierung.
           !unklar && (
@@ -252,20 +275,22 @@ export function Luecken() {
       />
 
       <div className="seite">
-        <div className="segmente" role="group" aria-label="Disc-Fassung">
-          <button type="button" aria-pressed={!unklar} onClick={() => segment(false)}>
-            Disc belegt{daten && <span className="zahl">{daten.anzahl}</span>}
-          </button>
-          <button type="button" aria-pressed={unklar} onClick={() => segment(true)}>
-            Disc unklar{daten && <span className="zahl">{daten.unbekannt}</span>}
-          </button>
+        <div className="segmente gestapelt" role="group" aria-label="Kategorie">
+          {ANSICHTEN.map(([wert, text]) => (
+            <button key={wert} type="button" aria-pressed={wert === ansicht} onClick={() => segment(wert)}>
+              {text}
+              {listen && <span className="zahl">{listen[wert].length}</span>}
+            </button>
+          ))}
         </div>
         <p className="ruhig klein">
           {unklar
             ? `Digital gespielt, nicht im Regal – gibt es eine Disc? Deine Antwort überschreibt IGDB nicht mehr.${
                 ebayUnbekannt > 0 ? ` ${ebayUnbekannt} davon kennt eBay gar nicht.` : ''
               }`
-            : 'Digital gespielt, als Disc erschienen, nicht im Regal.'}
+            : ansicht === 'verworfen'
+              ? 'Digital gespielt, nicht im Regal – physisch nicht gewünscht.'
+              : 'Digital gespielt, als Disc erschienen, nicht im Regal.'}
         </p>
         {unklar && (
           <div className="hinweise-einstieg">
@@ -274,7 +299,7 @@ export function Luecken() {
             </button>
             <span className="klein">
               {daten && daten.mitHinweis > 0
-                ? `${daten.mitHinweis} von ${daten.unbekannt} mit Hinweis`
+                ? `${daten.mitHinweis} von ${listen?.unklar.length ?? 0} mit Hinweis`
                 : 'Recherche des Assistenten, als Datei'}
             </span>
             <input
@@ -294,42 +319,26 @@ export function Luecken() {
 
         <Ladefehler text={ladefehler} />
 
-        {!daten ? (
+        {!listen ? (
           <p className="ruhig">wird geladen …</p>
-        ) : unklar ? (
-          daten.moeglich.length === 0 ? (
-            <p className="ruhig">{suche ? 'Nichts passt zum Filter.' : 'Nichts offen.'}</p>
-          ) : (
-            <ul className="preisliste">
-              {nachBefund(daten.moeglich).map((l) => (
-                <FrageZeile key={l.releaseId} l={l}>
-                  {l.verworfen ? (
-                    <button type="button" disabled={weg.laeuft} onClick={() => wiederZeigen(l)}>wieder zeigen</button>
-                  ) : (
-                    <>
-                      <button type="button" disabled={weg.laeuft} onClick={() => void discSetzen(l, 'ja')}>Disc gibt es</button>
-                      <button type="button" disabled={weg.laeuft} onClick={() => void discSetzen(l, 'nein')}>gibt es nicht</button>
-                    </>
-                  )}
-                </FrageZeile>
-              ))}
-            </ul>
-          )
-        ) : belegt && belegt.length === 0 ? (
+        ) : gezeigt.length === 0 ? (
           <p className="ruhig">
-            {(nurGebraucht && daten.luecken.length > 0) || (suche && daten.anzahl === 0 && daten.verworfen === 0)
-              ? 'Nichts passt zum Filter.'
-              : daten.anzahl === 0 && daten.verworfen === 0
-              ? 'Keine Lücken. Lücke ist ein digital gespieltes Release, dessen Disc-Fassung belegt ist und das nicht im Regal steht.'
-              : suche
-              ? 'Alle Treffer sind verworfen – „auch verworfene" holt sie zurück.'
-              : 'Alle Lücken sind verworfen – „auch verworfene" holt sie zurück.'}
+            {lueckenLeertext(ansicht, { gefiltert: suche !== '' || alle.length > 0, verworfene: listen.verworfen.length })}
           </p>
+        ) : unklar ? (
+          <ul className="preisliste">
+            {nachBefund(gezeigt).map((l) => (
+              <FrageZeile key={l.releaseId} l={l}>
+                <button type="button" disabled={weg.laeuft} onClick={() => void discSetzen(l, 'ja')}>Disc gibt es</button>
+                <button type="button" disabled={weg.laeuft} onClick={() => void discSetzen(l, 'nein')}>gibt es nicht</button>
+              </FrageZeile>
+            ))}
+          </ul>
         ) : (
           <>
             <Spaltenkopf digital={false} />
             <ul className="preisliste">
-              {[...(belegt ?? [])].sort(lueckenVergleich<Luecke>(sortierung, richtung)).map((l) => (
+              {[...gezeigt].sort(lueckenVergleich<Luecke>(sortierung, richtung)).map((l) => (
                 <LueckeZeile key={l.releaseId} l={l} sortierung={sortierung} weg={weg} laden={laden} wiederZeigen={wiederZeigen} />
               ))}
             </ul>
@@ -343,8 +352,9 @@ export function Luecken() {
 }
 
 /**
- * Eine belegte Lücke: Plattform · Fortschritt in der Zustandsfarbe · Platin ·
- * Zustand · Sortierwert, rechts nur der Gebrauchtpreis.
+ * Eine Zeile unter „Disc belegt" und „Nicht gewünscht": Plattform ·
+ * Fortschritt in der Zustandsfarbe · Platin · Zustand · Sortierwert, rechts
+ * nur der Gebrauchtpreis. Dass sie nicht gewünscht ist, sagt die Kategorie.
  */
 function LueckeZeile({
   l,
@@ -381,7 +391,6 @@ function LueckeZeile({
   if (l.eigenerStatus) meta.push(STATUSTEXT[l.eigenerStatus])
   if (w) meta.push(<SortierwertText w={w} />)
   if (aufListe(l)) meta.push(<Wagenzeichen />)
-  if (l.verworfen) meta.push('verworfen')
 
   function aktion(a: MenueAktion) {
     switch (a) {
@@ -409,7 +418,7 @@ function LueckeZeile({
         // „physisch nicht gewünscht" (5.3): kauf/luecke/verworfen; Rückgängig löscht den Eintrag.
         void weg.tue(async () => {
           const a = await anfrage<{ id: number }>(`/api/gaps/${l.releaseId}/verwerfen`, { methode: 'POST' })
-          return { text: `„${l.titel}" als physisch nicht gewünscht verworfen.`, schritte: [{ methode: 'DELETE', pfad: `/api/plans/${a.id}` }] }
+          return { text: `„${l.titel}" steht jetzt unter „Nicht gewünscht".`, schritte: [{ methode: 'DELETE', pfad: `/api/plans/${a.id}` }] }
         })
         return
       case 'wiederZeigen':
@@ -421,7 +430,7 @@ function LueckeZeile({
   return (
     <PreisZeile
       schluessel={`l${l.releaseId}`}
-      klasse={l.verworfen ? 'luecke erledigt' : 'luecke'}
+      klasse="luecke"
       spielId={l.spielId}
       titel={l.titel}
       bild={l.bild}
@@ -448,7 +457,7 @@ function LueckeZeile({
 function FrageZeile({ l, children }: { l: Luecke; children: ReactNode }) {
   const befund = marktBefund(l.marktRohangebote, l.marktGeprueftAm)
   return (
-    <li className={l.verworfen ? 'preisfrage erledigt' : 'preisfrage'}>
+    <li className="preisfrage">
       <Cover bild={l.bild} cover={l.bild !== null} titel={l.titel} ziel={`/spiel/${l.spielId}`} />
       <div className="preiszeile-text">
         <Link to={`/spiel/${l.spielId}`} className="preistitel">
@@ -463,7 +472,6 @@ function FrageZeile({ l, children }: { l: Luecke; children: ReactNode }) {
               <Wagenzeichen />
             </span>
           )}
-          {l.verworfen && <span>verworfen</span>}
         </span>
         {befund && <span className="preisbefund">{befund}</span>}
         {l.hinweis && l.discFassung === 'unbekannt' && <Recherche h={l.hinweis} />}

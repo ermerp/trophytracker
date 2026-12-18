@@ -538,3 +538,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 17.12.2026 | Der **Offline-Balken bleibt**, wie er ist, auch über dem Hintergrundbild im Spieldetail | [16.4](spec/16-4-checkliste-oberflaeche.md) |
 | 17.12.2026 | `/api/purchase-candidates` **entfällt**; die View `v_kaufkandidaten` geht mit der nächsten Migration, die `v_luecken` anfasst | [16.4](spec/16-4-finale-stufen.md) |
 | 18.12.2026 | Sammlung: Der **Sortierwert** steht in Kacheln **auf dem Cover**, in Zeilen **unter dem Titel**; fehlende Spielzeit heißt nur bei gespielten PS4- und PS5-Spielen „unbekannt“, bei reinen PS3- und Vita-Spielen und nie gespielten steht nichts; bei Sortierung nach Titel kein Wert | [13.1](spec/13-1-ansichten.md) |
+| 18.12.2026 | Lücken: **„physisch nicht gewünscht" ist eine dritte Kategorie** neben „Disc belegt" und „Disc unklar"; was dort liegt, verschwindet aus „Disc belegt" – ersetzt den Filter „auch verworfene" | [5.3](spec/05-3-luecke-verwerfen.md) |
+| 18.12.2026 | **Stufe 3 (Refactoring) ist nicht fertig**; Reihenfolge: erst Stufe 3 zu Ende, dann 4 und 5 | [16.4](spec/16-4-finale-stufen.md) |

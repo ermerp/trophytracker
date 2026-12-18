@@ -115,8 +115,7 @@
 /* Erledigt, verworfen: blass – aber nicht das Menue. Eine Deckkraft am
    ganzen <li> machte es zu einem eigenen Stapel, und die Tafel laege unter
    dem "..." der naechsten Zeile. */
-.preiszeile.erledigt > :not(.menueanker),
-.preisfrage.erledigt > * {
+.preiszeile.erledigt > :not(.menueanker) {
   opacity: 0.55;
 }
 
@@ -508,6 +507,24 @@
   background: var(--flaeche-hoch);
   color: var(--text);
   font-weight: 600;
+}
+
+/* Drei lange Namen (Luecken, Nachtrag f2o): Nebeneinander brauchen sie mit
+   dreistelligen Zahlen 425 px, am Handy sind 328 da. Dort steht die Zahl
+   deshalb unter dem Namen, und die Knoepfe fuellen die Breite. */
+@media (max-width: 47.99rem) {
+  .segmente.gestapelt {
+    display: flex;
+  }
+
+  .segmente.gestapelt button {
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    height: auto;
+    padding: var(--a1) var(--a2);
+  }
 }
 
 /* Am Handy stehen die Antworten unter dem Text, in dessen Spalte. */
