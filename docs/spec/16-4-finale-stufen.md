@@ -31,13 +31,13 @@ Die **Leseansichten** final durchgehen, in allen drei Breiten, dazu drei Dinge, 
 
 Ergebnis ist eine **Checkliste im Repository**, damit ein zweiter Durchgang vergleichbar ist: [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) (angelegt am 13.12.2026). **Reihenfolge** (Entscheidung des Nutzers vom 13.12.2026): Checkliste, Durchgang mit Befundliste, danach der Prototyp für den Sortierwert der Sammlung, dann je entschiedenem Befund ein Nachtrag. **Durchgang abgeschlossen am 14.12.2026** (Nutzer mit echten Daten und Gerät): Bauliste in der Checkliste; neu dazu die **Überarbeitung des Spieldetails** mit Prototyp (Wunsch des Nutzers vom 14.12.2026), nach den Nachträgen zusammen mit dem Sortierwert.
 
-**Begonnen am 15.11.2026 mit den Wünschen des Nutzers**, in vier Teilen ausgeliefert: f2a Suche (Zurück leert zuerst die Suche, ein Kreuz, volle Breite) und Platin in der Platinfarbe, f2d Feed so hoch wie die linke Spalte, f2b Filterzeile (Sortierung neben „Filter", Pillen 28 px, Zurück schließt die Filtertafel), f2c Zeichen für Reiter und Seitenleiste am Desktop und „Spiel anlegen" in der Kopfzeile (13.1–13.3, 5.1, 8.5). Leere Zustände, Offline und sichere Bereiche sind seit dem Durchgang vom 14.12.2026 geprüft (Checkliste); der Sortierwert in der Sammlung ist mit **Nachtrag f2n (18.12.2026)** gebaut. **Damit ist Stufe 2 gebaut;** die dritte Kategorie der Lücken kam mit Nachtrag f2o dazu (18.12.2026, 5.3). **Danach Stufe 3 zu Ende, dann 4, dann 5** (Entscheidung des Nutzers vom 18.12.2026).
+**Begonnen am 15.11.2026 mit den Wünschen des Nutzers**, in vier Teilen ausgeliefert: f2a Suche (Zurück leert zuerst die Suche, ein Kreuz, volle Breite) und Platin in der Platinfarbe, f2d Feed so hoch wie die linke Spalte, f2b Filterzeile (Sortierung neben „Filter", Pillen 28 px, Zurück schließt die Filtertafel), f2c Zeichen für Reiter und Seitenleiste am Desktop und „Spiel anlegen" in der Kopfzeile (13.1–13.3, 5.1, 8.5). Leere Zustände, Offline und sichere Bereiche sind seit dem Durchgang vom 14.12.2026 geprüft (Checkliste); der Sortierwert in der Sammlung ist mit **Nachtrag f2n (18.12.2026)** gebaut. **Damit ist Stufe 2 gebaut;** die dritte Kategorie der Lücken kam mit Nachtrag f2o dazu (18.12.2026, 5.3). Es folgt Stufe 4, dann 5 (Entscheidung des Nutzers vom 18.12.2026).
 
 **Nachtrag f2e (27.11.2026): Wunschliste, Kaufliste und Lücken als Preisliste in Zeilen**, am Prototyp entschieden – Kacheln dort gestrichen, Menü „⋯" je Zeile, Erfassen statt „erledigt", Lücken mit Umschalter und eigenem „auf die Kaufliste", Kaufliste ohne Kandidatenblöcke (13.1, 13.2, 13.3, 5, 5.3). **Nachtrag f2e-c (27.11.2026): Preisfilter** auf Wunsch- und Kaufliste („mit Gebrauchtpreis", „mit Digitalpreis", „im Angebot" – nur der Store), gemeinsam eingrenzend; die Lücken nur mit dem Gebrauchtpreis (13.1). **Die Reste aus f2e sind mit Nachtrag f2m erledigt (17.12.2026):** `/api/gaps` meldet den offenen Kauf (Lesekosten mit 200 offenen Käufen 2 984 → 3 084 Zeilen, ohne Käufe unverändert 2 586), `/api/purchase-candidates` ist entfernt, und das Rückgängig des Scanners setzte die Disc-Fassung schon zurück. **Offen bleibt:** `v_kaufkandidaten` hat keinen Leser mehr und wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst. Seit Nachtrag f2b-c schließt Zurück auch das Sortiermenü und nimmt aus einer Suche nur den Begriff weg. Die Platin-Zahl der Plattformtabelle im Dashboard bleibt golden (Entscheidung des Nutzers vom 15.11.2026).
 
 #### 3. Refactoring
 
-Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Gebaut am 18.12.2026; offen ist nur der Befund einer fremden KI**, den der Nutzer einholt und der dann Punkt für Punkt geprüft wird (unten).
+Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Abgeschlossen am 18.12.2026**, samt dem Befund einer fremden KI (unten).
 
 **Bestandsaufnahme vom 18.12.2026** (nur gelesen) und was daraus wurde, je Paket ein Merge:
 
@@ -64,6 +64,17 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 **In kleinen Merges**, jeder mit `git revert -m 1` einzeln zurücknehmbar – die `--no-ff`-Konvention trägt das bereits.
 
 **Feedback einer fremden KI ist ausdrücklich erwünscht, aber als Hinweisliste**, nicht als Vorlage: Ein Außenstehender kennt die Grenzen dieses Projekts nicht (10 ms CPU je Aufruf, 5 Millionen gelesene Zeilen am Tag, 50 Fremdanfragen je Aufruf, fünf Terme in einem zusammengesetzten SELECT). Vieles, was allgemein sauberer heißt, wäre hier falsch. Jeder Punkt wird gegen die Regeln in CLAUDE.md gemessen – als Anstoß für eigene Ideen taugt er trotzdem.
+
+**Der Befund (18.12.2026, auf dem Stand vor f bis k) und was daraus wurde:**
+
+| Punkt | Ergebnis |
+|---|---|
+| Kein Schutz vor fremden Seiten | gebaut (l, [15.3](15-repository-deployment.md)); betraf grundsätzlich alle 51 POST-Routen, nicht nur `/api/sync` |
+| Zwei Sync-Läufe zugleich möglich | gebaut (m, [10.1](10-1-cron-schritte.md)), ohne Migration; in 95 Läufen nie vorgekommen |
+| `2026-02-30` gilt als Datum | gebaut (m, `istIsoDatum`); die Oberfläche hat kein solches Feld, im Bestand kein Fall. `istEinlesung` bleibt, die Kennung vergibt der Server |
+| Formeln im CSV | bewusst nicht ([14.4](14-backup-export.md)) |
+| `workers_dev: false` | falsch: Die Anwendung läuft unter dieser Adresse. Access schützt sie samt Vorschau-Adressen (geprüft: `302` zur Anmeldung) |
+| Große Dateien | vorher erledigt (i, j) |
 
 #### 4. Wiederherstellungsprobe
 

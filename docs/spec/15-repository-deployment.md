@@ -99,6 +99,8 @@ Sinn.
 
 Ergebnis: Der Login steht vor der App, nicht darin. Ohne gültige Sitzung erreicht kein Aufruf den Worker, und der Worker muss keine Sitzungsverwaltung enthalten.
 
+**Schutz vor fremden Seiten (CSRF).** Access setzt sein Cookie `CF_Authorization` mit `SameSite=none` (gemessen am 18.12.2026 an einer Sitzung des Service Tokens): Der Browser schickt es auch mit, wenn eine fremde Seite die Anfrage auslöst. Davor steht deshalb für alle schreibenden Anfragen an `/api/*` die Middleware `csrf` von Hono (`src/index.ts`): Verlangt wird `Sec-Fetch-Site: same-origin` oder der eigene `Origin`, sonst `403`. `application/json` ist ausgenommen, weil der Browser dafür erst per Preflight fragt und den niemand beantwortet. Ohne beide Header geht die Anfrage durch – das ist kein Browser, sondern curl oder eine Action. GET prüft die Middleware nicht; ein GET, das schreibt, stünde also ungeschützt da (heute nur „Preisalarm gesehen" beim Öffnen eines Spiels, folgenlos).
+
 **Keine eigene Domain nötig.** Die Richtlinie hängt am Worker selbst, nicht an einem Hostnamen in einer Zone – seit August 2026 deckt sie damit auch die `workers.dev`-Adresse ab. Die Team-Domain `<team>.cloudflareaccess.com` ist dabei nur der Login-Endpunkt und hostet nichts.
 
 Eine dokumentierte Einschränkung: Worker-Level-Access unterstützt keine WebSockets – Upgrade-Anfragen scheitern mit 403. Für dieses Projekt ohne Belang.

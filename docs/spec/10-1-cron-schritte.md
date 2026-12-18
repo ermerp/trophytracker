@@ -32,8 +32,10 @@ Schreib-Batch").
    **fortgesetzt**, nicht verworfen. Kein `game_event` dafür: `psn_sync_run.error_message` ist das
    Protokoll des Laufs.
 2. Läuft ein Sync (`laufenderLauf()`), ein `syncSchritt` – egal, wer ihn startete. Die Schritte
-   sind idempotent (UPSERT, `naechsteUnverarbeitete`); ein gleichzeitiger Klick auf „Jetzt
-   abrufen" ist harmlos. **Seit Stufe 18e gehört dazu ein Lauf, dessen letzter Aufruf an einer
+   sind idempotent (UPSERT, `naechsteUnverarbeitete`), und `starten()` legt nur an, wenn keiner
+   läuft (eine Anweisung, `WHERE NOT EXISTS`); sonst übernimmt es den laufenden. Ein gleichzeitiger
+   Klick auf „Jetzt abrufen" kann deshalb höchstens eine Seite doppelt holen und ablegen, das
+   Ergebnis bleibt gleich. **Seit Stufe 18e gehört dazu ein Lauf, dessen letzter Aufruf an einer
    Seite scheiterte:** Ein Abrufsfehler ohne Auth-Bezug (503, Ratenlimit, Netzfehler) lässt den
    Lauf auf `laufend` und zählt `failed_attempts` hoch (Migration 0024); der nächste Aufruf holt
    fünf Minuten später dieselbe Seite ab `next_offset` erneut. Nach **drei** Fehlversuchen ohne

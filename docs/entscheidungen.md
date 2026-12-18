@@ -541,3 +541,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 18.12.2026 | Lücken: **„physisch nicht gewünscht" ist eine dritte Kategorie** neben „Disc belegt" und „Disc unklar"; was dort liegt, verschwindet aus „Disc belegt" – ersetzt den Filter „auch verworfene" | [5.3](spec/05-3-luecke-verwerfen.md) |
 | 18.12.2026 | **Stufe 3 (Refactoring) ist nicht fertig**; Reihenfolge: erst Stufe 3 zu Ende, dann 4 und 5 | [16.4](spec/16-4-finale-stufen.md) |
 | 18.12.2026 | Refactoring: **alle vier Pakete** der Bestandsaufnahme; die Route für einzelne Trophäenlisten (`POST /api/zuordnung/liste`) **entfällt**, statt einen Knopf zu bekommen; danach holt der Nutzer den **Befund einer fremden KI** ein | [16.4](spec/16-4-finale-stufen.md) |
+| 18.12.2026 | Befund der fremden KI: **Schutz vor fremden Seiten, Sync-Sperre und Datumsprüfung bauen**, Formeln im CSV-Export **nicht** entschärfen | [16.4](spec/16-4-finale-stufen.md) |

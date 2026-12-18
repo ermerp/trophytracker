@@ -73,6 +73,8 @@ Der vollständige Ablauf mit Befehlen steht in der README. Er endet nicht beim E
 - **BOM** (`\ufeff`) am Anfang. Ohne sie liest Excel die Datei als Windows-1252, und aus „Ragnarök" wird „RagnarÃ¶k".
 - **CRLF** als Zeilenende, wie RFC 4180 es vorsieht. Felder werden nur dann in `"` gesetzt, wenn sie `;`, `"` oder einen Zeilenumbruch enthalten; ein `"` im Feld wird verdoppelt.
 
+**Formeln werden nicht entschärft** (Entscheidung vom 18.12.2026): Ein Text, der mit `=`, `+`, `-` oder `@` beginnt, gilt in Excel als Formel. Im Bestand gab es an dem Tag keinen, den Export öffnet nur der Nutzer, und ein Zusatzzeichen verfälschte echte Titel. Neu zu entscheiden, sobald Exporte an andere gehen.
+
 **Ein leeres Feld bedeutet „unbekannt"** – nie „0", nie „–". Das ist die CSV-Entsprechung der Darstellungsregel aus Abschnitt 13. Werte, die tatsächlich *den Wert* „unbekannt" tragen (`physical_release_status`), stehen dagegen als Wort in der Spalte. Geldbeträge gehen ohne Währungszeichen und ohne Tausenderpunkt heraus (`12,99`), damit Excel die Spalte als Zahl liest.
 
 **Spalten**
