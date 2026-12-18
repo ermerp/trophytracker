@@ -13,7 +13,7 @@ Deshalb trägt Stufe 1 die Usability-Arbeit an den Arbeitsansichten mit, und Stu
 
 #### 1. Die Sammlung finalisieren
 
-**Abgeschlossen am 13.12.2026**; was bewusst offen blieb, und alle Befunde: [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md). **Als Nächstes Stufe 2.**
+**Abgeschlossen am 13.12.2026**; was bewusst offen blieb, und alle Befunde: [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md).
 
 #### 2. Oberfläche und Bedienbarkeit
 
@@ -31,21 +31,29 @@ Die **Leseansichten** final durchgehen, in allen drei Breiten, dazu drei Dinge, 
 
 Ergebnis ist eine **Checkliste im Repository**, damit ein zweiter Durchgang vergleichbar ist: [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) (angelegt am 13.12.2026). **Reihenfolge** (Entscheidung des Nutzers vom 13.12.2026): Checkliste, Durchgang mit Befundliste, danach der Prototyp für den Sortierwert der Sammlung, dann je entschiedenem Befund ein Nachtrag. **Durchgang abgeschlossen am 14.12.2026** (Nutzer mit echten Daten und Gerät): Bauliste in der Checkliste; neu dazu die **Überarbeitung des Spieldetails** mit Prototyp (Wunsch des Nutzers vom 14.12.2026), nach den Nachträgen zusammen mit dem Sortierwert.
 
-**Begonnen am 15.11.2026 mit den Wünschen des Nutzers**, in vier Teilen ausgeliefert: f2a Suche (Zurück leert zuerst die Suche, ein Kreuz, volle Breite) und Platin in der Platinfarbe, f2d Feed so hoch wie die linke Spalte, f2b Filterzeile (Sortierung neben „Filter", Pillen 28 px, Zurück schließt die Filtertafel), f2c Zeichen für Reiter und Seitenleiste am Desktop und „Spiel anlegen" in der Kopfzeile (13.1–13.3, 5.1, 8.5). Leere Zustände, Offline und sichere Bereiche sind seit dem Durchgang vom 14.12.2026 geprüft (Checkliste); der Sortierwert in der Sammlung ist mit **Nachtrag f2n (18.12.2026)** gebaut. **Damit ist Stufe 2 gebaut; als Nächstes Stufe 4.**
+**Begonnen am 15.11.2026 mit den Wünschen des Nutzers**, in vier Teilen ausgeliefert: f2a Suche (Zurück leert zuerst die Suche, ein Kreuz, volle Breite) und Platin in der Platinfarbe, f2d Feed so hoch wie die linke Spalte, f2b Filterzeile (Sortierung neben „Filter", Pillen 28 px, Zurück schließt die Filtertafel), f2c Zeichen für Reiter und Seitenleiste am Desktop und „Spiel anlegen" in der Kopfzeile (13.1–13.3, 5.1, 8.5). Leere Zustände, Offline und sichere Bereiche sind seit dem Durchgang vom 14.12.2026 geprüft (Checkliste); der Sortierwert in der Sammlung ist mit **Nachtrag f2n (18.12.2026)** gebaut. **Damit ist Stufe 2 gebaut;** die dritte Kategorie der Lücken kam mit Nachtrag f2o dazu (18.12.2026, 5.3). **Als Nächstes Stufe 3 zu Ende, dann 4, dann 5** (Entscheidung des Nutzers vom 18.12.2026).
 
 **Nachtrag f2e (27.11.2026): Wunschliste, Kaufliste und Lücken als Preisliste in Zeilen**, am Prototyp entschieden – Kacheln dort gestrichen, Menü „⋯" je Zeile, Erfassen statt „erledigt", Lücken mit Umschalter und eigenem „auf die Kaufliste", Kaufliste ohne Kandidatenblöcke (13.1, 13.2, 13.3, 5, 5.3). **Nachtrag f2e-c (27.11.2026): Preisfilter** auf Wunsch- und Kaufliste („mit Gebrauchtpreis", „mit Digitalpreis", „im Angebot" – nur der Store), gemeinsam eingrenzend; die Lücken nur mit dem Gebrauchtpreis (13.1). **Die Reste aus f2e sind mit Nachtrag f2m erledigt (17.12.2026):** `/api/gaps` meldet den offenen Kauf (Lesekosten mit 200 offenen Käufen 2 984 → 3 084 Zeilen, ohne Käufe unverändert 2 586), `/api/purchase-candidates` ist entfernt, und das Rückgängig des Scanners setzte die Disc-Fassung schon zurück. **Offen bleibt:** `v_kaufkandidaten` hat keinen Leser mehr und wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst. Seit Nachtrag f2b-c schließt Zurück auch das Sortiermenü und nimmt aus einer Suche nur den Begriff weg. Die Platin-Zahl der Plattformtabelle im Dashboard bleibt golden (Entscheidung des Nutzers vom 15.11.2026).
 
 #### 3. Refactoring
 
-Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code.
+Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Offen: nur zum Teil umgesetzt** (Entscheidung des Nutzers vom 18.12.2026) – am 09.10.2026 ging es um die Struktur, nicht um alle vier Ziele.
 
-**Abgetragen am 09.10.2026** (ein Branch, fünf Merges): `Spieldetail.tsx` (1 318 Zeilen) liegt als eine Datei je Komponente in `frontend/src/spieldetail/`, `App.css` (3 848 Zeilen) als 16 Ausschnitte in `frontend/src/css/` – beides nachweislich ohne Verhaltensänderung, das gebaute CSS war byte-identisch (13.3). Dazu 21 tote CSS-Regeln, die Wartungsfenster-Zahl aus dem Cron-Ausdruck statt als Literal in zwei Tests (10.1), die Testausgabe von 71 auf 13 Zeilen und `worker-configuration.d.ts` (580 KB, erzeugt) aus Git.
+| Ziel | Stand am 18.12.2026 |
+|---|---|
+| Toter Code | CSS am 09.10., Ansichten am 29.10. (Stufe 23), `unresolved_scan` am 29.11. (Migration 0044); eine systematische Suche im Worker-Code ist nicht belegt, `v_kaufkandidaten` ist ohne Leser |
+| Redundanz | nur Einzelfälle, keine systematische Suche |
+| Effizienz | außerhalb dieser Stufe: Index-Nachtrag 18s, Nachtrag 24d ([16.2](16-2-offene-stufen.md)) |
+| Netz und Fenster | Cron-Fenster in 18 und 20 entlastet ([16.2](16-2-cpu-und-betrieb.md)); was die Anwendung je Ansicht über das Netz lädt, ist nicht geprüft |
+| Hinweisliste einer fremden KI | nicht belegt |
+
+Große Dateien (Zeilen): `src/db/games.ts` 1 775, `frontend/src/Scannen.tsx` 1 608, `src/sync/cron.ts` 1 043. **Nächster Schritt:** eine Bestandsaufnahme ohne Änderungen (tote und doppelte Stellen, Netzabrufe je Ansicht, große Dateien), daraus wählt der Nutzer, dann kleine Merges.
+
+**Struktur, 09.10.2026** (ein Branch, fünf Merges): `Spieldetail.tsx` (1 318 Zeilen) liegt als eine Datei je Komponente in `frontend/src/spieldetail/`, `App.css` (3 848 Zeilen) als 16 Ausschnitte in `frontend/src/css/` – beides nachweislich ohne Verhaltensänderung, das gebaute CSS war byte-identisch (13.3). Dazu 21 tote CSS-Regeln, die Wartungsfenster-Zahl aus dem Cron-Ausdruck statt als Literal in zwei Tests (10.1), die Testausgabe von 71 auf 13 Zeilen und `worker-configuration.d.ts` (580 KB, erzeugt) aus Git.
 
 **Nachtrag c am 09.10.2026: die Typprüfung hängt in der Action.** Ein Typfehler im Worker lässt den Deploy jetzt scheitern. Wie die Env-Typen dabei ohne `.dev.vars` zustande kommen, steht in [15.1](15-repository-deployment.md) – hier nur, was der Nachtrag geräumt hat.
 
 In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder `@ts-ignore`: zwei ungetypte Helfer in `plan-route.spec.ts` (75 – `.json()` gibt `unknown`), ein seit dem Plugin-Wechsel funktionsloses `test/env.d.ts` (14 – `ProvidedEnv` gibt es in `@cloudflare/vitest-plugin` 1.x nicht mehr, `env` ist `Cloudflare.Env`), drei `CronErgebnis`-Fixtures ohne `abgebrochen`, vier ungetypte `.json()`-Aufrufe, eine unnötige `@ts-expect-error`-Direktive, `TextDecoder`-Optionen und ein Typprädikat für `istBestaetigt`. Dazu **ein echter Befund**: `test/keine-lecks.spec.ts` prüfte seinen 18e-Fall seit dem 27.09.2026 nicht (falscher Markierungsname) – belegt gegen ein absichtlich eingebautes Leck, [`docs/lehren.md`](../lehren.md).
-
-**Altlast erledigt:** `unresolved_scan` ist seit Migration 0044 (29.11.2026) entfernt.
 
 **„Verhält sich noch genauso" braucht Zahlen, nicht nur grüne Tests.** Die Tests prüfen Verhalten, `test/lesekosten.spec.ts` prüft Kosten – und die sind hier der eigentliche Vertrag. Ein Refactoring, das eine Abfrage schöner macht und dabei den Index verliert, ist grün und trotzdem ein Ausfall. Also dieselben Messungen vorher und nachher, Zahl gegen Zahl.
 
@@ -55,11 +63,11 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 #### 4. Wiederherstellungsprobe
 
-Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind drei Tabellen und sechs Migrationen dazugekommen. Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
+Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind 41 Migrationen dazugekommen (Stand 0053 am 18.12.2026; die Größen sind vom 02.10. und werden zur Probe neu gemessen). Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
 
 #### 5. Außendarstellung auf GitHub
 
-Die README ist heute ein **Betriebshandbuch von 1 550 Zeilen**; wer das Projekt zum ersten Mal sieht, findet darin nicht, was es ist. Sie wird geteilt: README als Schaufenster, der Betrieb nach `docs/`. Dazu Unterkapitel für FAQ, Einrichtung und Architektur.
+Die README ist heute ein **Betriebshandbuch von 995 Zeilen** (18.12.2026); wer das Projekt zum ersten Mal sieht, findet darin nicht, was es ist. Sie wird geteilt: README als Schaufenster, der Betrieb nach `docs/`. Dazu Unterkapitel für FAQ, Einrichtung und Architektur.
 
 **Bildschirmfotos sind eine Datenschutzfrage.** Das Repository ist öffentlich, echte Bilder zeigen die Sammlung des Nutzers. Dafür gibt es `scripts/testdaten.mjs` mit erfundenen Zeilen – genau daraus entstehen die Bilder. Dieselbe Regel wie beim Datenbank-Dump.
 

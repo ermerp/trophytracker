@@ -21,8 +21,9 @@ späterer Sinneswandel ist ein Feld-Update auf `offen`, kein Neuanlegen.
   eine **Tatsache** (digital gespielt, Disc existiert, nicht im Regal); dass sie nicht geschlossen
   werden soll, ist eine **Absicht**. Die Tatsache zu löschen, weil die Absicht fehlt, wäre dieselbe
   Vermischung, die Abschnitt 1 als Designfehler benennt.
-- Die Lückenansicht blendet verworfene Einträge **standardmäßig aus**, mit einem Umschalter für
-  "auch verworfene zeigen". So verschwinden sie aus dem Blick, ohne aus den Daten zu verschwinden.
+- Die Lückenansicht zeigt verworfene Einträge in einer **eigenen Kategorie „Nicht gewünscht"** neben
+  „Disc belegt" und „Disc unklar" (Wunsch des Nutzers vom 18.12.2026, Nachtrag f2o), auch solche mit
+  Disc-Fassung `unbekannt`. Jede Zeile steht in genau einer Kategorie.
 
 Umgesetzt in Stufe 14 (Lückenansicht, `POST /api/gaps/:releaseId/verwerfen`); seit Nachtrag f2e steht
 er im Menü „⋯" der Lückenzeile (Stufe 15 bis f2e auch am Lücken-Kandidaten der Kaufliste, der entfallen
