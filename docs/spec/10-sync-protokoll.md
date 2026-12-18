@@ -33,6 +33,8 @@ und `refresh_iv` hinzu; `psn_sync_run` bekommt `next_offset` für die seitenweis
 Migration 0004 ergänzt `psn_sync_run.phase` (`abruf` | `normalisierung`) und
 `psn_raw_response.normalized_at`. Migration 0021 (Stufe 18) ergänzt
 `psn_sync_run.started_by` (`nutzer` | `cron`, Standard `nutzer`) – wer den Lauf angestoßen hat.
+Migration 0054 (Refactoring o) ergänzt `psn_sync_run.resumed_at`: wann die Auswertung zuletzt
+wiederaufgenommen wurde, `NULL` heißt nie; `started_at` bleibt der Zeitpunkt des Abrufs.
 
 Migration 0026 (Stufe 19e) ergänzt `psn_credentials.npsso_expires_at` – Sonys `expires_in` beim
 Eintragen – und legt die Zeitreihe der Zugänge an:
@@ -58,6 +60,13 @@ mit begrenzter Arbeit je Aufruf. Ein Zurücksetzen von `normalized_at` lässt di
 erneut laufen, ohne PSN anzusprechen (`POST /api/sync/normalize`). Das ist der praktische Nutzen
 der Trennung aus 7.1: Eine fehlerhafte Abbildung wird korrigiert und erneut ausgeführt, statt die
 Daten neu holen zu müssen.
+
+**Die Wiederholung ist ein Anspruch in einem Batch** (Refactoring o, `normalisierungWiederholen`,
+`src/db/sync.ts`): erst die Seiten zurücksetzen, dann den Lauf auf `laufend` – beides nur, wenn kein
+Lauf läuft; sonst `409`, von zwei gleichzeitigen Aufrufen gewinnt einer. Gewählt wird der **jüngste
+vollständig abgerufene** Lauf mit Rohseiten, auch ein gescheiterter: Nach einer abgebrochenen
+Wiederholung träfe „der letzte erfolgreiche" einen älteren, und dessen Stand überschriebe den neueren.
+
 Die Verschlüsselung ist in 7.1 begründet.
 
 **Vor dem ersten NPSSO existiert keine Zeile.** Der CHECK kennt bewusst keinen Wert für

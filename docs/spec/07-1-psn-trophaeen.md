@@ -115,6 +115,10 @@ Abruf wiederholt**; ohne das setzte ein 401 im Sync den Zugang auf `abgelaufen`,
 stünde still, obwohl der Refresh-Token lebt. Die Ablehnung eines frisch geholten Tokens bleibt, was sie
 war: `abgelaufen`. Ein Refresh-Token, das allein abgelegt wird, verwirft das gespeicherte Access Token.
 
+**Jeder Abruf bei Sony hat eine Zeitgrenze von zehn Sekunden**, das Lesen der Antwort eingeschlossen
+(Refactoring p, `mitZeitgrenze` in `src/psn/client.ts`). Eine Überschreitung ist ein `PsnAbrufError`,
+auch am Token-Endpunkt: kein NPSSO-Rückfall, kein `abgelaufen`, weitere Anläufe wie bei einem 503 (10.1).
+
 Der normale Sync fasst das NPSSO damit gar nicht an – schonend gegenüber einer inoffiziellen
 Schnittstelle.
 
