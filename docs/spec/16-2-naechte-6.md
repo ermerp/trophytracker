@@ -122,3 +122,27 @@ Ausgewertet am 16.12.2026 um 15:55 UTC.
   es, beide vom 16.12. und an der Telemetry belegt: **16 UTC 258 480** (147 Aufrufe: Startseite, Planlisten, Spieldetails)
   und **22 UTC 208 620** (221 Aufrufe: 40 Spieldetails, 28 Abrufe der Hintergrundbilder, Sammlung). In beide fällt ein
   Deploy (16:52 und 22:10) mit Sicherung und Zählabfragen. Kein Import, kein Ausreißer einer Abfrage.
+
+#### Nacht zum 18.12.2026
+
+60 Cron-Aufrufe, alle ok, 11 Standorte, kein Leerlauf über 10 ms. Keine Kaufliste. Erste Nacht mit f2m.
+Ausgewertet am 18.12.2026 um 14:32 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Kaufliste | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|---|
+| 18.12. | 8 (5–13), 4 / 0 (n = 11) | 13 (AMS), `spitze`, 25 Spiele | – | 4 / 3 | 18 345 / 25 054 |
+
+- **Arbeitende Aufrufe (n = 15): Median 8, P90 13, keiner über 15** – Median und Höchstwert im Budget, P90 verfehlt,
+  wie in der Vornacht. Über 10: Sync 00:00 (12 DEN, mit Anmeldung), 00:05 (13 OTP), 00:30 (12 OTP), 00:40 (11 AMS)
+  und Spielzeit 00:55 (13 AMS, mit Anmeldung; 17.12. AMS 13, 16.12. AMS 14).
+- **Leerlauf im Budget:** PSN 2–9 ms, Wartung 1–7. **DEN zum zweiten Mal in Folge unauffällig** – Sync 5–12, Leerlauf
+  2–6 ms. Der offene Punkt „DEN-Abweichung" (16.2) bleibt.
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. Level 7 (AMS), `jahre` 5 (LHR), `igdb_auffrischen` 7 ms (FRA, 1 Spiel).
+- **Anmeldung:** zwei `refresh` (00:00, 00:55), kein Rückfall. Frist unverändert **26.12. 00:55 UTC**.
+- **Preisläufe vom 17.12.:** Gebrauchtpreise 18:26 (11:13 min) und 19:46 (24 s), Store 18:39 (5:48 min) und 19:59 (35 s) –
+  **Verspätung 4 h 12 bis 5 h 09**, der dritte Rückgang in Folge. Alle erfolgreich und vollständig (527 und 389 geprüft,
+  0 offen), vor den Cron-Fenstern.
+- **`rows_read_24h` am 18.12. um 14:32 UTC 546 834** (17.12.: 574 478), `rows_written_24h` 4 079. Getragen von der
+  Stunde **17.12. 16 UTC mit 368 298 Zeilen**, belegt an der Telemetry: 201 Aufrufe, zehnmal die Startseite, dazu
+  Planlisten, Lücken und Spieldetails. In dieselbe Stunde fällt der Deploy von f2m (16:45); seine Zählabfragen machen in
+  der Stichprobe rund 14 % aus, Plattformtabelle, Backlog-Kandidaten und Lücken zusammen rund 59 %. Kein Import.
