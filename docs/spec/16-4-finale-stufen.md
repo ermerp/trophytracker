@@ -51,6 +51,8 @@ Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Gebaut am 18.12
 | Cron-Fenster | in 18 und 20 entlastet ([16.2](16-2-cpu-und-betrieb.md)) | – |
 | Große Dateien | `games.ts` 1 775 Zeilen, `Scannen.tsx` 1 608, `cron.ts` 1 043 | `Scannen.tsx` als elf Dateien in `frontend/src/scannen/` (i, 48 Bildpaare ohne Unterschied); `games.ts` 933 Zeilen, dazu `sammlung.ts` und `plattformumzug.ts` (j). `cron.ts` bleibt bewusst: hängt an den CPU-Messungen, kleiner Nutzen |
 
+**Bewusst nicht zusammengelegt oder umgebaut:** `alsToken`/`zugangAus` bei eBay und IGDB (verschiedene Fristen und Geheimnisse), die drei `tageSeit` (drei Bedeutungen), die Beschriftungstabellen von Worker und Frontend, das Aufteilen des JavaScripts je Ansicht (liegt nach dem ersten Laden im Cache) und Funktionen, die nur Tests als Einstieg nutzen (`sitzungBesorgen`, `bloeckeAus`, `cronStand` u. a.). Gesucht wurde mit `knip` (ungenutzte Exporte, dazu eine Zählung der Bezeichner ohne Tests) und `jscpd` (Kopien), beide außerhalb des Projekts installiert.
+
 **Struktur, 09.10.2026** (ein Branch, fünf Merges): `Spieldetail.tsx` (1 318 Zeilen) liegt als eine Datei je Komponente in `frontend/src/spieldetail/`, `App.css` (3 848 Zeilen) als 16 Ausschnitte in `frontend/src/css/` – beides nachweislich ohne Verhaltensänderung, das gebaute CSS war byte-identisch (13.3). Dazu 21 tote CSS-Regeln, die Wartungsfenster-Zahl aus dem Cron-Ausdruck statt als Literal in zwei Tests (10.1), die Testausgabe von 71 auf 13 Zeilen und `worker-configuration.d.ts` (580 KB, erzeugt) aus Git.
 
 **Nachtrag c am 09.10.2026: die Typprüfung hängt in der Action.** Ein Typfehler im Worker lässt den Deploy jetzt scheitern. Wie die Env-Typen dabei ohne `.dev.vars` zustande kommen, steht in [15.1](15-repository-deployment.md) – hier nur, was der Nachtrag geräumt hat.
@@ -65,7 +67,7 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 #### 4. Wiederherstellungsprobe
 
-Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind 41 Migrationen dazugekommen (Stand 0053 am 18.12.2026; die Größen sind vom 02.10. und werden zur Probe neu gemessen). Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
+Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind 41 Migrationen dazugekommen (Stand 0053 am 18.12.2026; die Größen sind vom 02.10. und werden zur Probe neu gemessen; der Dump des Deploys vom 18.12. hatte 18,5 MB und 39 965 INSERT-Zeilen). Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
 
 #### 5. Außendarstellung auf GitHub
 
