@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { anfrage, fehlersatz } from './api'
+import { STUFENTEXT, anfrage, fehlersatz } from './api'
 import { Zeichen } from './Symbole'
 
 /**
@@ -39,7 +39,6 @@ type Trophaee = {
 
 type Antwort = { gruppen: { id: string; name: string }[]; trophaeen: Trophaee[] }
 
-const STUFENTEXT = { platin: 'Platin', gold: 'Gold', silber: 'Silber', bronze: 'Bronze' } as const
 const SELTENTEXT = {
   ultra_selten: 'ultra selten',
   sehr_selten: 'sehr selten',

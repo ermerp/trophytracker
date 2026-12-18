@@ -16,8 +16,6 @@ import {
   kandidatKnopf,
   kaufKey,
   mitPlatzhaltern,
-  offeneZahl,
-  stelleVon,
   umschalten,
   type KandidatFelder,
   type Platz,
@@ -26,6 +24,7 @@ import {
   type Zeile,
 } from './kaeufeansicht'
 import { Kopfzeile } from './Kopfzeile'
+import { offeneZahl, stelleVon } from './platzhalter'
 import type { KaufOhneSpiel, KaufSpielDa, OffeneKaeufe } from './Offenes'
 import { useZeilenmenue } from './PreisZeile'
 import { useEscape } from './spieldetail/useEscape'

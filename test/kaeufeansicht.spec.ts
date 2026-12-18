@@ -14,8 +14,6 @@ import {
 	kandidatKnopf,
 	kaufKey,
 	mitPlatzhaltern,
-	offeneZahl,
-	stelleVon,
 	uebernahmeZurueck,
 	uebernommenText,
 	umschalten,
@@ -25,6 +23,7 @@ import {
 	type UebernahmeAntwort,
 	type VermerkAntwort,
 } from "../frontend/src/kaeufeansicht";
+import { offeneZahl, stelleVon } from "../frontend/src/platzhalter";
 
 /** Die Ansicht „Käufe ohne Spiel" (Stufe 18t-b) – nachgebaute Käufe, keine echten. */
 

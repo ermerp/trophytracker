@@ -6,13 +6,12 @@ import type { StoreOffen, StoreVermerkt } from './einstellungsdaten'
 import { storeSuchUrl } from './einstellungstexte'
 import { stateNachFilter } from './filterverlauf'
 import { Kopfzeile } from './Kopfzeile'
+import { offeneZahl, stelleVon } from './platzhalter'
 import {
   REITER_PARAM,
   REITER_VERMERKT,
   mitPlatzhaltern,
-  offeneZahl,
   reiterAus,
-  stelleVon,
   vermerktZahl,
   type NachpflegeReiter,
   type Platz,
