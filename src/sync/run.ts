@@ -220,6 +220,8 @@ export async function syncSchritt(
 ): Promise<SyncErgebnis> {
 	// Ein laufender Lauf wird fortgesetzt, egal wer ihn startete; nur ein
 	// neuer traegt den Ausloeser (Stufe 18: der Cron nimmt dieselben Pfade).
+	// Ist `laufend` inzwischen veraltet, gibt `starten` den fremden Lauf
+	// zurueck - deshalb entscheidet erst `lauf.phase`, wie es weitergeht.
 	const laufend = optionen.laufend === undefined ? await repos.sync.laufenderLauf() : optionen.laufend;
 	const lauf = laufend ?? (await repos.sync.starten(optionen.ausloeser ?? "nutzer"));
 

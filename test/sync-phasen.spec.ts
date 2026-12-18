@@ -174,3 +174,63 @@ describe("Vorbelegung von play_status im Sync", () => {
 		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM review_queue").first()).toEqual({ n: 0 });
 	});
 });
+
+/**
+ * Zwei fast gleichzeitige Aufrufe - zwei Geraete, oder der Knopf, waehrend der
+ * Cron seine Lage schon gelesen hat - duerfen nur einen Lauf ergeben.
+ */
+describe("Nur ein Lauf zur gleichen Zeit", () => {
+	const laeufe = async () =>
+		(await env.DB.prepare("SELECT id, status, started_by FROM psn_sync_run ORDER BY id").all<{ id: number; status: string; started_by: string }>())
+			.results;
+
+	it("gibt beim zweiten Starten den laufenden Lauf zurueck", async () => {
+		const erster = await repos().sync.starten("nutzer");
+		const zweiter = await repos().sync.starten("cron");
+		expect(zweiter).toEqual(erster);
+		expect(await laeufe()).toEqual([{ id: erster.id, status: "laufend", started_by: "nutzer" }]);
+	});
+
+	it("startet nach dem Abschluss einen neuen Lauf", async () => {
+		const erster = await repos().sync.starten();
+		await repos().sync.fehlschlagen(erster.id, "Test");
+		const zweiter = await repos().sync.starten();
+		expect(zweiter.id).not.toBe(erster.id);
+		expect((await laeufe()).map((l) => l.status)).toEqual(["fehler", "laufend"]);
+	});
+
+	it("legt bei zwei gleichzeitigen Aufrufen genau einen Lauf an", async () => {
+		const ergebnisse = await Promise.all([
+			syncSchritt(repos(), psn().client),
+			syncSchritt(repos(), psn().client),
+		]);
+		expect(ergebnisse.map((e) => e.status)).toEqual(["laufend", "laufend"]);
+		expect(await laeufe()).toHaveLength(1);
+
+		// Die doppelt geholte Seite schadet nicht: Der Lauf kommt zum Ende.
+		expect((await bisFertig()).at(-1)).toMatchObject({ status: "erfolg" });
+		expect(await laeufe()).toHaveLength(1);
+		expect(await repos().trophies.anzahl()).toBe(GESAMT);
+	});
+
+	it("uebernimmt mit veralteter Cron-Lage den laufenden Abruf an seiner Stelle", async () => {
+		await syncSchritt(repos(), psn().client);
+
+		const e = await syncSchritt(repos(), psn().client, { ausloeser: "cron", laufend: null });
+
+		expect(e).toMatchObject({ status: "laufend", phase: "abruf", offset: 200 });
+		expect(await laeufe()).toHaveLength(1);
+	});
+
+	it("uebernimmt mit veralteter Cron-Lage auch einen Lauf in der Normalisierung", async () => {
+		for (let i = 0; i < 3; i++) await syncSchritt(repos(), psn().client);
+		expect(await repos().sync.laufenderLauf()).toMatchObject({ phase: "normalisierung" });
+
+		const { client, aufrufe } = psn();
+		const e = await syncSchritt(repos(), client, { ausloeser: "cron", laufend: null });
+
+		expect(e).toMatchObject({ phase: "normalisierung", titelGeschrieben: 100 });
+		expect(aufrufe).toHaveLength(0);
+		expect(await laeufe()).toHaveLength(1);
+	});
+});
