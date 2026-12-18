@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { anfrage, type IgdbStatus, type ImportLauf, type Preisalarm, type ReviewFortschritt } from './api'
+import { anfrage, fehlersatz, type IgdbStatus, type ImportLauf, type Preisalarm, type ReviewFortschritt } from './api'
 import { ANKER, STORE_NACHTRAGEN_PFAD, einstellungenZiel, warnungsZiel } from './einstellungstexte'
 import { KAEUFE_PFAD } from './kaeufeansicht'
 import { preisalarmText } from './preisalarm'
@@ -318,7 +318,7 @@ export function useOffenePosten(): OffeneDaten {
 				}),
 			)
 			.catch((f: unknown) => {
-				const fehler = f instanceof Error ? f.message : 'Rückgängig fehlgeschlagen.'
+				const fehler = fehlersatz(f, 'Rückgängig fehlgeschlagen.')
 				setGesehen((g) => new Map(g).set(id, fehler))
 			})
 	}

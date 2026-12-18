@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { stateNachFilter } from './filterverlauf'
-import { STATUSTEXT, anfrage, marktBefund, type DiscFassung, type PlayStatus } from './api'
+import { STATUSTEXT, anfrage, fehlersatz, marktBefund, type DiscFassung, type PlayStatus } from './api'
 import { Sortierleiste, type Richtung } from './Sortierung'
 import { LUECKEN_NATUERLICH, LUECKEN_SORTIERUNG, lueckenVergleich, type LueckenSortierung } from './vergleich'
 import {
@@ -161,7 +161,7 @@ export function Luecken() {
       setDaten(await anfrage<Antwort>(`/api/gaps?${abfrage}`))
       setLadefehler(null)
     } catch (f) {
-      setLadefehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setLadefehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [suche])
 
@@ -220,7 +220,7 @@ export function Luecken() {
         }
       } catch (f) {
         if (einlesung === null) throw f
-        return { text: `Einlesen abgebrochen (${f instanceof Error ? f.message : 'Fehler'}). Bis dahin ${satz()}`, schritte: zurueck(einlesung) }
+        return { text: `Einlesen abgebrochen (${fehlersatz(f, 'Fehler')}). Bis dahin ${satz()}`, schritte: zurueck(einlesung) }
       }
       return einlesung === null ? null : { text: satz(), schritte: zurueck(einlesung) }
     })

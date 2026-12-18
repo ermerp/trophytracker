@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PLATTFORMEN, aehnlichText, anfrage, datum, igdbLink, neuestePlattform, standText, type IgdbKandidat } from './api'
+import { PLATTFORMEN, aehnlichText, anfrage, datum, fehlersatz, igdbLink, neuestePlattform, standText, type IgdbKandidat } from './api'
 
 /**
  * IGDB-Suche und Trefferliste (Abschnitt 7.6).
@@ -168,7 +168,7 @@ export function IgdbSuche({
       )
       setTreffer(a.treffer)
     } catch (f) {
-      setFehler(f instanceof Error ? f.message : 'Suche fehlgeschlagen.')
+      setFehler(fehlersatz(f, 'Suche fehlgeschlagen.'))
     } finally {
       setSucht(false)
     }

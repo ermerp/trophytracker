@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { anfrage, storeUrl } from '../api'
+import { anfrage, fehlersatz, storeUrl } from '../api'
 import { OhneStoreSeite } from './OhneStoreSeite'
 import { PsnProduktId, storeAdresseSpeichern } from './PsnProduktId'
 import {
@@ -63,7 +63,7 @@ export function FassungTafel({
         onGrundspiel(a.liste.fassungen.find((f) => f.grundspiel)?.produktId ?? null)
       })
       .catch((fehler: unknown) =>
-        setZustand({ art: 'fehler', meldung: fehler instanceof Error ? fehler.message : 'Der Store-Abruf ist fehlgeschlagen.' }),
+        setZustand({ art: 'fehler', meldung: fehlersatz(fehler, 'Der Store-Abruf ist fehlgeschlagen.') }),
       )
   }, [r.id, onGrundspiel])
 

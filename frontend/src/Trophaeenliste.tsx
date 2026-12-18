@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { anfrage } from './api'
+import { anfrage, fehlersatz } from './api'
 import { Zeichen } from './Symbole'
 
 /**
@@ -76,7 +76,7 @@ export function Trophaeenliste({
     try {
       setDaten(await anfrage<Antwort>(`/api/releases/${releaseId}/trophaeen`))
     } catch (fehler) {
-      setMeldung(fehler instanceof Error ? fehler.message : 'Die Trophäen ließen sich nicht laden.')
+      setMeldung(fehlersatz(fehler, 'Die Trophäen ließen sich nicht laden.'))
     }
   }
 

@@ -6,6 +6,7 @@ import {
 	PLAY_STATUS,
 	STATUSTEXT,
 	anfrage,
+	fehlersatz,
 	type DiscFassung,
 	type Platin,
 	type PlayStatus,
@@ -196,7 +197,7 @@ export function Sammlung() {
 			const a = await block(0, BLOCK)
 			if (aktuell.current === fuer) setDaten({ spiele: a.spiele, gesamt: a.gesamt })
 		} catch (f) {
-			setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+			setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
 		} finally {
 			if (aktuell.current === fuer) setLaedt(false)
 		}
@@ -218,7 +219,7 @@ export function Sammlung() {
 				}
 				if (aktuell.current === fuer) setDaten({ spiele, gesamt })
 			} catch (f) {
-				setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+				setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
 			} finally {
 				if (aktuell.current === fuer) setLaedt(false)
 			}
@@ -285,7 +286,7 @@ export function Sammlung() {
 			const a = await block(daten.spiele.length, BLOCK)
 			if (aktuell.current === fuer) setDaten({ spiele: anhaengen(daten.spiele, a.spiele), gesamt: a.gesamt })
 		} catch (f) {
-			setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+			setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
 		} finally {
 			if (aktuell.current === fuer) setLaedt(false)
 		}

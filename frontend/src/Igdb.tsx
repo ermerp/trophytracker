@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { anfrage, datumMitJahr, type IgdbStatus } from './api'
+import { anfrage, datumMitJahr, fehlersatz, type IgdbStatus } from './api'
 import { ZutunZeile } from './Automatik'
 import { ANKER, igdbUngesucht, igdbZurPruefung } from './einstellungstexte'
 
@@ -82,7 +82,7 @@ export function useIgdbAktionen(status: IgdbStatus | null, statusLaden: () => Pr
         if (a.meldung) await new Promise((r) => setTimeout(r, 1500))
       }
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Der Abgleich ist fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Der Abgleich ist fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
       await statusLaden()
@@ -100,7 +100,7 @@ export function useIgdbAktionen(status: IgdbStatus | null, statusLaden: () => Pr
       setFortschritt(`${a.zurueckgesetzt} Spiele zurückgesetzt.`)
       await statusLaden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Zurücksetzen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Zurücksetzen fehlgeschlagen.'))
       setLaeuft(false)
       return
     }
@@ -141,7 +141,7 @@ export function useIgdbAktionen(status: IgdbStatus | null, statusLaden: () => Pr
         setFortschritt(`Noch ${a.nochOffen} Spiele … (${aufgefrischt} aufgefrischt)`)
       }
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Auffrischen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Auffrischen fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
       await statusLaden()
@@ -172,7 +172,7 @@ export function useIgdbAktionen(status: IgdbStatus | null, statusLaden: () => Pr
         }
       }
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Prüfung fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Prüfung fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
       await statusLaden()

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { DISCTEXT, PLAN_ARTTEXT, STATUSTEXT, anfrage, datumMitJahr, type PlayStatus } from './api'
+import { DISCTEXT, PLAN_ARTTEXT, STATUSTEXT, anfrage, datumMitJahr, fehlersatz, type PlayStatus } from './api'
 import { stateNachFilter } from './filterverlauf'
 import { Kopfzeile } from './Kopfzeile'
 import {
@@ -45,8 +45,6 @@ import { useDanebenSchliesst, useMenueInsBild } from './verankertesMenue'
  * `ohnebesitzansicht.ts`.
  */
 
-const fehlerText = (f: unknown, sonst: string) => (f instanceof Error ? f.message : sonst)
-
 export function OhneBesitz() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -61,7 +59,7 @@ export function OhneBesitz() {
     try {
       setDaten((await anfrage<{ eintraege: OhneBesitzEintrag[] }>('/api/ohne-besitz')).eintraege)
     } catch (f) {
-      setMeldung(fehlerText(f, 'Die Liste ließ sich nicht laden.'))
+      setMeldung(fehlersatz(f, 'Die Liste ließ sich nicht laden.'))
     }
   }, [])
 
@@ -91,7 +89,7 @@ export function OhneBesitz() {
     try {
       await aktion()
     } catch (f) {
-      setMeldung(fehlerText(f, sonst))
+      setMeldung(fehlersatz(f, sonst))
     } finally {
       setLaeuft(false)
     }

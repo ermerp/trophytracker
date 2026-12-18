@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { PLATTFORMEN, anfrage, datumMitJahr } from './api'
+import { PLATTFORMEN, anfrage, datumMitJahr, fehlersatz } from './api'
 import { holen } from './netz'
 import type { StoreOffen, StoreVermerkt } from './einstellungsdaten'
 import { storeSuchUrl } from './einstellungstexte'
@@ -78,7 +78,7 @@ export function StoreNachtragen() {
       const a = await anfrage<{ eintraege: StoreOffen[]; vermerkt?: StoreVermerkt[] }>('/api/sync/store/offen')
       setDaten({ eintraege: a.eintraege, vermerkt: a.vermerkt ?? [] })
     } catch (f) {
-      setLadefehler(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setLadefehler(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [])
 
@@ -105,7 +105,7 @@ export function StoreNachtragen() {
     try {
       await aktion()
     } catch (f) {
-      setFehler(f instanceof Error ? f.message : sonst)
+      setFehler(fehlersatz(f, sonst))
     } finally {
       setAktiv(null)
     }
@@ -130,7 +130,7 @@ export function StoreNachtragen() {
       }))
       if (daten.mitPreis > 0) await laden()
     } catch (fehler) {
-      setMeldungen((m) => ({ ...m, [e.releaseId]: fehler instanceof Error ? fehler.message : 'Unbekannter Fehler' }))
+      setMeldungen((m) => ({ ...m, [e.releaseId]: fehlersatz(fehler, 'Unbekannter Fehler') }))
     } finally {
       setAktiv(null)
     }

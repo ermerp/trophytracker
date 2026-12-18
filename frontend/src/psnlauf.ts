@@ -12,6 +12,7 @@
  * kennt – aus ihm würde „HTTP 502".
  */
 
+import { fehlersatz } from './api'
 import { holen } from './netz'
 
 export type Laufstand = { fortschritt: string | null; meldung: string | null }
@@ -54,8 +55,6 @@ async function post<T>(pfad: string): Promise<{ ok: boolean; daten: T }> {
   }
   return { ok: antwort.ok, daten: (await antwort.json()) as T }
 }
-
-const satz = (f: unknown, ersatz: string) => (f instanceof Error ? f.message : ersatz)
 
 /** "3 neu in der Prüfliste (1 zum ersten Mal, 1 weitergespielt, 1 DLC)" - nur, was nicht null ist. */
 function eingereihtText(d: SyncAntwort): string {
@@ -106,7 +105,7 @@ export async function syncLauf(start: string, zeigen: Zeigen): Promise<void> {
       if (!daten.weiter) return
     }
   } catch (f) {
-    zeigen({ fortschritt: null, meldung: satz(f, 'Der Abruf ist fehlgeschlagen.') })
+    zeigen({ fortschritt: null, meldung: fehlersatz(f, 'Der Abruf ist fehlgeschlagen.') })
   }
 }
 
@@ -122,7 +121,7 @@ export async function auswertungslauf(zeigen: Zeigen): Promise<void> {
     if (!ok) throw new Error(daten.fehler ?? 'Zurücksetzen fehlgeschlagen.')
     seiten = daten.zurueckgesetzt
   } catch (f) {
-    zeigen({ fortschritt: null, meldung: satz(f, 'Zurücksetzen fehlgeschlagen.') })
+    zeigen({ fortschritt: null, meldung: fehlersatz(f, 'Zurücksetzen fehlgeschlagen.') })
     return
   }
   await syncLauf(`${seiten} Seiten werden neu ausgewertet …`, zeigen)
@@ -157,6 +156,6 @@ export async function kauflisteLauf(zeigen: Zeigen): Promise<void> {
       if (!daten.weiter) return
     }
   } catch (f) {
-    zeigen({ fortschritt: null, meldung: satz(f, 'Der Abruf der Kaufliste ist fehlgeschlagen.') })
+    zeigen({ fortschritt: null, meldung: fehlersatz(f, 'Der Abruf der Kaufliste ist fehlgeschlagen.') })
   }
 }

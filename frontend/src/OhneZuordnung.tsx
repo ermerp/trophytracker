@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PLAN_ARTTEXT, anfrage, type IgdbKandidat, type PlanArt } from './api'
+import { PLAN_ARTTEXT, anfrage, fehlersatz, type IgdbKandidat, type PlanArt } from './api'
 import { ANKER, einstellungenZiel } from './einstellungstexte'
 import { IgdbSuche } from './IgdbSuche'
 
@@ -43,7 +43,7 @@ export function OhneZuordnung() {
     try {
       setEintraege((await anfrage<{ eintraege: Eintrag[] }>(`/api/unmatched${abgelehnte ? '?abgelehnte=1' : ''}`)).eintraege)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [abgelehnte])
 
@@ -62,7 +62,7 @@ export function OhneZuordnung() {
       setSuche(null)
       await laden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
     } finally {
       setLaeuft(null)
     }

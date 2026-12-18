@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ApiFehler, PLATTFORMEN, anfrage, type IgdbKandidat, type Plattform } from './api'
+import { ApiFehler, PLATTFORMEN, anfrage, fehlersatz, type IgdbKandidat, type Plattform } from './api'
 import { IgdbSuche } from './IgdbSuche'
 import { angelegtAus } from './scanner'
 
@@ -96,7 +96,7 @@ export function useAnlegen(onAngelegt: (a: Angelegt) => Promise<void> | void, st
       if (f instanceof ApiFehler && f.status === 409 && Array.isArray(f.antwort.kandidaten)) {
         setKandidaten(f.antwort.kandidaten as Kandidat[])
       } else {
-        setMeldung(f instanceof Error ? f.message : 'Anlegen fehlgeschlagen.')
+        setMeldung(fehlersatz(f, 'Anlegen fehlgeschlagen.'))
       }
     } finally {
       setLaeuft(false)
@@ -113,7 +113,7 @@ export function useAnlegen(onAngelegt: (a: Angelegt) => Promise<void> | void, st
       })
       await fertig({ spielId: k.spielId, releaseId: a.releaseId, titel: k.titel, plattform: ziel, spielNeu: false, releaseNeu: true })
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Anhängen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Anhängen fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }
@@ -129,7 +129,7 @@ export function useAnlegen(onAngelegt: (a: Angelegt) => Promise<void> | void, st
       if (!r) throw new Error('Release nicht gefunden.')
       await fertig({ spielId: k.spielId, releaseId: r.id, titel: k.titel, plattform: ziel, spielNeu: false, releaseNeu: false })
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Auswahl fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Auswahl fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }

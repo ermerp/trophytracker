@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { anfrage } from '../api'
+import { anfrage, fehlersatz } from '../api'
 import { scrollVerhalten } from '../verankertesMenue'
 import { hintergrundUrl, vorschauUrl, type Bildwahl, type Bildwunsch } from './bildwahl'
 import type { Hintergrund } from './typen'
@@ -56,7 +56,7 @@ export function HintergrundTafel({
         if (aktiv) setBilder(a.bilder)
       })
       .catch((f: unknown) => {
-        if (aktiv) setFehler(f instanceof Error ? f.message : 'Die Bilder ließen sich nicht laden.')
+        if (aktiv) setFehler(fehlersatz(f, 'Die Bilder ließen sich nicht laden.'))
       })
     return () => {
       aktiv = false
@@ -69,7 +69,7 @@ export function HintergrundTafel({
     try {
       await onWaehlen(wunsch, satz)
     } catch (f) {
-      setFehler(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setFehler(fehlersatz(f, 'Fehlgeschlagen.'))
       setLaeuft(false)
     }
   }

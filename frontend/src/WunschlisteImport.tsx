@@ -5,6 +5,7 @@ import {
   aehnlichText,
   PLATTFORMEN,
   anfrage,
+  fehlersatz,
   textAusDatei,
   zeitpunkt,
   type IgdbKandidat,
@@ -74,7 +75,7 @@ function ImportStart() {
     try {
       setLaeufe((await anfrage<{ laeufe: ImportLauf[] }>('/api/imports/wishlist')).laeufe)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [])
 
@@ -102,7 +103,7 @@ function ImportStart() {
         state: { start: true, hinweis: `${a.zeilen} Titelzeilen, ${a.ueberschriften.length} Überschriften erkannt${a.zusammengefuehrt > 0 ? `, ${a.zusammengefuehrt} Doppelungen zusammengeführt` : ''}.` },
       })
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Anlegen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Anlegen fehlgeschlagen.'))
     } finally {
       setLaeuft(false)
     }
@@ -114,7 +115,7 @@ function ImportStart() {
       await anfrage(`/api/imports/wishlist/${l.id}`, { methode: 'DELETE' })
       await laden()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Löschen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Löschen fehlgeschlagen.'))
     }
   }
 
@@ -195,7 +196,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
     try {
       setLauf(await anfrage<ImportLauf>(`/api/imports/wishlist/${id}`))
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.'))
     }
   }, [id])
 
@@ -232,7 +233,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
         if (a.meldung) await new Promise((r) => setTimeout(r, 1500))
       }
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Der Abgleich ist fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Der Abgleich ist fehlgeschlagen.'))
     } finally {
       setAbgleich({ laeuft: false, text: null })
       await laden()
@@ -266,7 +267,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
       }
       setHinweis(`${summe} Wünsche übernommen.`)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Die Übernahme ist fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Die Übernahme ist fehlgeschlagen.'))
     } finally {
       setUebernahme({ laeuft: false, text: null })
       await aktualisieren()
@@ -281,7 +282,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
       setEben(z.entscheidung === 'offen' ? null : z)
       await aktualisieren()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Fehlgeschlagen.'))
       await aktualisieren()
     }
   }
@@ -305,7 +306,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
         await anfrage(`/api/imports/wishlist/${id}/zeilen/${zeile.id}`, { methode: 'PATCH', koerper: { titel: begriff } })
       }
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Umbenennen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Umbenennen fehlgeschlagen.'))
       return
     }
     await entscheiden(zeile, { aktion: 'freitext' }, () => `„${begriff}" ohne IGDB-Eintrag auf die Wunschliste gesetzt.`)
@@ -318,7 +319,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
       setHinweis(`„${zeile.titel}" in ${titel.length} Zeilen aufgeteilt – Abgleich starten, um sie zu suchen.`)
       await aktualisieren()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Aufteilen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Aufteilen fehlgeschlagen.'))
     }
   }
 
@@ -328,7 +329,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
       await anfrage(`/api/imports/wishlist/${id}/zeilen/${zeile.id}`, { methode: 'PATCH', koerper: { plattform } })
       setVersion((v) => v + 1)
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Plattform ändern fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Plattform ändern fehlgeschlagen.'))
     }
   }
 
@@ -339,7 +340,7 @@ function ImportLaufAnsicht({ id }: { id: number }) {
       setHinweis(`„${zeile.titel}" → „${titel}" – Abgleich starten, um neu zu suchen.`)
       await aktualisieren()
     } catch (f) {
-      setMeldung(f instanceof Error ? f.message : 'Umbenennen fehlgeschlagen.')
+      setMeldung(fehlersatz(f, 'Umbenennen fehlgeschlagen.'))
     }
   }
 
@@ -470,7 +471,7 @@ function Zeilenliste({ id, gruppe, version, aktionen }: { id: number; gruppe: Im
         if (s.zeilen.length === 0 && offset > 0) setOffset(Math.max(0, offset - SEITE))
         else setSeite(s)
       })
-      .catch((f) => aktiv && setMeldung(f instanceof Error ? f.message : 'Laden fehlgeschlagen.'))
+      .catch((f) => aktiv && setMeldung(fehlersatz(f, 'Laden fehlgeschlagen.')))
     return () => {
       aktiv = false
     }
