@@ -31,23 +31,25 @@ Die **Leseansichten** final durchgehen, in allen drei Breiten, dazu drei Dinge, 
 
 Ergebnis ist eine **Checkliste im Repository**, damit ein zweiter Durchgang vergleichbar ist: [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) (angelegt am 13.12.2026). **Reihenfolge** (Entscheidung des Nutzers vom 13.12.2026): Checkliste, Durchgang mit Befundliste, danach der Prototyp für den Sortierwert der Sammlung, dann je entschiedenem Befund ein Nachtrag. **Durchgang abgeschlossen am 14.12.2026** (Nutzer mit echten Daten und Gerät): Bauliste in der Checkliste; neu dazu die **Überarbeitung des Spieldetails** mit Prototyp (Wunsch des Nutzers vom 14.12.2026), nach den Nachträgen zusammen mit dem Sortierwert.
 
-**Begonnen am 15.11.2026 mit den Wünschen des Nutzers**, in vier Teilen ausgeliefert: f2a Suche (Zurück leert zuerst die Suche, ein Kreuz, volle Breite) und Platin in der Platinfarbe, f2d Feed so hoch wie die linke Spalte, f2b Filterzeile (Sortierung neben „Filter", Pillen 28 px, Zurück schließt die Filtertafel), f2c Zeichen für Reiter und Seitenleiste am Desktop und „Spiel anlegen" in der Kopfzeile (13.1–13.3, 5.1, 8.5). Leere Zustände, Offline und sichere Bereiche sind seit dem Durchgang vom 14.12.2026 geprüft (Checkliste); der Sortierwert in der Sammlung ist mit **Nachtrag f2n (18.12.2026)** gebaut. **Damit ist Stufe 2 gebaut;** die dritte Kategorie der Lücken kam mit Nachtrag f2o dazu (18.12.2026, 5.3). **Als Nächstes Stufe 3 zu Ende, dann 4, dann 5** (Entscheidung des Nutzers vom 18.12.2026).
+**Begonnen am 15.11.2026 mit den Wünschen des Nutzers**, in vier Teilen ausgeliefert: f2a Suche (Zurück leert zuerst die Suche, ein Kreuz, volle Breite) und Platin in der Platinfarbe, f2d Feed so hoch wie die linke Spalte, f2b Filterzeile (Sortierung neben „Filter", Pillen 28 px, Zurück schließt die Filtertafel), f2c Zeichen für Reiter und Seitenleiste am Desktop und „Spiel anlegen" in der Kopfzeile (13.1–13.3, 5.1, 8.5). Leere Zustände, Offline und sichere Bereiche sind seit dem Durchgang vom 14.12.2026 geprüft (Checkliste); der Sortierwert in der Sammlung ist mit **Nachtrag f2n (18.12.2026)** gebaut. **Damit ist Stufe 2 gebaut;** die dritte Kategorie der Lücken kam mit Nachtrag f2o dazu (18.12.2026, 5.3). **Danach Stufe 3 zu Ende, dann 4, dann 5** (Entscheidung des Nutzers vom 18.12.2026).
 
 **Nachtrag f2e (27.11.2026): Wunschliste, Kaufliste und Lücken als Preisliste in Zeilen**, am Prototyp entschieden – Kacheln dort gestrichen, Menü „⋯" je Zeile, Erfassen statt „erledigt", Lücken mit Umschalter und eigenem „auf die Kaufliste", Kaufliste ohne Kandidatenblöcke (13.1, 13.2, 13.3, 5, 5.3). **Nachtrag f2e-c (27.11.2026): Preisfilter** auf Wunsch- und Kaufliste („mit Gebrauchtpreis", „mit Digitalpreis", „im Angebot" – nur der Store), gemeinsam eingrenzend; die Lücken nur mit dem Gebrauchtpreis (13.1). **Die Reste aus f2e sind mit Nachtrag f2m erledigt (17.12.2026):** `/api/gaps` meldet den offenen Kauf (Lesekosten mit 200 offenen Käufen 2 984 → 3 084 Zeilen, ohne Käufe unverändert 2 586), `/api/purchase-candidates` ist entfernt, und das Rückgängig des Scanners setzte die Disc-Fassung schon zurück. **Offen bleibt:** `v_kaufkandidaten` hat keinen Leser mehr und wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst. Seit Nachtrag f2b-c schließt Zurück auch das Sortiermenü und nimmt aus einer Suche nur den Begriff weg. Die Platin-Zahl der Plattformtabelle im Dashboard bleibt golden (Entscheidung des Nutzers vom 15.11.2026).
 
 #### 3. Refactoring
 
-Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Offen: nur zum Teil umgesetzt** (Entscheidung des Nutzers vom 18.12.2026) – am 09.10.2026 ging es um die Struktur, nicht um alle vier Ziele.
+Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Gebaut am 18.12.2026; offen ist nur der Befund einer fremden KI**, den der Nutzer einholt und der dann Punkt für Punkt geprüft wird (unten).
 
-| Ziel | Stand am 18.12.2026 |
-|---|---|
-| Toter Code | CSS am 09.10., Ansichten am 29.10. (Stufe 23), `unresolved_scan` am 29.11. (Migration 0044); eine systematische Suche im Worker-Code ist nicht belegt, `v_kaufkandidaten` ist ohne Leser |
-| Redundanz | nur Einzelfälle, keine systematische Suche |
-| Effizienz | außerhalb dieser Stufe: Index-Nachtrag 18s, Nachtrag 24d ([16.2](16-2-offene-stufen.md)) |
-| Netz und Fenster | Cron-Fenster in 18 und 20 entlastet ([16.2](16-2-cpu-und-betrieb.md)); was die Anwendung je Ansicht über das Netz lädt, ist nicht geprüft |
-| Hinweisliste einer fremden KI | nicht belegt |
+**Bestandsaufnahme vom 18.12.2026** (nur gelesen) und was daraus wurde, je Paket ein Merge:
 
-Große Dateien (Zeilen): `src/db/games.ts` 1 775, `frontend/src/Scannen.tsx` 1 608, `src/sync/cron.ts` 1 043. **Nächster Schritt:** eine Bestandsaufnahme ohne Änderungen (tote und doppelte Stellen, Netzabrufe je Ansicht, große Dateien), daraus wählt der Nutzer, dann kleine Merges.
+| Ziel | Befund | Ergebnis |
+|---|---|---|
+| Toter Code | eine Komponente, eine CSS-Klasse, 13 Bezeichner ohne Aufrufer, eine Route ohne Knopf | entfernt (f), samt `POST /api/zuordnung/liste/:npCommId` (Entscheidung des Nutzers); davor CSS am 09.10., Ansichten am 29.10. (Stufe 23), `unresolved_scan` am 29.11. (Migration 0044). **Offen:** `v_kaufkandidaten` ohne Leser, geht mit der nächsten Migration an `v_luecken` |
+| Redundanz | 22 wörtliche Kopien, 0,4 % der Zeilen; dazu mehrfach gebaute Helfer | zusammengelegt (g): JSON-Körper, Ids, IGDB-Fehlerantworten, Kandidaten, Kaufabschluss, Zugang der Preis-Actions, Platzhalter an der Stelle einer Zeile |
+| Fehlertexte | 72 Stellen konnten „HTTP 500" zeigen | alle über `fehlersatz` (h, [13.3](13-3-gestaltung-und-pwa.md)) |
+| Effizienz | außerhalb dieser Stufe: Index-Nachtrag 18s, Nachtrag 24d ([16.2](16-2-offene-stufen.md)) | Lesekosten vor und nach dem Umbau gleich, bis auf Schwankungen, die auch der alte Stand zeigt |
+| Netz | je Ansicht gemessen (Produktion, 360 px): Start 13 Abrufe, 20 KB, 230–380 ms; Einstellungen 10, 16 KB, 124 ms; Wunschliste 2, 43 KB, 590 ms; Lücken 1, 24 KB, 129 ms; übrige höchstens 4 Abrufe, 7 KB, 220 ms. JavaScript ein Stück, 183 KB komprimiert, danach im Cache | kein Umbau nötig |
+| Cron-Fenster | in 18 und 20 entlastet ([16.2](16-2-cpu-und-betrieb.md)) | – |
+| Große Dateien | `games.ts` 1 775 Zeilen, `Scannen.tsx` 1 608, `cron.ts` 1 043 | `Scannen.tsx` als elf Dateien in `frontend/src/scannen/` (i, 48 Bildpaare ohne Unterschied); `games.ts` 933 Zeilen, dazu `sammlung.ts` und `plattformumzug.ts` (j). `cron.ts` bleibt bewusst: hängt an den CPU-Messungen, kleiner Nutzen |
 
 **Struktur, 09.10.2026** (ein Branch, fünf Merges): `Spieldetail.tsx` (1 318 Zeilen) liegt als eine Datei je Komponente in `frontend/src/spieldetail/`, `App.css` (3 848 Zeilen) als 16 Ausschnitte in `frontend/src/css/` – beides nachweislich ohne Verhaltensänderung, das gebaute CSS war byte-identisch (13.3). Dazu 21 tote CSS-Regeln, die Wartungsfenster-Zahl aus dem Cron-Ausdruck statt als Literal in zwei Tests (10.1), die Testausgabe von 71 auf 13 Zeilen und `worker-configuration.d.ts` (580 KB, erzeugt) aus Git.
 
