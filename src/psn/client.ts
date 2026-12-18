@@ -36,6 +36,13 @@ const TROPHY_BASIS = "https://m.np.playstation.com/api/trophy/v1";
  */
 export const TROPHAEEN_PRO_SEITE = 200;
 
+/**
+ * So lange wartet jeder Abruf bei Sony, Koerper eingeschlossen (Refactoring
+ * p). `fetch` wartet von sich aus unbegrenzt, und ein Haenger wird sonst nie
+ * zu einem Fehler (CLAUDE.md). Zehn Sekunden sind ein Netz, keine Erwartung.
+ */
+export const PSN_ZEITGRENZE_MS = 10_000;
+
 const CLIENT_ID = "09515159-7237-4370-9b40-3806e67c0891";
 const CLIENT_SECRET = "ucPjka5tntB2KqsP";
 const REDIRECT_URI = "com.scee.psxandroid.scecompcall://redirect";
@@ -65,6 +72,34 @@ export type Sitzung = {
 };
 
 export type FetchFn = typeof fetch;
+
+/**
+ * Der einzige Weg zu Sony: ein Abruf mit Zeitgrenze (Refactoring p).
+ *
+ * `lesen` wertet die Antwort aus und laeuft INNERHALB der Grenze - das Signal
+ * bricht auch `.text()` und `.json()` ab, und dort muss derselbe Fehler
+ * herauskommen wie beim Warten auf die Kopfzeilen.
+ *
+ * Eine Zeitueberschreitung ist immer ein PsnAbrufError, auch am
+ * Token-Endpunkt: Ein PsnAuthError hiesse "Sony lehnt den Zugang ab", setzte
+ * ihn auf 'abgelaufen' und loeste den NPSSO-Rueckfall aus (src/sync/run.ts).
+ * Keine Antwort ist keine Ablehnung. Der Satz ist fest - URL und Ursache
+ * gehoeren nicht hinein. Andere Netzfehler gehen unveraendert durch.
+ */
+function mitZeitgrenze(hole: FetchFn) {
+	return async <T>(url: string, init: RequestInit, lesen: (antwort: Response) => T | Promise<T>): Promise<T> => {
+		try {
+			const antwort = await hole(url, { ...init, signal: AbortSignal.timeout(PSN_ZEITGRENZE_MS) });
+			// `await`, damit ein Abbruch beim Lesen hier ankommt und nicht beim Aufrufer.
+			return await lesen(antwort);
+		} catch (fehler) {
+			if (fehler instanceof Error && (fehler.name === "TimeoutError" || fehler.name === "AbortError")) {
+				throw new PsnAbrufError("PSN hat nicht rechtzeitig geantwortet.");
+			}
+			throw fehler;
+		}
+	};
+}
 
 function inZukunft(sekunden: number): string {
 	return new Date(Date.now() + sekunden * 1000).toISOString();
@@ -105,30 +140,33 @@ function basicAuth(): string {
 }
 
 export function erstellePsnClient(hole: FetchFn = fetch) {
+	// Ab hier nur noch `abruf`, nie `hole` - sonst fehlt die Zeitgrenze.
+	const abruf = mitZeitgrenze(hole);
+
 	/**
 	 * Ein JSON-Abruf gegen die Trophaeen-API. `null` heisst 404 - "diese
 	 * Liste gibt es dort nicht" ist kein Fehler, sondern eine Antwort.
 	 */
 	async function trophyJson(accessToken: Geheimnis, pfad: string): Promise<unknown | null> {
-		const antwort = await hole(`${TROPHY_BASIS}${pfad}`, {
-			headers: { Authorization: `Bearer ${accessToken.offenlegen()}` },
+		const init = { headers: { Authorization: `Bearer ${accessToken.offenlegen()}` } };
+		return abruf<unknown | null>(`${TROPHY_BASIS}${pfad}`, init, (antwort) => {
+			if (antwort.status === 401) throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
+			if (antwort.status === 404) return null;
+			if (!antwort.ok) throw new PsnAbrufError(`Trophäenabruf antwortete mit ${antwort.status}.`);
+			return antwort.json();
 		});
-		if (antwort.status === 401) throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
-		if (antwort.status === 404) return null;
-		if (!antwort.ok) throw new PsnAbrufError(`Trophäenabruf antwortete mit ${antwort.status}.`);
-		return antwort.json();
 	}
 
 	async function tokenAnfrage(felder: Record<string, string>): Promise<Sitzung> {
-		const antwort = await hole(`${AUTH_BASIS}/token`, {
+		const init = {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/x-www-form-urlencoded",
 				Authorization: basicAuth(),
 			},
 			body: new URLSearchParams({ ...felder, token_format: "jwt" }).toString(),
-		});
-		return alsSitzung(antwort);
+		};
+		return abruf(`${AUTH_BASIS}/token`, init, alsSitzung);
 	}
 
 	return {
@@ -151,12 +189,11 @@ export function erstellePsnClient(hole: FetchFn = fetch) {
 				scope: SCOPE,
 			});
 
-			const antwort = await hole(`${AUTH_BASIS}/authorize?${abfrage}`, {
-				headers: { Cookie: `npsso=${npsso.offenlegen()}` },
-				redirect: "manual",
-			});
-
-			const ziel = antwort.headers.get("location");
+			const ziel = await abruf(
+				`${AUTH_BASIS}/authorize?${abfrage}`,
+				{ headers: { Cookie: `npsso=${npsso.offenlegen()}` }, redirect: "manual" },
+				(antwort) => antwort.headers.get("location"),
+			);
 			if (!ziel || !ziel.includes("?code=")) {
 				// Der Code aus dem Location-Header wird nicht in die Meldung
 				// uebernommen - er ist gegen einen Token eintauschbar.
@@ -185,17 +222,16 @@ export function erstellePsnClient(hole: FetchFn = fetch) {
 			limit: number,
 		): Promise<{ pfad: string; roh: string }> {
 			const pfad = `/users/me/trophyTitles?limit=${limit}&offset=${offset}`;
-			const antwort = await hole(`${TROPHY_BASIS}${pfad}`, {
-				headers: { Authorization: `Bearer ${accessToken.offenlegen()}` },
+			const init = { headers: { Authorization: `Bearer ${accessToken.offenlegen()}` } };
+			return abruf(`${TROPHY_BASIS}${pfad}`, init, async (antwort) => {
+				if (antwort.status === 401) {
+					throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
+				}
+				if (!antwort.ok) {
+					throw new PsnAbrufError(`Trophäenabruf antwortete mit ${antwort.status}.`);
+				}
+				return { pfad, roh: await antwort.text() };
 			});
-
-			if (antwort.status === 401) {
-				throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
-			}
-			if (!antwort.ok) {
-				throw new PsnAbrufError(`Trophäenabruf antwortete mit ${antwort.status}.`);
-			}
-			return { pfad, roh: await antwort.text() };
 		},
 
 		/**
@@ -300,14 +336,14 @@ export function erstellePsnClient(hole: FetchFn = fetch) {
 			offset: number,
 			limit: number,
 		): Promise<{ gesamt: number; titel: GespielterTitelRoh[] }> {
-			const antwort = await hole(`${GAMELIST_BASIS}/users/me/titles?limit=${limit}&offset=${offset}`, {
-				headers: { Authorization: `Bearer ${accessToken.offenlegen()}` },
-			});
-			if (antwort.status === 401) throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
-			if (!antwort.ok) throw new PsnAbrufError(`Abruf der Spielzeiten antwortete mit ${antwort.status}.`);
+			const init = { headers: { Authorization: `Bearer ${accessToken.offenlegen()}` } };
+			return abruf(`${GAMELIST_BASIS}/users/me/titles?limit=${limit}&offset=${offset}`, init, async (antwort) => {
+				if (antwort.status === 401) throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
+				if (!antwort.ok) throw new PsnAbrufError(`Abruf der Spielzeiten antwortete mit ${antwort.status}.`);
 
-			const daten = (await antwort.json()) as { totalItemCount?: number; titles?: GespielterTitelRoh[] };
-			return { gesamt: daten.totalItemCount ?? 0, titel: daten.titles ?? [] };
+				const daten = (await antwort.json()) as { totalItemCount?: number; titles?: GespielterTitelRoh[] };
+				return { gesamt: daten.totalItemCount ?? 0, titel: daten.titles ?? [] };
+			});
 		},
 
 		/**
@@ -329,19 +365,21 @@ export function erstellePsnClient(hole: FetchFn = fetch) {
 			const erweiterung = encodeURIComponent(
 				JSON.stringify({ persistedQuery: { version: 1, sha256Hash: KAUFLISTE_HASH } }),
 			);
-			const antwort = await hole(
+			return abruf(
 				`${KAUFLISTE_BASIS}?operationName=getPurchasedGameList&variables=${variablen}&extensions=${erweiterung}`,
 				{ headers: { Authorization: `Bearer ${accessToken.offenlegen()}`, "content-type": "application/json" } },
-			);
-			if (antwort.status === 401) throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
-			if (!antwort.ok) throw new PsnAbrufError(`Abruf der Kaufliste antwortete mit ${antwort.status}.`);
+				async (antwort) => {
+					if (antwort.status === 401) throw new PsnAuthError("PSN hat den Access Token abgelehnt.");
+					if (!antwort.ok) throw new PsnAbrufError(`Abruf der Kaufliste antwortete mit ${antwort.status}.`);
 
-			const daten = (await antwort.json()) as {
-				data?: { purchasedTitlesRetrieve?: { games?: KaufRoh[]; pageInfo?: { totalCount?: number } } };
-			};
-			const bereich = daten.data?.purchasedTitlesRetrieve;
-			if (!bereich) throw new PsnAbrufError("Die Kaufliste hat eine unerwartete Form.");
-			return { gesamt: bereich.pageInfo?.totalCount ?? 0, eintraege: bereich.games ?? [] };
+					const daten = (await antwort.json()) as {
+						data?: { purchasedTitlesRetrieve?: { games?: KaufRoh[]; pageInfo?: { totalCount?: number } } };
+					};
+					const bereich = daten.data?.purchasedTitlesRetrieve;
+					if (!bereich) throw new PsnAbrufError("Die Kaufliste hat eine unerwartete Form.");
+					return { gesamt: bereich.pageInfo?.totalCount ?? 0, eintraege: bereich.games ?? [] };
+				},
+			);
 		},
 	};
 }
