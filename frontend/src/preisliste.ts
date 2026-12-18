@@ -20,8 +20,9 @@ import type { LueckenSortierung, Sortierung } from './vergleich'
 
 // --- Sortierwert -------------------------------------------------------------
 
-/** „Wertung 94", „erscheint 12.3.2027", „2019" – `vor` ist die leise Beschriftung, `wert` der betonte Teil. */
-export type Sortierwert = { vor: string | null; wert: string }
+/** „Wertung 94", „erscheint 12.3.2027", „2019" – `vor` ist die leise Beschriftung, `wert` der betonte Teil.
+ * `fehlt` nimmt einem „unbekannt" die Betonung (Sammlung, Nachtrag f2n); die Preislisten setzen es nicht. */
+export type Sortierwert = { vor: string | null; wert: string; fehlt?: boolean }
 
 export type SortierwertFelder = {
   spieler: number | null
@@ -37,14 +38,16 @@ export function tagDatum(iso: string): string {
   return `${Number(t)}.${Number(m)}.${j}`
 }
 
-function releaseWert(f: SortierwertFelder): Sortierwert {
+export function releaseWert(f: Pick<SortierwertFelder, 'erscheinungsdatum' | 'angekuendigt'>): Sortierwert {
   if (f.angekuendigt) return { vor: 'erscheint', wert: f.erscheinungsdatum ? tagDatum(f.erscheinungsdatum) : 'unbekannt' }
   // Ohne Datum steht „unbekannt" ausgeschrieben, nie ein Strich (Abschnitt 3) –
   // und mit Beschriftung, sonst wüsste niemand, WAS unbekannt ist.
   return f.erscheinungsdatum ? { vor: null, wert: f.erscheinungsdatum.slice(0, 4) } : { vor: 'erschienen', wert: 'unbekannt' }
 }
 
-const wertung = (f: SortierwertFelder): Sortierwert => ({ vor: 'Wertung', wert: f.spieler === null ? 'unbekannt' : String(f.spieler) })
+export const wertungsWert = (f: Pick<SortierwertFelder, 'spieler'>): Sortierwert => ({ vor: 'Wertung', wert: f.spieler === null ? 'unbekannt' : String(f.spieler) })
+
+export const kritikWert = (f: Pick<SortierwertFelder, 'kritik'>): Sortierwert => ({ vor: 'Kritik', wert: f.kritik === null ? 'unbekannt' : String(f.kritik) })
 
 /**
  * Was die Meta-Zeile einer Wunsch- oder Kaufzeile nennt. Bei Titel, Favorit,
@@ -52,9 +55,9 @@ const wertung = (f: SortierwertFelder): Sortierwert => ({ vor: 'Wertung', wert: 
  * Preis zeigt die Zeile ohnehin rechts, und ein Titel ist kein Wert.
  */
 export function sortierwert(sortierung: Sortierung, f: SortierwertFelder): Sortierwert {
-  if (sortierung === 'kritik') return { vor: 'Kritik', wert: f.kritik === null ? 'unbekannt' : String(f.kritik) }
+  if (sortierung === 'kritik') return kritikWert(f)
   if (sortierung === 'release') return releaseWert(f)
-  return wertung(f)
+  return wertungsWert(f)
 }
 
 /**
@@ -63,8 +66,8 @@ export function sortierwert(sortierung: Sortierung, f: SortierwertFelder): Sorti
  * bleibt sie wie im abgenommenen Prototyp (Plattform · Prozent · Zustand).
  */
 export function lueckenSortierwert(sortierung: LueckenSortierung, f: SortierwertFelder): Sortierwert | null {
-  if (sortierung === 'wertung') return wertung(f)
-  if (sortierung === 'kritik') return { vor: 'Kritik', wert: f.kritik === null ? 'unbekannt' : String(f.kritik) }
+  if (sortierung === 'wertung') return wertungsWert(f)
+  if (sortierung === 'kritik') return kritikWert(f)
   if (sortierung === 'release') return releaseWert(f)
   return null
 }

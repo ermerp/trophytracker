@@ -208,6 +208,23 @@ describe("GET /api/games – Filter", () => {
 		expect(await titel("sort=release&richtung=auf")).toEqual(["Ico", "Grand Theft Auto V", "Bloodborne", "Journey", "Journey Collector"]);
 	});
 
+	it("liefert die Werte, nach denen sortiert wird - fehlende als null, nicht als fehlender Schluessel (f2n)", async () => {
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM psn_played_title"),
+			env.DB.prepare("UPDATE game SET release_date = '2027-03-12', release_status = 'angekuendigt' WHERE title = 'Bloodborne'"),
+			env.DB.prepare(
+				"INSERT INTO psn_played_title (title_id, name, platform, play_duration_s, play_count, release_id, synced_at) " +
+					"SELECT 'CUSA00001', 'Bloodborne', 'PS4', 7200, 1, r.id, '2026-01-01' FROM release r JOIN game g ON g.id = r.game_id WHERE g.title = 'Bloodborne'",
+			),
+		]);
+		const mit = (await hole("/api/games?search=Bloodborne")).spiele[0];
+		expect(mit).toMatchObject({ erscheinungsdatum: "2027-03-12", releaseStatus: "angekuendigt", spielzeitSekunden: 7200 });
+		// `toMatchObject` mit null verlangt den Schluessel: undefined faellt durch.
+		const ohne = (await hole("/api/games?search=Ico")).spiele[0];
+		expect(ohne).toMatchObject({ erscheinungsdatum: null, releaseStatus: "unbekannt", spielzeitSekunden: null });
+		await env.DB.prepare("DELETE FROM psn_played_title").run();
+	});
+
 	it("blaettert und zaehlt gesamt ueber alle Seiten", async () => {
 		const a = await hole("/api/games?limit=2&offset=2");
 		expect(a.gesamt).toBe(5);

@@ -55,3 +55,8 @@ export function tagUndUhrzeit(wann: Date, heute = new Date(), zeitzone?: string)
     }).format(wann),
   }
 }
+
+/** Der Tag in Ortszeit, mit Jahr und ohne führende Nullen: „3.1.2026" – wie `tagDatum`, aber aus einem Zeitpunkt. */
+export function ortstag(wann: Date, zeitzone?: string): string {
+  return new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: zeitzone }).format(wann)
+}

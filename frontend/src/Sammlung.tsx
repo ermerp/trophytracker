@@ -11,12 +11,16 @@ import {
 	type PlayStatus,
 	type Plattform,
 	type Quelle,
+	type ReleaseStatus,
 } from './api'
 import { useAnsicht } from './Ansicht'
 import { Chips, type ChipGruppe } from './Chips'
 import { Kopfzeile } from './Kopfzeile'
 import { Sortierleiste, type Richtung } from './Sortierung'
 import { BesitzZeichen, Cover, Fortschritt, PlatinZeichen, PlattformChip, Prozent, ZustandsZeile } from './SpielTeile'
+import { SortierwertText } from './PreisZeile'
+import type { Sortierwert } from './preisliste'
+import { sammlungswert, type SammlungSortierung } from './sammlungswert'
 import { SpielAnlegen } from './SpielAnlegen'
 import { BLOCK, anhaengen, holen, mehrDa, merken, neuholenBloecke, schluessel as schluesselAus, vergessen } from './endlos'
 
@@ -64,6 +68,10 @@ type Spiel = {
 	kritik: number | null
 	spieler: number | null
 	zuletztGespielt: string | null
+	/** Die drei fehlen in einer aelteren Antwort aus dem Offline-Speicher (`sammlungswert.ts`). */
+	spielzeitSekunden?: number | null
+	erscheinungsdatum?: string | null
+	releaseStatus?: ReleaseStatus
 	releases: Release[]
 }
 
@@ -111,8 +119,7 @@ const SORTIERTEXT = {
 	wertung: 'Spielerwertung',
 	kritik: 'Kritikerwertung',
 	release: 'Erschienen',
-} as const
-type SammlungSortierung = keyof typeof SORTIERTEXT
+} as const satisfies Record<SammlungSortierung, string>
 
 /**
  * Die natürliche Richtung je Kriterium – beim Titel A–Z, bei allen
@@ -366,9 +373,9 @@ export function Sammlung() {
 						<ul className={ansicht.art === 'kacheln' ? 'kacheln' : 'zeilen'}>
 							{daten.spiele.map((s) =>
 								ansicht.art === 'kacheln' ? (
-									<SpielKachel key={s.id} spiel={s} />
+									<SpielKachel key={s.id} spiel={s} wert={sammlungswert(sortierung, s)} />
 								) : (
-									<SpielZeile key={s.id} spiel={s} />
+									<SpielZeile key={s.id} spiel={s} wert={sammlungswert(sortierung, s)} />
 								),
 							)}
 						</ul>
@@ -404,12 +411,18 @@ function ReleaseZeile({ r }: { r: Release }) {
 	)
 }
 
-function SpielKachel({ spiel }: { spiel: Spiel }) {
+/** `wert` ist der, nach dem sortiert ist (Nachtrag f2n): auf dem Cover, damit die Kachel gleich hoch bleibt. */
+function SpielKachel({ spiel, wert }: { spiel: Spiel; wert: Sortierwert | null }) {
 	const beste = weitester(spiel.releases)
 	return (
 		<li className="kachel">
 			<div className="kachel-bild">
 				<Cover bild={spiel.bild} cover={spiel.cover} titel={spiel.titel} ziel={`/spiel/${spiel.id}`} />
+				{wert && (
+					<span className="wertplakette">
+						<SortierwertText w={wert} />
+					</span>
+				)}
 				<Fortschritt pct={beste?.fortschritt ?? null} status={beste?.status ?? null} />
 			</div>
 			<Link to={`/spiel/${spiel.id}`} className="titel">
@@ -422,7 +435,7 @@ function SpielKachel({ spiel }: { spiel: Spiel }) {
 	)
 }
 
-function SpielZeile({ spiel }: { spiel: Spiel }) {
+function SpielZeile({ spiel, wert }: { spiel: Spiel; wert: Sortierwert | null }) {
 	return (
 		<li className="eintrag">
 			<Cover bild={spiel.bild} cover={spiel.cover} titel={spiel.titel} ziel={`/spiel/${spiel.id}`} breite={48} />
@@ -430,6 +443,11 @@ function SpielZeile({ spiel }: { spiel: Spiel }) {
 				<Link to={`/spiel/${spiel.id}`} className="titel">
 					{spiel.titel}
 				</Link>
+				{wert && (
+					<span className="preismeta">
+						<SortierwertText w={wert} />
+					</span>
+				)}
 				{spiel.releases.map((r) => (
 					<ReleaseZeile key={r.id} r={r} />
 				))}

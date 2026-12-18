@@ -130,6 +130,9 @@ export type SpielZeile = {
 	critic_score: number | null;
 	user_score: number | null;
 	zuletzt_gespielt: string | null;
+	/** Fuer den Sortierwert der Sammlung (Nachtrag f2n) - Spalten derselben `game`-Zeile, kein weiterer Lesezugriff. */
+	release_date: string | null;
+	release_status: "erschienen" | "angekuendigt" | "unbekannt";
 	/** Spielzeit ueber alle Releases in Sekunden; null heisst "unbekannt" (7.7). */
 	spielzeit_s: number | null;
 };
@@ -958,6 +961,7 @@ aeenliste haengt
 			this.db
 				.prepare(
 					`SELECT g.id, g.title, g.sort_title, g.cover_url, g.critic_score, g.user_score,
+					        g.release_date, g.release_status,
 					        (SELECT t3.icon_url FROM trophy_progress t3 JOIN release r3 ON r3.id = t3.release_id
 					          WHERE r3.game_id = g.id AND t3.icon_url IS NOT NULL ORDER BY r3.platform DESC LIMIT 1) AS icon_url,
 					        ${zuletzt} AS zuletzt_gespielt,
