@@ -12,6 +12,11 @@ import {
 	erledigteListe,
 	leistenmeldung,
 	lueckeMenue,
+	LUECKEN_PARAMETER,
+	lueckenAnsicht,
+	lueckenAufteilen,
+	lueckenLeertext,
+	lueckenParameter,
 	lueckenSortierwert,
 	menueNurHandy,
 	mitMarktmeldung,
@@ -244,7 +249,7 @@ describe("lueckeMenue", () => {
 
 	it("kennt bei einer verworfenen Luecke nur den Weg zurueck", () => {
 		const m = lueckeMenue({ verworfen: true, angebotItemId: "x", angebotVerworfen: 1 });
-		expect(m).toEqual([expect.objectContaining({ aktion: "wiederZeigen", haupt: { knopf: "wieder als Lücke zeigen" } })]);
+		expect(m).toEqual([expect.objectContaining({ aktion: "wiederZeigen", haupt: { knopf: "als Lücke zeigen" } })]);
 		// Der einzige Eintrag steht am Desktop als Knopf – dort faellt das ganze Menue weg.
 		expect(m[0].nurHandy).toBe(true);
 		expect(menueNurHandy(m)).toBe(true);
@@ -446,5 +451,61 @@ describe("discFassungMeldung (Nachtrag f1p)", () => {
 		expect(discFassungMeldung([])).toBe("Disc-Fassung gespeichert.");
 		expect(discFassungMeldung([{ art: "wunsch" }])).toBe("Disc-Fassung gespeichert. Von der Wunschliste erledigt.");
 		expect(discFassungMeldung([{ art: "wunsch" }, { art: "kauf" }])).toBe("Disc-Fassung gespeichert. Von der Wunsch- und Kaufliste erledigt.");
+	});
+});
+
+describe("Kategorien der Luecken (Nachtrag f2o)", () => {
+	const z = (id: number, verworfen: boolean) => ({ id, verworfen });
+	const ids = (l: { id: number }[]) => l.map((x) => x.id);
+
+	it("legt Verworfenes nur unter `verworfen`, auch das mit unbekannter Disc-Fassung", () => {
+		const a = lueckenAufteilen({ luecken: [z(1, false), z(2, true)], moeglich: [z(3, false), z(4, true)] });
+		expect(ids(a.belegt)).toEqual([1]);
+		expect(ids(a.unklar)).toEqual([3]);
+		expect(ids(a.verworfen)).toEqual([2, 4]);
+	});
+
+	it("liest die Kategorie aus der URL, ohne Parameter „Disc belegt“", () => {
+		const aus = (s: string) => lueckenAnsicht(new URLSearchParams(s));
+		expect(aus("")).toBe("belegt");
+		expect(aus("unbekannte=1")).toBe("unklar");
+		expect(aus("verworfene=1")).toBe("verworfen");
+		expect(aus("verworfene=0")).toBe("belegt");
+	});
+
+	it("stehen beide Parameter in einer alten URL, gilt `unbekannte` – gleich in welcher Reihenfolge", () => {
+		expect(lueckenAnsicht(new URLSearchParams("verworfene=1&unbekannte=1"))).toBe("unklar");
+		expect(lueckenAnsicht(new URLSearchParams("unbekannte=1&verworfene=1"))).toBe("unklar");
+	});
+
+	it("setzt beim Umschalten genau eine Kategorie und laesst die uebrigen Parameter stehen", () => {
+		const rest = "suche=ab&sort=preis&richtung=ab&preis=gebraucht";
+		const nach = (von: string, ziel: "belegt" | "unklar" | "verworfen") => lueckenParameter(new URLSearchParams(von), ziel).toString();
+		expect(nach(`${rest}&unbekannte=1`, "verworfen")).toBe(`${rest}&verworfene=1`);
+		expect(nach(`${rest}&verworfene=1`, "unklar")).toBe(`${rest}&unbekannte=1`);
+		expect(nach(`${rest}&unbekannte=1&verworfene=1`, "belegt")).toBe(rest);
+	});
+
+	it("laesst die uebergebenen Parameter unveraendert", () => {
+		const von = new URLSearchParams("unbekannte=1");
+		lueckenParameter(von, "belegt");
+		expect(von.toString()).toBe("unbekannte=1");
+	});
+
+	it("nennt beide Parameter als Kategorie, damit „zuruecksetzen“ sie stehen laesst", () => {
+		expect([...LUECKEN_PARAMETER].sort()).toEqual(["unbekannte", "verworfene"]);
+	});
+
+	it("sagt bei leerer Kategorie, wie es weitergeht", () => {
+		expect(lueckenLeertext("verworfen", { gefiltert: false, verworfene: 0 })).toContain("„⋯\"");
+		expect(lueckenLeertext("belegt", { gefiltert: false, verworfene: 2 })).toContain("„Nicht gewünscht\"");
+		expect(lueckenLeertext("belegt", { gefiltert: false, verworfene: 0 })).toMatch(/^Keine Lücken\. Lücke ist/);
+		expect(lueckenLeertext("unklar", { gefiltert: false, verworfene: 2 })).toBe("Nichts offen.");
+	});
+
+	it("nennt bei Suche oder Filter in jeder Kategorie den Filter, auch wenn es Verworfenes gibt", () => {
+		for (const a of ["belegt", "unklar", "verworfen"] as const) {
+			expect(lueckenLeertext(a, { gefiltert: true, verworfene: 2 })).toBe("Nichts passt zum Filter.");
+		}
 	});
 });

@@ -153,7 +153,7 @@ function hauptNurAmHandy(liste: MenueEintrag[]): MenueEintrag[] {
 
 /**
  * Ob das Menü am Desktop leer wäre, weil alles darin schon als Knopf in der
- * Zeile steht (verworfene Lücke). Dann bleibt „⋯" dort unsichtbar – als
+ * Zeile steht (Lücke unter „Nicht gewünscht"). Dann bleibt „⋯" dort unsichtbar – als
  * Platz, damit die Zeilen ausgerichtet bleiben.
  */
 export function menueNurHandy(menue: readonly MenueEintrag[]): boolean {
@@ -247,9 +247,9 @@ export type LueckeMenueFelder = {
 }
 
 /**
- * Das Menü einer belegten Lücke: auf die Kaufliste, Disc erfassen, physisch
- * nicht gewünscht, Gebrauchtangebot. Eine verworfene Lücke kennt nur den
- * Weg zurück. Entfernen gibt es nicht – eine Lücke ist eine Tatsache, keine
+ * Das Menü einer Lücke: auf die Kaufliste, Disc erfassen, physisch
+ * nicht gewünscht, Gebrauchtangebot. Unter „Nicht gewünscht" gibt es nur
+ * den Weg zurück. Entfernen gibt es nicht – eine Lücke ist eine Tatsache, keine
  * Absicht (5.3).
  *
  * Steht sie schon auf der Kaufliste (Nachtrag f2m), entfallen „auf die
@@ -258,7 +258,9 @@ export type LueckeMenueFelder = {
  */
 export function lueckeMenue(l: LueckeMenueFelder): MenueEintrag[] {
   if (l.verworfen) {
-    return hauptNurAmHandy([{ aktion: 'wiederZeigen', text: 'Wieder als Lücke zeigen', zeichen: 'luecke', haupt: { knopf: 'wieder als Lücke zeigen' } }])
+    // Der Knopf ist kürzer als der Menüeintrag: Seine Spalte am Desktop ist
+    // 11 rem breit, der volle Text ragte über den Gebrauchtpreis.
+    return hauptNurAmHandy([{ aktion: 'wiederZeigen', text: 'Wieder als Lücke zeigen', zeichen: 'luecke', haupt: { knopf: 'als Lücke zeigen' } }])
   }
   const aufListe = (l.aufKaufliste ?? null) !== null
   return gruppiert([
@@ -413,6 +415,62 @@ export function wunschKopf(eintraege: readonly WunschKopfFelder[]): { anzahl: st
 
 /** „7 Einträge" – „1 Eintrag". */
 export const eintraegeText = (n: number) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`
+
+// --- Lücken: Kategorien (Nachtrag f2o) --------------------------------------------
+
+/** Die drei Kategorien der Lücken-Ansicht; `verworfen` heißt dort „Nicht gewünscht". */
+export type LueckenAnsicht = 'belegt' | 'unklar' | 'verworfen'
+
+/** Die URL-Parameter, die eine Kategorie tragen. Sie sind kein Filter: „zurücksetzen" lässt sie stehen. */
+export const LUECKEN_PARAMETER = ['unbekannte', 'verworfene'] as const
+
+/**
+ * Die Kategorie aus der URL; ohne Parameter „Disc belegt". Stehen beide da,
+ * gilt `unbekannte`: So eine URL stammt von vor f2o, als `verworfene` nur ein
+ * Filter innerhalb von „Disc unklar" war – der Link führt weiter dorthin.
+ */
+export function lueckenAnsicht(params: URLSearchParams): LueckenAnsicht {
+  if (params.get('unbekannte') === '1') return 'unklar'
+  if (params.get('verworfene') === '1') return 'verworfen'
+  return 'belegt'
+}
+
+/** Die URL-Parameter nach dem Umschalten: genau eine Kategorie, alles Übrige bleibt. */
+export function lueckenParameter(params: URLSearchParams, ziel: LueckenAnsicht): URLSearchParams {
+  const neu = new URLSearchParams(params)
+  for (const p of LUECKEN_PARAMETER) neu.delete(p)
+  if (ziel === 'unklar') neu.set('unbekannte', '1')
+  if (ziel === 'verworfen') neu.set('verworfene', '1')
+  return neu
+}
+
+/**
+ * Teilt die Antwort von `/api/gaps?unbekannte=1&verworfene=1` auf: Jede Zeile
+ * steht in genau einer Kategorie, Verworfenes nur unter `verworfen` – auch
+ * das mit unbekannter Disc-Fassung. Die Länge ist die Zahl am Umschalter.
+ */
+export function lueckenAufteilen<L extends { verworfen: boolean }>(antwort: {
+  luecken: readonly L[]
+  moeglich: readonly L[]
+}): Record<LueckenAnsicht, L[]> {
+  return {
+    belegt: antwort.luecken.filter((l) => !l.verworfen),
+    unklar: antwort.moeglich.filter((l) => !l.verworfen),
+    verworfen: [...antwort.luecken, ...antwort.moeglich].filter((l) => l.verworfen),
+  }
+}
+
+/** Der Satz, wenn eine Kategorie nichts zeigt. `gefiltert`: Suche oder Preisfilter grenzen ein. */
+export function lueckenLeertext(ansicht: LueckenAnsicht, l: { gefiltert: boolean; verworfene: number }): string {
+  if (l.gefiltert) return 'Nichts passt zum Filter.'
+  if (ansicht === 'unklar') return 'Nichts offen.'
+  if (ansicht === 'verworfen') {
+    return 'Noch nichts ausgewählt. „Physisch nicht gewünscht" im Menü „⋯" unter „Disc belegt" legt ein Spiel hierher.'
+  }
+  return l.verworfene > 0
+    ? 'Keine Lücken offen. Was du nicht als Disc willst, steht unter „Nicht gewünscht".'
+    : 'Keine Lücken. Lücke ist ein digital gespieltes Release, dessen Disc-Fassung belegt ist und das nicht im Regal steht.'
+}
 
 // --- Lücken: Disc unklar ---------------------------------------------------------
 

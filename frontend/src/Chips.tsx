@@ -51,7 +51,17 @@ export type ChipGruppe = {
 
 type Chip = { schluessel: string; text: string; aktiv: boolean; umschalten: () => void }
 
-export function Chips({ gruppen, rechts }: { gruppen: readonly ChipGruppe[]; rechts?: ReactNode }) {
+export function Chips({
+	gruppen,
+	rechts,
+	behalten = [],
+}: {
+	/** Leer heißt: hier gibt es nichts zu filtern – dann auch keinen Knopf „Filter". */
+	gruppen: readonly ChipGruppe[]
+	rechts?: ReactNode
+	/** Parameter, die „zurücksetzen" stehen lässt, weil sie kein Filter sind (Kategorie der Lücken). */
+	behalten?: readonly string[]
+}) {
 	const [params, setParams] = useSearchParams()
 	const location = useLocation()
 	const navigate = useNavigate()
@@ -132,7 +142,7 @@ export function Chips({ gruppen, rechts }: { gruppen: readonly ChipGruppe[]; rec
 	function allesAb() {
 		const neu = new URLSearchParams()
 		// Sortierung ist kein Filter und bleibt stehen – mit ihrer Richtung.
-		for (const p of ['sort', 'richtung']) {
+		for (const p of ['sort', 'richtung', ...behalten]) {
 			const wert = params.get(p)
 			if (wert) neu.set(p, wert)
 		}
@@ -140,6 +150,10 @@ export function Chips({ gruppen, rechts }: { gruppen: readonly ChipGruppe[]; rec
 		// Die Such-Markierung bleibt, damit Zurueck das Zuruecksetzen mitnimmt (`suchverlauf.ts`).
 		else setParams(neu, { replace: true, state: stateNachFilter(location.state) })
 	}
+
+	// Erst hier, nach den Hooks: Trägt der Verlaufseintrag eine offene Tafel,
+	// muss das Zurück die Parameter auch jetzt auf den Eintrag davor mitnehmen.
+	if (gruppen.length === 0 && !rechts) return null
 
 	return (
 		<div className="filter">
