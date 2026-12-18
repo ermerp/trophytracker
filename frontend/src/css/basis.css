@@ -498,7 +498,9 @@ textarea {
   bottom: var(--a1);
   box-sizing: border-box;
   max-width: 100%;
-  padding: 2px var(--a2);
+  /* Schmal, weil „erscheint 28.12.2027" bei 360 px sonst umbricht. */
+  padding: 2px var(--a1);
+  text-align: left;
   border-radius: 0 var(--r1) var(--r1) 0;
   background: color-mix(in srgb, var(--grund) 88%, transparent);
   font-size: 0.75rem;
