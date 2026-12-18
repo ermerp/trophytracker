@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, it, expect, beforeEach } from "vitest";
 import { createRepositories } from "../src/db";
 import { Geheimnis } from "../src/domain/secret";
+import { normalisierungsSchritt } from "../src/sync/run";
 
 /**
  * Die Zeitreihe der Zugaenge (Stufe 19e, Migration 0026).
@@ -15,6 +16,15 @@ import { Geheimnis } from "../src/domain/secret";
  */
 const repos = () => createRepositories(env.DB, env.NPSSO_KEY);
 const erfundenesNpsso = (zeichen: string) => new Geheimnis(zeichen.repeat(64).slice(0, 64));
+
+/**
+ * Ein Sync-Lauf ohne offene Rohantwort: Der naechste Schritt ist der
+ * Abschluss, und der vermerkt den Erfolg - der Weg der Anwendung.
+ */
+async function syncAbschliessen() {
+	const lauf = await repos().sync.starten();
+	expect((await normalisierungsSchritt(repos(), lauf.id, null)).status).toBe("erfolg");
+}
 
 async function zeilen() {
 	const { results } = await env.DB.prepare(
@@ -86,14 +96,14 @@ describe("Zugang: Lebensdauer aufzeichnen", () => {
 
 	it("haelt am offenen Zugang fest, bis wann er nachweislich lief", async () => {
 		await repos().credentials.npssoSpeichern(erfundenesNpsso("i"));
-		await repos().credentials.erfolgVermerken();
+		await syncAbschliessen();
 		expect((await zeilen())[0].letzter_erfolg_am).toEqual(expect.any(String));
 
 		// Ein Erfolg nach dem Ende faellt nicht mehr auf den alten Zugang.
 		await repos().credentials.statusSetzen("abgelaufen");
 		const vorher = (await zeilen())[0].letzter_erfolg_am;
 		await repos().credentials.npssoSpeichern(erfundenesNpsso("j"));
-		await repos().credentials.erfolgVermerken();
+		await syncAbschliessen();
 		const alle = await zeilen();
 		expect(alle[0].letzter_erfolg_am).toBe(vorher);
 		expect(alle[1].letzter_erfolg_am).toEqual(expect.any(String));

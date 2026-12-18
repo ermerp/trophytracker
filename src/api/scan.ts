@@ -80,10 +80,6 @@ function zielSchluessel(l: ZielZeile | ZielNeu): string {
 	return l.release_id !== null ? `r/${l.release_id}` : `s/${l.game_id}/${l.platform}`;
 }
 
-function offenerScan(z: { ean: string; scan_count: number; first_seen_at: string; last_seen_at: string }) {
-	return { ean: z.ean, scans: z.scan_count, zuerstAm: z.first_seen_at, zuletztAm: z.last_seen_at };
-}
-
 export const scanRoutes = new Hono<AppEnv>()
 	.post("/", async (c) => {
 		const k = await liesJson(c);

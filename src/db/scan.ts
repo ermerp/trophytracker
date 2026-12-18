@@ -158,17 +158,6 @@ export type AngebotTreffer = {
 	platform_raw: string | null;
 };
 
-export type OffenerScan = {
-	ean: string;
-	scan_count: number;
-	first_seen_at: string;
-	last_seen_at: string;
-	/** Titelvorschlag einer EAN-Quelle (Stufe 17b); null, solange keiner vorliegt. */
-	title_raw: string | null;
-	title_source: string | null;
-	checked_at: string | null;
-};
-
 /**
  * Barcode-Erfassung (Abschnitt 9, Stufe 17): Zuordnungstabelle `ean_mapping`.
  * Offene Scans gibt es seit Stufe 17d nicht mehr; ihre Tabelle hat

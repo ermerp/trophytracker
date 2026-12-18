@@ -455,8 +455,3 @@ export async function normalisierungWiederholen(
 	await repos.sync.zurueckInNormalisierung(lauf.id);
 	return { laufId: lauf.id, seiten };
 }
-
-/** Nur fuer die NPSSO-Pruefung beim Eintragen. */
-export async function npssoPruefen(psn: PsnClient, npsso: Geheimnis): Promise<Sitzung> {
-	return psn.tokenAusNpsso(npsso);
-}

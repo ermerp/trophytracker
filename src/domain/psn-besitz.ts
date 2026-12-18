@@ -52,24 +52,6 @@ export function plattformAusKategorie(kategorie: string | null | undefined): Spi
 }
 
 /**
- * Sekunden als lesbare Spielzeit - nie "0 h", nie eine Nachkommastelle zu
- * viel.
- *
- * Unter zehn Stunden mit einer Nachkommastelle, sonst gerundet: Bei kurzen
- * Zeiten ist der Unterschied zwischen 1,5 und 2 Stunden spuerbar, bei 87
- * Stunden nicht. `null` bleibt "unbekannt" - PS3 und Vita liefern nie eine
- * Spielzeit (Abschnitt 3).
- */
-export function spielzeitText(sekunden: number | null): string {
-	if (sekunden === null) return "unbekannt";
-	if (sekunden < 60) return "unter 1 min";
-	if (sekunden < 3600) return `${Math.round(sekunden / 60)} min`;
-	const stunden = sekunden / 3600;
-	if (stunden < 10) return `${stunden.toFixed(1).replace(".", ",")} h`;
-	return `${Math.round(stunden)} h`;
-}
-
-/**
  * Stimmt Sonys Reihenfolge noch? (Stufe 18o, 7.7)
  *
  * Die naechtliche Spitze verlaesst sich darauf, dass die Liste absteigend nach

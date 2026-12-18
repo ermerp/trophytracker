@@ -358,13 +358,6 @@
   color: var(--text-leise);
 }
 
-.scan-zeile.einzeilig {
-  flex: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .scan-still {
   font-size: 0.75rem;
   color: var(--text-still);

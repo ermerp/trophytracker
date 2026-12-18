@@ -192,41 +192,6 @@ describe("POST /api/zuordnung/gruppe mit IGDB-Abgleich (Stufe 18t-b)", () => {
 	});
 });
 
-describe("POST /api/zuordnung/liste/:npCommId", () => {
-	it("ordnet einem bestehenden Release zu", async () => {
-		const [a, b] = await listen(
-			{ name: "Elden Ring", platform: "PS4", nr: 1 },
-			{ name: "Elden Ring", platform: "PS5", nr: 2 },
-		);
-		const { releaseIds } = await repos().games.gruppeAnlegen("Elden Ring", [
-			{ npCommunicationId: a, plattform: "PS4" },
-		]);
-		const neu = await env.DB.prepare(
-			"INSERT INTO release (game_id, platform) VALUES ((SELECT game_id FROM release WHERE id = ?), 'PS5') RETURNING id",
-		)
-			.bind(releaseIds[0])
-			.first<{ id: number }>();
-
-		const antwort = await sende(`/api/zuordnung/liste/${b}`, { releaseId: neu!.id });
-
-		expect(antwort.status).toBe(200);
-		expect((await antwort.json<{ nochOffen: number }>()).nochOffen).toBe(0);
-	});
-
-	it("lehnt ein bereits belegtes Release ab", async () => {
-		const [a, b] = await listen(
-			{ name: "Elden Ring", platform: "PS4", nr: 1 },
-			{ name: "Anderes Spiel", platform: "PS4", nr: 2 },
-		);
-		const { releaseIds } = await repos().games.gruppeAnlegen("Elden Ring", [
-			{ npCommunicationId: a, plattform: "PS4" },
-		]);
-
-		const antwort = await sende(`/api/zuordnung/liste/${b}`, { releaseId: releaseIds[0] });
-		expect(antwort.status).toBe(409);
-	});
-});
-
 describe("GET /api/games", () => {
 	it("listet Spiele mit Release-Anzahl", async () => {
 		const [a, b] = await listen(

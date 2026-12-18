@@ -1,9 +1,12 @@
 /**
  * Spielzeit lesbar machen (Abschnitt 7.7, Stufe 18c).
  *
- * Dieselbe Regel wie im Worker (`src/domain/psn-besitz.ts`): `null` heißt
- * „unbekannt", niemals „0 h". PS3 und Vita liefern grundsätzlich keine
- * Spielzeit, deshalb ist der Fall der Normalfall und kein Sonderfall.
+ * `null` heißt „unbekannt", niemals „0 h". PS3 und Vita liefern grundsätzlich
+ * keine Spielzeit, deshalb ist der Fall der Normalfall und kein Sonderfall.
+ *
+ * Unter zehn Stunden mit einer Nachkommastelle, sonst gerundet: Bei kurzen
+ * Zeiten ist der Unterschied zwischen 1,5 und 2 Stunden spürbar, bei 87
+ * Stunden nicht.
  */
 export function spielzeitText(sekunden: number | null): string {
   if (sekunden === null) return 'unbekannt'
