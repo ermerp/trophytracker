@@ -37,7 +37,7 @@ Ergebnis ist eine **Checkliste im Repository**, damit ein zweiter Durchgang verg
 
 #### 3. Refactoring
 
-Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Abgeschlossen am 18.12.2026**, samt dem Befund einer fremden KI (unten).
+Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code. **Abgeschlossen am 18.12.2026**, samt zwei Runden einer fremden KI (unten), vom Nutzer bestätigt. Es folgt Stufe 4.
 
 **Bestandsaufnahme vom 18.12.2026** (nur gelesen) und was daraus wurde, je Paket ein Merge:
 
@@ -80,7 +80,7 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 | Punkt | Ergebnis |
 |---|---|
-| Auswertung wiederholen: zwei aktive Läufe, Hängersperre | gebaut (o, [10](10-sync-protokoll.md)), Migration 0054; dazu die Wahl des jüngsten statt des letzten erfolgreichen Laufs. In 96 Läufen nie vorgekommen |
+| Auswertung wiederholen: zwei aktive Läufe, Hängersperre | gebaut (o, [10](10-sync-protokoll.md)), Migration 0054; dazu die Wahl des jüngsten statt des letzten erfolgreichen Laufs. In 96 Läufen nie vorgekommen. In der Produktion erprobt (18.12., Lauf 96: 5 Seiten, 432 Titel, kein Ereignis) |
 | PSN-Abrufe ohne Zeitgrenze | gebaut (p, [7.1](07-1-psn-trophaeen.md)) |
 | Spielzeit-Upserts verkleinern | nicht: drei Anweisungen in einem Batch; die 13–14 ms der Nächte vom 16. bis 18.12. enthielten je eine Anmeldung bei Sony (dass sie der Grund ist, ist Vermutung) |
 | Wartung alle zehn Minuten | nicht: kein Aufruf würde billiger, halb so viele Plätze für Wiederholungen |

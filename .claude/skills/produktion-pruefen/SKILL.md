@@ -15,6 +15,7 @@ gh run list --workflow deploy.yml --json databaseId,headSha,status,conclusion --
   | node -e 'const r=JSON.parse(require("fs").readFileSync(0)).find(x=>x.headSha===process.argv[1]);console.log(r??"noch kein Lauf")' "$SHA"
 ```
 
+- `jq` gibt es lokal nicht (nur in der Action): `gh … --jq '…'` oder `node` nehmen, sonst läuft eine Warteschleife ins Leere.
 - Nie „den neuesten“ nehmen. Direkt nach dem Push fehlt der neue Lauf oft noch, dann wartest du mit Monitor statt zu raten.
 - Ein Push, der nur `docs/`, `README.md` oder `CLAUDE.md` ändert, hat keinen Lauf (`paths-ignore`).
 - Logs holst du so: `gh run view <id> --json jobs` für die Job-Id, dann `gh api repos/ermerp/trophytracker/actions/jobs/<job-id>/logs`. `gh run view --log` liefert hier still nichts.
