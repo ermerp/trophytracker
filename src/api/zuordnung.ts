@@ -1,17 +1,17 @@
 import { alarmKanal } from "../domain/preisalarm";
 import { Hono } from "hono";
 import { buendelAntwort, gebuendelteSeite, seitenParameter } from "./events";
+import { DISC_FILTER } from "../db/games";
+import { hintergrundAus } from "../db/hintergrund";
 import {
 	BESITZ_FILTER,
-	DISC_FILTER,
 	JA_NEIN,
 	PLATIN_FILTER,
 	SORTIERUNGEN,
 	SORTIER_NATUERLICH,
 	type ReleaseZeile,
 	type SpieleFilter,
-} from "../db/games";
-import { hintergrundAus } from "../db/hintergrund";
+} from "../db/sammlung";
 import { bildeGruppen } from "../domain/gruppen";
 import { heuteIso, metadatenAus, normalisiereTrefferliste, type IgdbKandidat } from "../domain/igdb";
 import { istPlayStatus } from "../domain/play-status";
@@ -184,7 +184,7 @@ export const gameRoutes = new Hono<AppEnv>()
 			limit: Math.min(100, Math.max(1, Number(q.limit) || 50)),
 			offset: Math.max(0, Number(q.offset) || 0),
 		};
-		const { zeilen, releases, gesamt } = await c.var.repos.games.spieleListe(filter);
+		const { zeilen, releases, gesamt } = await c.var.repos.sammlung.spieleListe(filter);
 
 		const releasesJeSpiel = new Map<number, ReleaseZeile[]>();
 		for (const r of releases) {
@@ -302,7 +302,7 @@ export const gameRoutes = new Hono<AppEnv>()
 			? (roh.filter as "alle" | "mehrfach" | "auffaellig")
 			: "auffaellig";
 
-		const { zeilen, gesamt } = await c.var.repos.games.uebersicht({
+		const { zeilen, gesamt } = await c.var.repos.sammlung.uebersicht({
 			filter,
 			suche: roh.suche ?? "",
 			limit: Math.min(500, Math.max(1, Number(roh.limit) || 100)),
@@ -389,7 +389,7 @@ export const gameRoutes = new Hono<AppEnv>()
 		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
-		const detail = await c.var.repos.games.spielDetail(id);
+		const detail = await c.var.repos.sammlung.spielDetail(id);
 		if (!detail) return c.json({ fehler: "Spiel nicht gefunden." }, 404);
 		const besitz = await c.var.repos.ownership.copiesForGame(id);
 		// Spielzeit je Release (7.7, Stufe 18c) - ein Index-Lookup ueber

@@ -138,7 +138,7 @@ export function suchbar(text: string): string {
 	return text.toLowerCase().replace(/['\u2019]/g, "");
 }
 
-/** Dieselbe Regel als SQL-Ausdruck ueber einer Spalte, fuer instr() in GamesRepository. */
+/** Dieselbe Regel als SQL-Ausdruck ueber einer Spalte, fuer instr() in SammlungRepository. */
 export const SUCHE_SQL = (spalte: string): string =>
 	"replace(replace(lower(" + spalte + "), '''', ''), char(8217), '')";
 

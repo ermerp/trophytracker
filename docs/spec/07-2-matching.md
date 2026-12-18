@@ -45,7 +45,7 @@ wird automatisch umgestellt.
 
 **Plattform umstellen per Umzug** (Nachtrag f1z, Entscheidung des Nutzers vom 10.12.2026 –
 Weg B): `POST /api/releases/:id/plattform` im Punktmenü des Release, nur bei einer Liste, die
-mehrere der vier Plattformen nennt, und nur auf eine davon (`GamesRepository.plattformUmstellen`).
+mehrere der vier Plattformen nennt, und nur auf eine davon (`PlattformumzugRepository.plattformUmstellen`).
 `release.platform` ändert sich **nie**; stattdessen zieht, was zur Bewertung gehört, auf das
 Release der Zielplattform desselben Spiels:
 

@@ -15,10 +15,12 @@ import { OhneBesitzRepository } from "./ohne-besitz";
 import { BesitzRepository } from "./besitz";
 import { OwnershipRepository } from "./ownership";
 import { PlanRepository } from "./plan";
+import { PlattformumzugRepository } from "./plattformumzug";
 import { PlayStatusRepository } from "./play-status";
 import { PreiseRepository } from "./preise";
 import { PreisalarmRepository } from "./preisalarm";
 import { ReviewRepository } from "./review";
+import { SammlungRepository } from "./sammlung";
 import { ScanRepository } from "./scan";
 import { StatsRepository } from "./stats";
 import { StoreRepository } from "./store";
@@ -63,6 +65,8 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		trophies: new TrophiesRepository(db),
 		trophaeen,
 		games,
+		sammlung: new SammlungRepository(db),
+		plattformumzug: new PlattformumzugRepository(db, events),
 		gaps: new GapsRepository(db),
 		igdb,
 		// Hintergrundbild im Spieldetail (Nachtrag f2l).

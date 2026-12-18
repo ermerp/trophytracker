@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { DISC_FILTER, type DiscFassung, type Umgezogen } from "../db/games";
+import { DISC_FILTER, type DiscFassung } from "../db/games";
+import type { Umgezogen } from "../db/plattformumzug";
 import type { PlayStatusZeile } from "../db/play-status";
 import { PLAY_STATUS, istPlayStatus } from "../domain/play-status";
 import { istErlaubtePlattform } from "../domain/titel";
@@ -170,7 +171,7 @@ export const releaseRoutes = new Hono<AppEnv>()
 			return c.json({ fehler: `Unbekannte Plattform: ${String(k.plattform)}` }, 400);
 		}
 		const ziel = k.plattform;
-		const r = await c.var.repos.games.plattformUmstellen(id, ziel);
+		const r = await c.var.repos.plattformumzug.plattformUmstellen(id, ziel);
 		if (!("fehler" in r)) return c.json(r);
 		switch (r.fehler) {
 			case "nicht_gefunden":
@@ -200,7 +201,7 @@ export const releaseRoutes = new Hono<AppEnv>()
 		if (!Number.isInteger(zielId) || zielId <= 0 || zielId === id) return c.json({ fehler: "Feld 'zielId' fehlt oder ist ungültig." }, 400);
 		const u = umgezogenAus(k.umgezogen);
 		if (!u) return c.json({ fehler: "Feld 'umgezogen' fehlt oder ist ungültig." }, 400);
-		const r = await c.var.repos.games.plattformZuruecknehmen(id, zielId, u);
+		const r = await c.var.repos.plattformumzug.plattformZuruecknehmen(id, zielId, u);
 		if (!("fehler" in r)) return c.json(r);
 		switch (r.fehler) {
 			case "nicht_gefunden":
