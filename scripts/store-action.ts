@@ -9,30 +9,10 @@
  * keine Zugangsdaten - das einzige Secret ist das Service Token.
  */
 import { erstelleStoreClient } from "../src/psn/store";
-import type { AppAufruf } from "../src/sync/markt-lauf";
 import { storeLauf } from "../src/sync/store-lauf";
+import { app } from "./app-aufruf";
 
-const basis = process.env.APP_URL ?? "";
-const kopf = {
-	"CF-Access-Client-Id": process.env.CF_ACCESS_CLIENT_ID ?? "",
-	"CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET ?? "",
-};
-if (!basis || !kopf["CF-Access-Client-Id"] || !kopf["CF-Access-Client-Secret"]) {
-	console.log("::error::APP_URL oder das Service Token fehlt.");
-	process.exit(1);
-}
-
-// Wie in der Markt-Action: Access antwortet auf ein abgelaufenes Token mit
-// 302, `redirect: "manual"` macht daraus einen Status; jede Anfrage traegt
-// eine Zeitgrenze. Der Store-Client hat seine eigene (10 s je Seite).
-const app: AppAufruf = (pfad, init) =>
-	fetch(`${basis}${pfad}`, {
-		...init,
-		headers: { ...kopf, ...(init?.headers ?? {}) },
-		redirect: "manual",
-		signal: AbortSignal.timeout(30_000),
-	});
-
+// Der Store-Client hat seine eigene Zeitgrenze (10 s je Seite).
 const beginn = Date.now();
 const e = await storeLauf(app, erstelleStoreClient());
 const sekunden = Math.round((Date.now() - beginn) / 1000);
