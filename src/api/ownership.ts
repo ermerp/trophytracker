@@ -11,7 +11,7 @@ import type { Repositories } from "../db";
 import type { PlanZeile } from "../db/plan";
 import { EAN_MUSTER } from "../domain/ean";
 import type { AppEnv } from "../types";
-import { ISO_DATUM, idAus, liesJson } from "./validierung";
+import { idAus, istIsoDatum, liesJson } from "./validierung";
 
 /**
  * Besitz erfassen: physische Exemplare und digitale Berechtigungen
@@ -120,8 +120,8 @@ function pruefeExemplar(k: Koerper): { felder: PhysicalCopyFelder } | { fehler: 
 	}
 	if ("kaufdatum" in k) {
 		if (k.kaufdatum === null || k.kaufdatum === "") felder.purchaseDate = null;
-		else if (typeof k.kaufdatum === "string" && ISO_DATUM.test(k.kaufdatum)) felder.purchaseDate = k.kaufdatum;
-		else return { fehler: "Kaufdatum muss die Form JJJJ-MM-TT haben." };
+		else if (istIsoDatum(k.kaufdatum)) felder.purchaseDate = k.kaufdatum;
+		else return { fehler: "Kaufdatum muss ein gültiges Datum der Form JJJJ-MM-TT sein." };
 	}
 	if ("kaufpreisCents" in k) {
 		if (k.kaufpreisCents === null || k.kaufpreisCents === "") felder.purchasePriceCents = null;
@@ -229,8 +229,8 @@ export const digitalEntitlementRoutes = new Hono<AppEnv>()
 		}
 		let erworbenAm: string | null = null;
 		if (k.erworbenAm !== undefined && k.erworbenAm !== null && k.erworbenAm !== "") {
-			if (typeof k.erworbenAm !== "string" || !ISO_DATUM.test(k.erworbenAm)) {
-				return c.json({ fehler: "Feld 'erworbenAm' muss die Form JJJJ-MM-TT haben." }, 400);
+			if (!istIsoDatum(k.erworbenAm)) {
+				return c.json({ fehler: "Feld 'erworbenAm' muss ein gültiges Datum der Form JJJJ-MM-TT sein." }, 400);
 			}
 			erworbenAm = k.erworbenAm;
 		}

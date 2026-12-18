@@ -98,6 +98,14 @@ describe("POST /api/physical-copies", () => {
 		expect((await antwort.json() as any).fehler).toMatch(meldung);
 	});
 
+	it("lehnt ein Kaufdatum ab, das es nicht gibt, und schreibt nichts", async () => {
+		const r = await release();
+		const antwort = await sende("POST", "/api/physical-copies", { releaseId: r, kaufdatum: "2026-02-30" });
+		expect(antwort.status).toBe(400);
+		expect((await antwort.json() as any).fehler).toMatch(/Kaufdatum.*gültiges Datum/);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM physical_copy").first()).toEqual({ n: 0 });
+	});
+
 	it("verlangt eine releaseId und meldet ein unbekanntes Release", async () => {
 		expect((await sende("POST", "/api/physical-copies", {})).status).toBe(400);
 		expect((await sende("POST", "/api/physical-copies", "kaputt")).status).toBe(400);
@@ -284,6 +292,14 @@ describe("/api/digital-entitlements", () => {
 		expect((await sende("POST", "/api/digital-entitlements", { releaseId: r, quelle: "plus" })).status).toBe(409);
 		expect((await sende("DELETE", `/api/digital-entitlements/${id}`)).status).toBe(200);
 		expect((await sende("DELETE", `/api/digital-entitlements/${id}`)).status).toBe(404);
+	});
+
+	it("lehnt ein Erwerbsdatum ab, das es nicht gibt, und schreibt nichts", async () => {
+		const r = await release();
+		const antwort = await sende("POST", "/api/digital-entitlements", { releaseId: r, quelle: "kauf", erworbenAm: "2026-02-30" });
+		expect(antwort.status).toBe(400);
+		expect((await antwort.json() as any).fehler).toMatch(/erworbenAm.*gültiges Datum/);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM digital_entitlement").first()).toEqual({ n: 0 });
 	});
 
 	it("prueft Quelle, Datum und Release", async () => {

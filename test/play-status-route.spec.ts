@@ -79,6 +79,14 @@ describe("PUT /api/releases/:id/play-status", () => {
 		expect((await antwort.json() as any).fehler).toMatch(meldung);
 	});
 
+	it("lehnt einen Tag ab, den es nicht gibt, und schreibt nichts", async () => {
+		const r = await release(1);
+		const antwort = await setze(r, { status: "am_spielen", begonnenAm: "2026-02-30" });
+		expect(antwort.status).toBe(400);
+		expect((await antwort.json() as any).fehler).toMatch(/begonnenAm.*gültiges Datum/);
+		expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM play_status").first()).toEqual({ n: 0 });
+	});
+
 	it("meldet ungueltiges JSON und unbekannte Releases", async () => {
 		expect((await setze(1, "kaputt")).status).toBe(400);
 		expect((await setze(999, { status: "am_spielen" })).status).toBe(404);
