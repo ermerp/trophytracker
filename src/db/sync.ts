@@ -386,16 +386,26 @@ export class SyncRepository {
 		);
 	}
 
+	/**
+	 * Legt einen Lauf an - oder gibt den zurueck, der schon laeuft.
+	 *
+	 * Die Pruefung steht in der Anweisung selbst: Zwischen dem Lesen des
+	 * Aufrufers und dem Anlegen kann ein zweites Geraet oder der Cron
+	 * gestartet haben, und zwei 'laufend'-Zeilen holten die Sammlung doppelt.
+	 * Gelesen wird nur in diesem Fall - der Normalfall bleibt ein D1-Aufruf.
+	 */
 	async starten(ausloeser: SyncAusloeser = "nutzer"): Promise<SyncLauf> {
 		const zeile = await this.db
 			.prepare(
 				"INSERT INTO psn_sync_run (started_at, status, next_offset, started_by) " +
-					"VALUES (datetime('now'), 'laufend', 0, ?) RETURNING *",
+					"SELECT datetime('now'), 'laufend', 0, ? " +
+					"WHERE NOT EXISTS (SELECT 1 FROM psn_sync_run WHERE status = 'laufend') RETURNING *",
 			)
 			.bind(ausloeser)
 			.first<SyncLauf>();
-		if (!zeile) throw new Error("Sync-Lauf konnte nicht angelegt werden.");
-		return zeile;
+		const lauf = zeile ?? (await this.laufenderLauf());
+		if (!lauf) throw new Error("Sync-Lauf konnte nicht angelegt werden.");
+		return lauf;
 	}
 
 	/**

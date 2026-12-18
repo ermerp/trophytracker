@@ -1,10 +1,17 @@
 /** Gemeinsame Pruefmuster der Routen. */
-export const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Ein Tag als JJJJ-MM-TT, und den Tag gibt es auch - `2026-02-30` rollt sonst still in den Maerz. */
+export function istIsoDatum(wert: unknown): wert is string {
+	if (typeof wert !== "string" || !ISO_DATUM.test(wert)) return false;
+	const t = Date.parse(`${wert}T00:00:00Z`);
+	return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === wert;
+}
 
 /** Ein Zeitpunkt, wie D1 ihn mit `datetime('now')` schreibt (UTC). */
 export const D1_ZEITPUNKT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
-/** Wie D1_ZEITPUNKT, und den Tag gibt es auch - `2026-02-30` rollt sonst still in den Maerz. */
+/** Wie D1_ZEITPUNKT, und den Tag gibt es auch (siehe `istIsoDatum`). */
 export function istD1Zeitpunkt(wert: unknown): wert is string {
 	if (typeof wert !== "string" || !D1_ZEITPUNKT.test(wert)) return false;
 	const t = Date.parse(`${wert.replace(" ", "T")}Z`);
@@ -37,6 +44,6 @@ export function pruefeDatum(
 ): { wert: string | null } | { fehler: string } {
 	const v = k[feld];
 	if (v === undefined || v === null || v === "") return { wert: null };
-	if (typeof v === "string" && ISO_DATUM.test(v)) return { wert: v };
-	return { fehler: `Feld '${feld}' muss die Form JJJJ-MM-TT haben.` };
+	if (istIsoDatum(v)) return { wert: v };
+	return { fehler: `Feld '${feld}' muss ein gültiges Datum der Form JJJJ-MM-TT sein.` };
 }
