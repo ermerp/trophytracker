@@ -79,12 +79,12 @@ export function useZeilenmenue() {
   }
 }
 
-/** „Wertung 94" – die Beschriftung leise, der Wert betont. */
+/** „Wertung 94" – die Beschriftung leise, der Wert betont; mit `fehlt` auch er leise. */
 export function SortierwertText({ w }: { w: Sortierwert }) {
   return (
     <span>
       {w.vor && `${w.vor} `}
-      <span className="sortwert">{w.wert}</span>
+      <span className={w.fehlt ? 'sortwert-fehlt' : 'sortwert'}>{w.wert}</span>
     </span>
   )
 }

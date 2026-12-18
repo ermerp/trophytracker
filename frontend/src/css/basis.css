@@ -489,6 +489,31 @@ textarea {
   border-radius: 0;
 }
 
+/* Der Wert, nach dem die Sammlung sortiert ist (Nachtrag f2n): auf dem Cover,
+   damit die Kachel nicht hoeher wird, knapp ueber dem Fortschrittsbalken.
+   Ein Tipp geht hindurch zum Link des Covers. */
+.kachel-bild .wertplakette {
+  position: absolute;
+  left: 0;
+  bottom: var(--a1);
+  box-sizing: border-box;
+  max-width: 100%;
+  /* Schmal, weil „erscheint 28.12.2027" bei 360 px sonst umbricht. */
+  padding: 2px var(--a1);
+  text-align: left;
+  border-radius: 0 var(--r1) var(--r1) 0;
+  background: color-mix(in srgb, var(--grund) 88%, transparent);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--text-leise);
+  pointer-events: none;
+}
+
+.wertplakette .sortwert {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .zeilen {
   list-style: none;
   margin: 0;

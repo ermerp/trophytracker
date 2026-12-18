@@ -234,6 +234,8 @@ export const gameRoutes = new Hono<AppEnv>()
 				spieler: z.user_score,
 				zuletztGespielt: z.zuletzt_gespielt,
 				spielzeitSekunden: z.spielzeit_s,
+				erscheinungsdatum: z.release_date,
+				releaseStatus: z.release_status,
 				releases: (releasesJeSpiel.get(z.id) ?? []).map(releaseAntwort),
 			})),
 		});

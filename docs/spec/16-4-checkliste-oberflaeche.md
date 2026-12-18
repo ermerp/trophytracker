@@ -36,7 +36,7 @@ Damit ein zweiter Durchgang mit dem ersten vergleichbar ist, steht hier **wie** 
 
 Das Spieldetail und die Einstellungen haben keinen leeren Zustand im Sinn einer Liste; im Spieldetail werden stattdessen ein Spiel ohne Trophäenliste, ohne Release und ohne Preis geprüft.
 
-**Bekannt vor dem Durchgang:** Die Sammlung sortiert nach Kritikerwertung und Erscheinungsdatum, zeigt aber keinen der beiden Werte (Vermerk vom 21.10.2026; für Wunsch-, Kaufliste und Lücken erledigt mit f2e). Gelöst wird er nach dem Durchgang am Prototyp (Entscheidung des Nutzers vom 13.12.2026).
+**Bekannt vor dem Durchgang:** Die Sammlung sortiert nach Kritikerwertung und Erscheinungsdatum, zeigt aber keinen der beiden Werte (Vermerk vom 21.10.2026; für Wunsch-, Kaufliste und Lücken erledigt mit f2e). Gelöst nach dem Durchgang am Prototyp, gebaut mit f2n am 18.12.2026 (13.1).
 
 ### Befunde
 
@@ -57,4 +57,4 @@ Stehen mit den Entscheidungen des Nutzers in [16-4-checkliste-befunde.md](16-4-c
 - Am Gerät des Nutzers gesehen am 17.12.2026: das Spieldetail (f2l) online und offline. Der Offline-Balken wirkt dort über dem Hintergrundbild deplatziert – **so lassen** (Entscheidung vom 17.12.2026, die App wird fast nie offline genutzt).
 - Vom Nutzer am Gerät bestätigt am 17.12.2026: Die App startet im Flugmodus und wechselt von selbst in den Online-Stand, sobald er aus ist.
 
-**Danach** der Prototyp zum Sortierwert der Sammlung; die [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) ist gebaut (f2l).
+Der Sortierwert der Sammlung ist gebaut (f2n, 18.12.2026, am Gerät noch nicht gesehen), die [Überarbeitung des Spieldetails](16-4-checkliste-befunde.md#überarbeitung-des-spieldetails) ebenfalls (f2l).
