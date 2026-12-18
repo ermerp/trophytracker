@@ -1,6 +1,7 @@
 import type { IgdbKandidat } from "../domain/igdb";
 import type { Plattform } from "../domain/titel";
 import type { WunschlistenForm, WunschZeile } from "../domain/wunschliste";
+import { kandidatWerte, type KandidatSpalten } from "./igdb";
 
 export const MATCH_ARTEN = ["sammlung", "vorhanden", "eindeutig", "mehrdeutig", "ohne_treffer"] as const;
 export type MatchArt = (typeof MATCH_ARTEN)[number];
@@ -63,21 +64,7 @@ export type ImportZeile = {
 	release_plattform: string | null;
 };
 
-export type ImportKandidatZeile = {
-	line_id: number;
-	igdb_id: number;
-	name: string;
-	slug: string | null;
-	cover_url: string | null;
-	release_date: string | null;
-	platforms: string | null;
-	game_type: string | null;
-	critic_score: number | null;
-	critic_score_count: number | null;
-	user_score: number | null;
-	user_score_count: number | null;
-	position: number;
-};
+export type ImportKandidatZeile = KandidatSpalten & { line_id: number };
 
 export type Abgleichergebnis = {
 	matchKind: MatchArt;
@@ -244,23 +231,7 @@ export class WishlistImportRepository {
 		);
 		await this.db.batch([
 			this.db.prepare("DELETE FROM wishlist_import_candidate WHERE line_id = ?").bind(lineId),
-			...kandidaten.map((k, i) =>
-				einfuegen.bind(
-					lineId,
-					k.igdbId,
-					k.name,
-					k.slug,
-					k.coverUrl,
-					k.releaseDate,
-					k.plattformen.length > 0 ? k.plattformen.join(",") : null,
-					k.typ,
-					k.criticScore,
-					k.criticScoreCount,
-					k.userScore,
-					k.userScoreCount,
-					i,
-				),
-			),
+			...kandidaten.map((k, i) => einfuegen.bind(lineId, ...kandidatWerte(k), i)),
 			this.db
 				.prepare(
 					"UPDATE wishlist_import_line SET checked_at = datetime('now'), match_kind = ?, game_id = ?, release_id = ?, " +

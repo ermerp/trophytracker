@@ -8,7 +8,8 @@ import { anzeigeTitel, istErlaubtePlattform, titelSchluessel } from "../domain/t
 import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
 import { kandidatenSuchen, meldungFuer } from "../sync/igdb";
 import type { AppEnv } from "../types";
-import { kandidatAntwort, ohneZugang } from "./igdb";
+import { ohneZugang } from "./antwort";
+import { kandidatAntwort } from "./igdb";
 import { ABSICHTEN_ARTEN, absichtenAus } from "./ownership";
 import { liesJson } from "./validierung";
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mitPlatzhaltern, offeneZahl, reiterAus, stelleVon, vermerktZahl, type Platz } from "../frontend/src/storenachtragen";
+import { offeneZahl, stelleVon } from "../frontend/src/platzhalter";
+import { mitPlatzhaltern, reiterAus, vermerktZahl, type Platz } from "../frontend/src/storenachtragen";
 
 /**
  * Die Ansicht „Store-Einträge nachtragen" ohne React (Nachtrag 20j-c-b):

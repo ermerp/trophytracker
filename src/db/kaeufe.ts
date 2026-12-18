@@ -1,6 +1,7 @@
 import type { IgdbMetadaten } from "../domain/igdb";
 import { releaseDaAus, type ReleaseDa } from "../domain/kaeufe";
 import { plattformenAus, titelSchluessel, type Plattform } from "../domain/titel";
+import { geaendert, type Baustein } from "./baustein";
 import { ERFUELLT_DURCH } from "./erfuellt";
 import type { EventRepository } from "./events";
 import type { GamesRepository } from "./games";
@@ -387,23 +388,35 @@ export class KaeufeRepository {
 		else if (p.spiel.neu) a.push(...this.igdb.ablehnenAnweisungen(p.spiel.id));
 		a.push(...this.ownership.berechtigungAnweisungen(p.releaseId, "kauf", null, "psn", "psn_kauf"));
 		const berechtigung = a.length - 1;
-		const erledigtAb = a.length;
-		const erledigen = this.plan.erledigenAnweisungen(p.erledigen, "besitz");
-		a.push(...erledigen);
-		a.push(
-			this.db
-				.prepare("UPDATE psn_purchase_open SET release_id = ? WHERE entitlement_id = ? AND platform = ? AND release_id IS NULL")
-				.bind(p.releaseId, p.kauf.entitlementId, p.kauf.platform),
-		);
-		const e = await this.db.batch(a);
-		let erledigt = 0;
-		// Nur die UPDATEs (jede zweite Anweisung), nicht die Protokollzeilen davor.
-		for (let i = erledigtAb + 1; i < erledigtAb + erledigen.length; i += 2) erledigt += e[i].meta.changes ?? 0;
+		const abschluss = this.abschlussBaustein(p);
+		const e = await this.db.batch([...a, ...abschluss.anweisungen]);
 		return {
 			berechtigungId: (e[berechtigung].results?.[0] as { id: number } | undefined)?.id ?? null,
 			listeAngehaengt: liste >= 0 && (e[liste].meta.changes ?? 0) > 0,
-			markiert: (e[e.length - 1].meta.changes ?? 0) > 0,
-			erledigt,
+			...abschluss.lesen(e.slice(a.length)),
+		};
+	}
+
+	/**
+	 * Der Abschluss von Uebernehmen und Vermerken, hinter der Berechtigung: die
+	 * erledigten Eintraege, zuletzt die Marke am Kauf (nur wenn er noch offen ist).
+	 */
+	private abschlussBaustein(p: {
+		kauf: KaufSchluessel;
+		releaseId: number;
+		erledigen: readonly PlanKurz[];
+	}): Baustein<{ markiert: boolean; erledigt: number }> {
+		const marke = this.db
+			.prepare("UPDATE psn_purchase_open SET release_id = ? WHERE entitlement_id = ? AND platform = ? AND release_id IS NULL")
+			.bind(p.releaseId, p.kauf.entitlementId, p.kauf.platform);
+		return {
+			anweisungen: [...this.plan.erledigenAnweisungen(p.erledigen, "besitz"), marke],
+			lesen: (e) => {
+				let erledigt = 0;
+				// Nur die UPDATEs (jede zweite Anweisung), nicht die Protokollzeilen davor.
+				for (let i = 1; i < e.length - 1; i += 2) erledigt += geaendert(e[i]);
+				return { markiert: geaendert(e[e.length - 1]) > 0, erledigt };
+			},
 		};
 	}
 
@@ -470,21 +483,11 @@ export class KaeufeRepository {
 			a.push(...this.ownership.berechtigungAnweisungen(p.releaseId, "kauf", null, "psn", "psn_kauf"));
 			berechtigung = a.length - 1;
 		}
-		const erledigtAb = a.length;
-		const erledigen = this.plan.erledigenAnweisungen(p.erledigen, "besitz");
-		a.push(...erledigen);
-		a.push(
-			this.db
-				.prepare("UPDATE psn_purchase_open SET release_id = ? WHERE entitlement_id = ? AND platform = ? AND release_id IS NULL")
-				.bind(p.releaseId, p.kauf.entitlementId, p.kauf.platform),
-		);
-		const e = await this.db.batch(a);
-		let erledigt = 0;
-		for (let i = erledigtAb + 1; i < erledigtAb + erledigen.length; i += 2) erledigt += e[i].meta.changes ?? 0;
+		const abschluss = this.abschlussBaustein(p);
+		const e = await this.db.batch([...a, ...abschluss.anweisungen]);
 		return {
 			berechtigungId: berechtigung >= 0 ? ((e[berechtigung].results?.[0] as { id: number } | undefined)?.id ?? null) : null,
-			markiert: (e[e.length - 1].meta.changes ?? 0) > 0,
-			erledigt,
+			...abschluss.lesen(e.slice(a.length)),
 		};
 	}
 

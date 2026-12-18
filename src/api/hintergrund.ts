@@ -1,8 +1,8 @@
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { HINTERGRUND_WAHLEN, bilderAus, istBildId, waehleHintergrund, type HintergrundWahl } from "../domain/hintergrund";
 import { meldungFuer } from "../sync/igdb";
 import type { AppEnv } from "../types";
-import { istD1Zeitpunkt, liesJson } from "./validierung";
+import { idAus, istD1Zeitpunkt, liesJson } from "./validierung";
 
 /**
  * Hintergrundbild im Spieldetail (Nachtrag f2l, Abschnitt 7.6).
@@ -13,18 +13,13 @@ import { istD1Zeitpunkt, liesJson } from "./validierung";
  * es wieder.
  */
 
-function spielId(c: Context<AppEnv>): number | null {
-	const id = Number(c.req.param("id"));
-	return Number.isInteger(id) && id > 0 ? id : null;
-}
-
 const UNGUELTIG = { fehler: "Ungültige Id." };
 const FEHLT = { fehler: "Spiel nicht gefunden." };
 
 export const hintergrundRoutes = new Hono<AppEnv>()
 	/** Automatische Suche, einmal je Spiel - sonst der unveraenderte Stand, ohne Anfrage an IGDB. */
 	.post("/:id/hintergrund/suchen", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json(UNGUELTIG, 400);
 		const stand = await c.var.repos.hintergrund.stand(id);
 		if (!stand) return c.json(FEHLT, 404);
@@ -43,7 +38,7 @@ export const hintergrundRoutes = new Hono<AppEnv>()
 
 	/** Die Auswahl fuer "Hintergrundbild ändern", live aus IGDB. Schreibt nie. */
 	.get("/:id/hintergrund/bilder", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json(UNGUELTIG, 400);
 		const stand = await c.var.repos.hintergrund.stand(id);
 		if (!stand) return c.json(FEHLT, 404);
@@ -63,7 +58,7 @@ export const hintergrundRoutes = new Hono<AppEnv>()
 	 * `automatisch` mit `gesuchtAm` stellt Bild und Zeitpunkt her, ohne Suche.
 	 */
 	.put("/:id/hintergrund", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json(UNGUELTIG, 400);
 		const koerper = await liesJson(c);
 		if (koerper === null) return c.json({ fehler: "Ungültiges JSON." }, 400);

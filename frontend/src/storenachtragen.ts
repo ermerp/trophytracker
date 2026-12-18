@@ -3,8 +3,10 @@
  * 20j-c-b) – was dort entschieden wird, ohne React und deshalb testbar
  * (`test/storenachtragen.spec.ts`): der Reiter aus der Adresse und der
  * Platzhalter an der Stelle einer Zeile. Das Muster ist das von „Käufe ohne
- * Spiel" (`kaeufeansicht.ts`), mit der Release-Id als Schlüssel.
+ * Spiel" (`platzhalter.ts`), mit der Release-Id als Schlüssel.
  */
+
+import { einsetzen, type PlatzZeile, type Stelle } from './platzhalter'
 
 /** Die zwei Reiter: „Offen" und „Nicht im Store". */
 export type NachpflegeReiter = 'offen' | 'vermerkt'
@@ -17,47 +19,14 @@ export const reiterAus = (wert: string | null): NachpflegeReiter => (wert === RE
 
 /**
  * Was an der Stelle einer Zeile steht, nachdem sie als „nicht im Store"
- * vermerkt wurde – mit Rückgängig, bis die Ansicht verlassen wird. Der
- * Worker nennt die Zeile danach unter „Offen" nicht mehr; die Stelle merkt
- * sich deshalb der Platzhalter: hinter welcher Zeile er stand (`nach`,
- * `null` = ganz oben) und, falls die inzwischen fehlt, an welchem Index.
+ * vermerkt wurde – mit Rückgängig, bis die Ansicht verlassen wird.
  */
-export type Platz<E> = { eintrag: E; nach: number | null; index: number }
-
-export type Zeile<E> = { eintrag: E; platz: Platz<E> | null }
+export type Platz<E> = Stelle<number> & { eintrag: E }
 
 type MitId = { releaseId: number }
 
-/**
- * Die Liste mit den Platzhaltern an ihrer Stelle. Nennt der Worker ein
- * Release noch, für das ein Platzhalter steht (ein Neuladen kam dem
- * Schreiben zuvor), gilt der Platzhalter – er trägt das Rückgängig.
- */
-export function mitPlatzhaltern<E extends MitId>(eintraege: readonly E[], platz: ReadonlyMap<number, Platz<E>>): Zeile<E>[] {
-  const zeilen: Zeile<E>[] = eintraege.filter((e) => !platz.has(e.releaseId)).map((e) => ({ eintrag: e, platz: null }))
-  // In der Reihenfolge ihrer alten Stelle: Wer hinter einem anderen
-  // Platzhalter stand, findet ihn dann schon vor.
-  const offen = [...platz.values()].sort((a, b) => a.index - b.index)
-  for (const p of offen) {
-    const neu: Zeile<E> = { eintrag: p.eintrag, platz: p }
-    if (p.nach === null) {
-      zeilen.splice(0, 0, neu)
-      continue
-    }
-    const vor = zeilen.findIndex((z) => z.eintrag.releaseId === p.nach)
-    zeilen.splice(vor >= 0 ? vor + 1 : Math.min(p.index, zeilen.length), 0, neu)
-  }
-  return zeilen
-}
-
-/** Wo eine Zeile steht – für ihren Platzhalter. */
-export function stelleVon<E extends MitId>(zeilen: readonly Zeile<E>[], releaseId: number): { nach: number | null; index: number } {
-  const index = zeilen.findIndex((z) => z.eintrag.releaseId === releaseId)
-  return { nach: index > 0 ? zeilen[index - 1].eintrag.releaseId : null, index: Math.max(0, index) }
-}
-
-/** Was „Offen n" zählt: die Zeilen ohne Platzhalter – ein vermerktes Release ist nicht mehr offen. */
-export const offeneZahl = (zeilen: readonly Zeile<unknown>[]): number => zeilen.filter((z) => z.platz === null).length
+export const mitPlatzhaltern = <E extends MitId>(eintraege: readonly E[], platz: ReadonlyMap<number, Platz<E>>): PlatzZeile<number, E, Platz<E>>[] =>
+  einsetzen(eintraege, platz, (e) => e.releaseId)
 
 /**
  * Die Zahl im Reiter „Nicht im Store": was der Worker nennt, dazu die

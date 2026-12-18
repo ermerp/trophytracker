@@ -21,6 +21,12 @@ export async function liesJson(c: { req: { json(): Promise<unknown> } }): Promis
 	}
 }
 
+/** Eine Id aus Pfad oder Koerper; null, wenn sie keine positive ganze Zahl ist. */
+export function idAus(roh: unknown): number | null {
+	const id = Number(roh);
+	return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 /**
  * Optionales Datumsfeld: fehlt/null/"" → null, gueltig → Wert, sonst Fehler.
  * Rueckgabe undefined bedeutet "Feld nicht im Koerper".

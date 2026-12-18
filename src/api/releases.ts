@@ -4,7 +4,7 @@ import type { PlayStatusZeile } from "../db/play-status";
 import { PLAY_STATUS, istPlayStatus } from "../domain/play-status";
 import { istErlaubtePlattform } from "../domain/titel";
 import type { AppEnv } from "../types";
-import { liesJson, pruefeDatum } from "./validierung";
+import { idAus, liesJson, pruefeDatum } from "./validierung";
 
 export function bewertungAntwort(z: PlayStatusZeile) {
 	return {
@@ -34,8 +34,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 	 * am Release erfuellt (`absichtenErledigt`, Abschnitt 5).
 	 */
 	.patch("/:id", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
@@ -97,8 +97,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 	 * play_status schreibt - und sie gilt zugleich als Durchsicht (8.1).
 	 */
 	.put("/:id/play-status", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
@@ -142,8 +142,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 	 * gilt wie PUT als Durchsicht und zieht die Liste nach.
 	 */
 	.patch("/:id/play-status", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
 		if (!istPlayStatus(k.status)) {
@@ -162,8 +162,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 	 * Rueckgaengig darunter schickt es zurueck.
 	 */
 	.post("/:id/plattform", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
 		if (typeof k.plattform !== "string" || !istErlaubtePlattform(k.plattform)) {
@@ -192,8 +192,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 
 	/** Den Umzug zuruecknehmen (f1z): `:id` ist das alte Release, der Koerper die Antwort des Umzugs. */
 	.post("/:id/plattform/rueckgaengig", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
 		const zielId = Number(k.zielId);
@@ -213,20 +213,15 @@ export const releaseRoutes = new Hono<AppEnv>()
 	})
 
 	.post("/", async (c) => {
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-		const k = koerper as { spielId?: unknown; plattform?: unknown };
+		const k = await liesJson(c);
+		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
 
-		const spielId = Number(k?.spielId);
+		const spielId = Number(k.spielId);
 		if (!Number.isInteger(spielId) || spielId <= 0) {
 			return c.json({ fehler: "Feld 'spielId' fehlt oder ist ungültig." }, 400);
 		}
-		if (typeof k?.plattform !== "string" || !istErlaubtePlattform(k.plattform)) {
-			return c.json({ fehler: `Unbekannte Plattform: ${String(k?.plattform)}` }, 400);
+		if (typeof k.plattform !== "string" || !istErlaubtePlattform(k.plattform)) {
+			return c.json({ fehler: `Unbekannte Plattform: ${String(k.plattform)}` }, 400);
 		}
 
 		const ergebnis = await c.var.repos.games.releaseAnlegen(spielId, k.plattform);
@@ -238,8 +233,8 @@ export const releaseRoutes = new Hono<AppEnv>()
 	})
 
 	.delete("/:id", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 		const ergebnis = await c.var.repos.games.releaseLoeschen(id);
 		if (!ergebnis) return c.json({ fehler: "Release nicht gefunden." }, 404);

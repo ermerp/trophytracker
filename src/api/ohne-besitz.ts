@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { OhneBesitzZeile } from "../db/ohne-besitz";
 import { vermerktAmAus, zuletztGespielt } from "../domain/ohne-besitz";
 import type { AppEnv } from "../types";
+import { idAus } from "./validierung";
 
 /**
  * Gespielt ohne Besitz (Nachtrag f1u, Abschnitt 3 und 13.1): die Ansicht in
@@ -36,11 +37,6 @@ function eintragAntwort(z: OhneBesitzZeile) {
 
 export type OhneBesitzEintrag = ReturnType<typeof eintragAntwort>;
 
-const releaseIdAus = (wert: string): number | null => {
-	const id = Number(wert);
-	return Number.isInteger(id) && id > 0 ? id : null;
-};
-
 export const ohneBesitzRoutes = new Hono<AppEnv>()
 	/** Beide Reiter in einem Aufruf; `vermerktAm` trennt sie. Ein D1-Aufruf. */
 	.get("/", async (c) => {
@@ -59,7 +55,7 @@ export const releaseOhneBesitzRoutes = new Hono<AppEnv>()
 	 * nichts zu vermerken.
 	 */
 	.post("/:id{[0-9]+}/ohne-besitz", async (c) => {
-		const id = releaseIdAus(c.req.param("id"));
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		const text = await c.req.text();
 		let koerper: Record<string, unknown> = {};
@@ -82,7 +78,7 @@ export const releaseOhneBesitzRoutes = new Hono<AppEnv>()
 
 	/** Entfernen; antwortet mit dem Zeitpunkt von vorher (null: war nicht vermerkt) - fuer "Rueckgaengig". */
 	.delete("/:id{[0-9]+}/ohne-besitz", async (c) => {
-		const id = releaseIdAus(c.req.param("id"));
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		const a = await c.var.repos.ohneBesitz.entfernen(id);
 		if (a.art === "unbekannt") return c.json({ fehler: "Release nicht gefunden." }, 404);

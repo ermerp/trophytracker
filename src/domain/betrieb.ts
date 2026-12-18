@@ -241,8 +241,8 @@ export const datum = (d: Date) => `${datumFormat.format(d)}`;
 /** "06:30" - Ortszeit. */
 export const uhrzeit = (d: Date) => zeitFormat.format(d);
 
-/** Ein UTC-Datum (YYYY-MM-DD) um einen Tag verschoben. */
-function tagDavor(isoDatum: string): string {
+/** Der Tag vor einem ISO-Datum (YYYY-MM-DD). */
+export function tagDavor(isoDatum: string): string {
 	return new Date(Date.parse(`${isoDatum}T00:00:00Z`) - TAG_MS).toISOString().slice(0, 10);
 }
 

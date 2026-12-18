@@ -1,6 +1,6 @@
 import type { TrophyTitel } from "../domain/normalize";
 import type { Baustein } from "./baustein";
-import { EREIGNIS_SPALTEN, type EventRepository } from "./events";
+import { EREIGNIS_SPALTEN } from "./events";
 
 /**
  * Zugriff auf trophy_progress.
@@ -22,10 +22,7 @@ import { EREIGNIS_SPALTEN, type EventRepository } from "./events";
 const TITEL_JE_UPSERT = 6;
 
 export class TrophiesRepository {
-	constructor(
-		private readonly db: D1Database,
-		private readonly events: EventRepository,
-	) {}
+	constructor(private readonly db: D1Database) {}
 
 	/**
 	 * Schreibt eine Seite normalisierter Titel.

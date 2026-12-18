@@ -1,3 +1,4 @@
+import { einsetzen, type PlatzZeile, type Stelle } from './platzhalter'
 import { erledigteListe, type Schritt } from './preisliste'
 
 /**
@@ -33,16 +34,9 @@ export function inPortionen<T>(liste: readonly T[], groesse = JE_AUFRUF): T[][] 
 
 /**
  * Was an der Stelle einer Zeile steht, nachdem sie einzeln ausgeblendet oder
- * übernommen wurde – mit Rückgängig, bis die Ansicht verlassen wird. Der
- * Worker nennt die Zeile danach nicht mehr; die Stelle merkt sich deshalb
- * der Platzhalter selbst: hinter welcher Zeile er stand (`nach`, `null` =
- * ganz oben) und, falls die inzwischen fehlt, an welchem Index.
+ * übernommen wurde – mit Rückgängig, bis die Ansicht verlassen wird.
  */
-export type Platz<E> = {
-  eintrag: E
-  nach: string | null
-  index: number
-} & (
+export type Platz<E> = Stelle<string> & { eintrag: E } & (
   | { art: 'aus' }
   | {
       art: 'gut'
@@ -53,36 +47,11 @@ export type Platz<E> = {
     }
 )
 
-/** Eine Zeile der Liste: ein Kauf, wie der Worker ihn nennt, oder ein Platzhalter. */
-export type Zeile<E> = { key: string; eintrag: E; platz: Platz<E> | null }
+/** Eine Zeile der Liste: ein Kauf oder ein Platzhalter. */
+export type Zeile<E> = PlatzZeile<string, E, Platz<E>>
 
-/**
- * Die Liste mit den Platzhaltern an ihrer Stelle. Nennt der Worker einen
- * Kauf noch, für den ein Platzhalter steht (ein Neuladen kam dem Schreiben
- * zuvor), gilt der Platzhalter – er trägt das Rückgängig.
- */
-export function mitPlatzhaltern<E extends KaufFelder>(eintraege: readonly E[], platz: ReadonlyMap<string, Platz<E>>): Zeile<E>[] {
-  const zeilen: Zeile<E>[] = eintraege.filter((e) => !platz.has(kaufKey(e))).map((e) => ({ key: kaufKey(e), eintrag: e, platz: null }))
-  // In der Reihenfolge ihrer alten Stelle: Wer hinter einem anderen
-  // Platzhalter stand, findet ihn dann schon vor.
-  const offen = [...platz.entries()].sort(([, a], [, b]) => a.index - b.index)
-  for (const [key, p] of offen) {
-    const neu: Zeile<E> = { key, eintrag: p.eintrag, platz: p }
-    if (p.nach === null) {
-      zeilen.splice(0, 0, neu)
-      continue
-    }
-    const vor = zeilen.findIndex((z) => z.key === p.nach)
-    zeilen.splice(vor >= 0 ? vor + 1 : Math.min(p.index, zeilen.length), 0, neu)
-  }
-  return zeilen
-}
-
-/** Wo eine Zeile steht – für ihren Platzhalter. */
-export function stelleVon<E>(zeilen: readonly Zeile<E>[], key: string): { nach: string | null; index: number } {
-  const index = zeilen.findIndex((z) => z.key === key)
-  return { nach: index > 0 ? zeilen[index - 1].key : null, index: Math.max(0, index) }
-}
+export const mitPlatzhaltern = <E extends KaufFelder>(eintraege: readonly E[], platz: ReadonlyMap<string, Platz<E>>): Zeile<E>[] =>
+  einsetzen(eintraege, platz, kaufKey)
 
 /**
  * Die zwei Gruppen (Entscheidung des Nutzers vom 29.11.2026): „Spiel schon
@@ -95,9 +64,6 @@ export function gruppen<E extends KaufFelder>(zeilen: readonly Zeile<E>[]): { da
     rest: zeilen.filter((z) => z.eintrag.spielDa.length === 0),
   }
 }
-
-/** Was „Offen n" zählt: die Zeilen ohne Platzhalter – ein übernommener oder ausgeblendeter Kauf ist nicht mehr offen. */
-export const offeneZahl = (zeilen: readonly Zeile<unknown>[]): number => zeilen.filter((z) => z.platz === null).length
 
 // --- Auswahl -------------------------------------------------------------------------
 
