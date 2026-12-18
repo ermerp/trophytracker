@@ -295,12 +295,6 @@ export type IgdbStatus = {
 
 export type ReleaseStatus = 'erschienen' | 'angekuendigt' | 'unbekannt'
 
-export const RELEASE_STATUS_TEXT: Record<ReleaseStatus, string> = {
-  erschienen: 'erschienen',
-  angekuendigt: 'angekündigt',
-  unbekannt: 'unbekannt',
-}
-
 export const igdbLink = (slug: string | null) => (slug ? `https://www.igdb.com/games/${slug}` : null)
 
 /** Zeitstempel aus D1 (`datetime('now')`, UTC ohne Zone) oder ISO – als Datum und Uhrzeit. */
@@ -433,26 +427,6 @@ export const storeUrl = (produktId: string | null) =>
  */
 export const storeUrlAndereRegion = (conceptId: string | null) =>
   conceptId === null ? null : `https://store.playstation.com/en-gb/concept/${conceptId}`
-
-/**
- * Der Store-Preis als Satz (Stufe 21).
- *
- * „Digital" ist keine Zierde, sondern die Kanalbezeichnung aus Abschnitt 6 –
- * ohne sie steht eine Zahl neben einer anderen, und niemand weiß, welche
- * welche ist. Im Angebot kommt der Grundpreis dazu („statt 69,99 €"), weil
- * ein Rabatt nur gegen seinen Ausgangswert etwas bedeutet.
- *
- * „im PS Plus-Katalog" ist eine **Beschriftung**, kein Zeichen: Ein
- * gezeichnetes „PS+" wäre ein Monogramm und fiele unter die Markenregel.
- */
-export function storepreisText(store: StorePreis | null): string {
-  return store === null ? 'unbekannt' : `Digital ${euro(store.preisCents)}`
-}
-
-/** „statt 69,99 €" – nur im Angebot, und bewusst NICHT Teil des Links. */
-export function storeGrundpreisText(store: StorePreis): string | null {
-  return store.imAngebot && store.grundpreisCents !== null ? ` statt ${euro(store.grundpreisCents)}` : null
-}
 
 /** Herkunft eines Eintrags (plan_entry.origin), für die Kaufliste (Stufe 15). */
 export const HERKUNFTTEXT: Record<string, string> = {

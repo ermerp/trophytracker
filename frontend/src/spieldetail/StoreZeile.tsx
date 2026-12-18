@@ -5,8 +5,8 @@ import { hoehererName, vergleichsZeile, type HoehereFassung } from './hoeherefas
  * Der Store-Preis im Spieldetail (Nachtrag 20j-d, am Prototyp entschieden:
  * Variante D, Entscheidung des Nutzers vom 06.12.2026).
  *
- * - **Mit Doppelpunkt**: „Digital: 79,99 €". Die Listen bleiben bei
- *   `StorePreis` ohne Doppelpunkt und ohne Namen.
+ * - **Mit Doppelpunkt**: „Digital: 79,99 €". Die Listen zeigen den Preis mit
+ *   der Wolke statt des Wortes und ohne Namen (`Digital`, `PreisZeile.tsx`).
  * - **Gilt eine höhere Fassung**, zwei Zeilen mit hängendem Einzug unter
  *   „Digital:" – ihr Name ohne den Spieltitel, der Preis als Link auf IHRE
  *   Produktseite, „statt …" ihr Normalpreis im Angebot; darunter der

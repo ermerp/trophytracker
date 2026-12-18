@@ -50,8 +50,8 @@ CREATE TABLE psn_zugang (
 
 Geschrieben wird ausschließlich in `CredentialsRepository`, jeweils im selben Batch wie die
 Änderung an `psn_credentials`: `npssoSpeichern` schließt den Vorgänger als `ersetzt` und legt die
-neue Zeile an, `statusSetzen('abgelaufen')` stempelt `gestorben_am`, `erfolgVermerken` setzt
-`letzter_erfolg_am`. Warum nur `gestorben_am` eine Messung der Lebensdauer ist, steht in 7.1.
+neue Zeile an, `statusSetzen('abgelaufen')` stempelt `gestorben_am`, `erfolgVermerkenBaustein` setzt
+`letzter_erfolg_am` (im Abschluss-Batch der Normalisierung). Warum nur `gestorben_am` eine Messung der Lebensdauer ist, steht in 7.1.
 
 **Der Sync hat zwei Phasen.** Erst werden alle Seiten roh abgelegt, danach normalisiert – beides
 mit begrenzter Arbeit je Aufruf. Ein Zurücksetzen von `normalized_at` lässt die Normalisierung

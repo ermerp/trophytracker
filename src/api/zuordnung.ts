@@ -116,38 +116,6 @@ export const zuordnungRoutes = new Hono<AppEnv>()
 			igdb,
 			nochOffen: await c.var.repos.games.anzahlUnzugeordnet(),
 		});
-	})
-
-	/** Einzelne Liste einem bestehenden Release zuordnen. */
-	.post("/liste/:npCommId", async (c) => {
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-
-		const releaseId = Number((koerper as { releaseId?: unknown })?.releaseId);
-		if (!Number.isInteger(releaseId) || releaseId <= 0) {
-			return c.json({ fehler: "Feld 'releaseId' fehlt oder ist ungültig." }, 400);
-		}
-
-		if (await c.var.repos.trophies.releaseIstBelegt(releaseId)) {
-			return c.json({ fehler: "Dieses Release trägt bereits eine Trophäenliste." }, 409);
-		}
-
-		const gesetzt = await c.var.repos.games.listeZuordnen(
-			c.req.param("npCommId"),
-			releaseId,
-			"manuell",
-		);
-		if (!gesetzt) {
-			return c.json({ fehler: "Liste unbekannt oder bereits zugeordnet." }, 409);
-		}
-		await c.var.repos.playStatus.vorbelegen();
-		await c.var.repos.review.einreihen();
-
-		return c.json({ zugeordnet: true, nochOffen: await c.var.repos.games.anzahlUnzugeordnet() });
 	});
 
 /** Nimmt einen Query-Wert nur an, wenn er in der erlaubten Liste steht; sonst undefined. */

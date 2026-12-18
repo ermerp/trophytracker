@@ -377,12 +377,8 @@ export class SyncRepository {
 	 * Alle Laeufe, die an oder nach dem UTC-Datum `datum` (YYYY-MM-DD)
 	 * gestartet wurden. Der Cron entscheidet daran, ob heute noch ein Lauf
 	 * faellig ist (Abschnitt 10.1). Wenige Zeilen: ein bis zwei je Tag.
+	 * Baustein fuer den Lage-Batch des Cron (Stufe 18j).
 	 */
-	async laeufeSeit(datum: string): Promise<SyncLauf[]> {
-		return einzeln(this.db, this.laeufeSeitBaustein(datum));
-	}
-
-	/** Dasselbe als Baustein - fuer den Lage-Batch des Cron (Stufe 18j). */
 	laeufeSeitBaustein(datum: string): Baustein<SyncLauf[]> {
 		return eins(
 			this.db.prepare("SELECT * FROM psn_sync_run WHERE started_at >= ? ORDER BY id").bind(datum),
@@ -416,13 +412,9 @@ export class SyncRepository {
 	 * Normalisierung - was zuletzt kam. psn_raw_response.sync_run_id ist
 	 * indiziert (0008), das sind fuenf Zeilen je Lauf. Ein Lauf, der vor
 	 * weniger als `stunden` Stunden noch Fortschritt hatte, bleibt stehen und
-	 * wird fortgesetzt. Rueckgabe: Anzahl abgebrochener Laeufe.
+	 * wird fortgesetzt. Ergebnis: Anzahl abgebrochener Laeufe. Baustein fuer
+	 * den Lage-Batch des PSN-Fensters (Stufe 18j).
 	 */
-	async haengendeAbbrechen(stunden: number): Promise<number> {
-		return einzeln(this.db, this.haengendeAbbrechenBaustein(stunden));
-	}
-
-	/** Dasselbe als Baustein - fuer den Lage-Batch des PSN-Fensters (Stufe 18j). */
 	haengendeAbbrechenBaustein(stunden: number): Baustein<number> {
 		// Der Modifier steht als Text im Statement, nicht als Bind: Zahl aus
 		// einer Konstanten, nie aus einer Eingabe (CLAUDE.md, Stufe 18d).

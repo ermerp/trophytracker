@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { spielzeitText } from "../frontend/src/spielzeit";
 import {
 	absteigendNachLetztemSpiel,
 	dauerInSekunden,
 	plattformDesProdukts,
 	plattformAusKategorie,
-	spielzeitText,
 	spitzeReichtWeiter,
 } from "../src/domain/psn-besitz";
 import { spielzeitAnlass, spielzeitRundeAus, VOLLLAUF_FRIST_TAGE, zuordnungFaellig, zuordnungStandAus } from "../src/sync/cron";

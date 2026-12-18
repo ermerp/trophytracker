@@ -32,10 +32,12 @@ export type AlarmKanal = "gebraucht" | "store";
 export type AlarmReihe = "haendler" | "markt" | "store";
 export type AlarmArt = "tief" | "grenze";
 
-/** Mindesthistorie in Tagen und Punkten, Mindesttiefe (16.2, Entscheidung vom 09.10.2026). */
+/**
+ * Mindesthistorie in Tagen und Punkten (16.2, Entscheidung vom 09.10.2026).
+ * Die Mindesttiefe von 10 % steht als Vergleich in `alarmPruefen`.
+ */
 export const MINDEST_TAGE = 30;
 export const MINDEST_PUNKTE = 3;
-export const MINDEST_TIEFE = 0.1;
 
 /**
  * So lange steht ein Haken zum Zuruecknehmen im Spieldetail. 15 Tage, weil
@@ -171,7 +173,9 @@ export function alarmPruefen(
 		const erster = Math.min(...bisher.map((p) => ms(p.am)));
 		if (jetzt.getTime() - erster < MINDEST_TAGE * 86_400_000) continue;
 		const tief = Math.min(...bisher.map((p) => p.preisCents));
-		// Ganzzahlig verglichen: 10 % genau ist ein Treffer.
+		// Mindesttiefe: mindestens 10 % unter dem bisherigen Tief (16.2,
+		// Entscheidung vom 09.10.2026). Ganzzahlig verglichen: 10 % genau ist
+		// ein Treffer.
 		if (n.preisCents * 10 > tief * 9) continue;
 		kandidaten.push({
 			art: "tief",

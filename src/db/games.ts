@@ -1130,17 +1130,6 @@ aeenliste haengt
 	}
 
 	/**
-	 * Die Spiele der Sammlung zu den Einzelspielen eines IGDB-Bundles
-	 * (Nachtrag f1i) - eine Abfrage, siehe `spieleNachIgdbSql`.
-	 */
-	async spieleNachIgdb(igdbIds: readonly number[]): Promise<SpielNachIgdbZeile[]> {
-		const ids = [...new Set(igdbIds.filter((n) => Number.isInteger(n) && n > 0))].slice(0, SPIELE_NACH_IGDB_HOECHSTENS);
-		if (ids.length === 0) return [];
-		const { results } = await this.db.prepare(spieleNachIgdbSql(ids.length)).bind(...ids).all<SpielNachIgdbZeile>();
-		return results;
-	}
-
-	/**
 	 * Der Bestand zu einem Bundle (Nachtrag f1j): die Spiele nach IGDB-Id
 	 * (`spieleNachIgdbSql`) und nach Titelschluessel (`spieleNachTitelSql`)
 	 * in EINEM Batch - die zweite Liste fuer die Eintraege, die die erste

@@ -40,7 +40,6 @@ POST   /api/games/schluessel-neu-berechnen  sort_title aller Spiele aus dem Tite
 GET    /api/zuordnung/offen            Gruppenvorschläge, seitenweise
 POST   /api/zuordnung/gruppe           Gruppe bestätigen: ein Spiel, mehrere Releases; gleicht das neue
                                       Spiel gleich mit IGDB ab, Antwort `igdb` (18t-b, 7.6)
-POST   /api/zuordnung/liste/:npCommId  Einzelne Liste einem Release zuordnen
 
 GET    /api/psn/kaeufe-offen           Käufe ohne Spiel (18t, 7.7): offen, ausgeblendet, je Eintrag `spielDa`
 POST   /api/psn/kaeufe/ausblenden      { kaeufe: [{ entitlementId, plattform }] }, 1–100 (18t-b)

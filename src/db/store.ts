@@ -332,15 +332,9 @@ export class StoreRepository {
 	/**
 	 * Welche der Ids es als Release gibt - fuer die Schreibroute der Action,
 	 * die eine unbekannte Id uebergeht und zaehlt, statt sie anzulegen.
-	 * Hoechstens STORE_JE_POST Ids, weit unter 100 Binds.
-	 */
-	async vorhandene(releaseIds: readonly number[]): Promise<Set<number>> {
-		return (await this.vorhandeneMitAlarm(releaseIds)).vorhanden;
-	}
-
-	/**
-	 * Dasselbe mit der Lage des Preisalarms (Stufe 20g) - der Lese-Batch der
-	 * Portionsroute, vier Anweisungen in EINEM Aufruf.
+	 * Hoechstens STORE_JE_POST Ids, weit unter 100 Binds. Dazu die Lage des
+	 * Preisalarms (Stufe 20g) - der Lese-Batch der Portionsroute, vier
+	 * Anweisungen in EINEM Aufruf.
 	 */
 	async vorhandeneMitAlarm(
 		releaseIds: readonly number[],

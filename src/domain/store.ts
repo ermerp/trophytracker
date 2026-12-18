@@ -364,13 +364,9 @@ const wortMuster = (woerter: readonly string[]) =>
 const PROBE_MUSTER = wortMuster(PROBE_WOERTER);
 const BEIGABE_MUSTER = wortMuster(BEIGABE_WOERTER);
 
+/** Die Woerter des Musters in einem Namen, klein geschrieben. */
 const merkmale = (name: string, muster: RegExp): Set<string> =>
 	new Set([...name.matchAll(muster)].map((m) => m[1]!.toLowerCase()));
-
-/** Die Probe-Woerter eines Namens, klein geschrieben. */
-export function probeMerkmale(name: string): Set<string> {
-	return merkmale(name, PROBE_MUSTER);
-}
 
 /**
  * Der Schluessel, mit dem `produktReihe` Produktnamen und Spieltitel

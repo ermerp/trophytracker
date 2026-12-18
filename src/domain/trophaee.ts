@@ -36,13 +36,6 @@ export const SELTENHEIT_SCHWELLEN = [5, 15, 50] as const;
 export const SELTENHEITEN = ["ultra_selten", "sehr_selten", "selten", "haeufig"] as const;
 export type Seltenheit = (typeof SELTENHEITEN)[number];
 
-export const SELTENHEIT_TEXT: Record<Seltenheit, string> = {
-	ultra_selten: "ultra selten",
-	sehr_selten: "sehr selten",
-	selten: "selten",
-	haeufig: "häufig",
-};
-
 /** `null` heisst unbekannt und bleibt unbekannt - nie "haeufig" (Abschnitt 3). */
 export function seltenheitStufe(rate: number | null | undefined): Seltenheit | null {
 	if (rate === null || rate === undefined || !Number.isFinite(rate)) return null;

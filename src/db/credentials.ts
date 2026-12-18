@@ -268,11 +268,10 @@ export class CredentialsRepository {
 		await this.db.batch(anweisungen);
 	}
 
-	async erfolgVermerken(): Promise<void> {
-		await this.db.batch(this.erfolgVermerkenBaustein().anweisungen);
-	}
-
-	/** Dasselbe als Baustein - fuer den Abschluss-Batch des Syncs (Stufe 18p). */
+	/**
+	 * Einen geglueckten Sync vermerken - Baustein fuer den Abschluss-Batch der
+	 * Normalisierung (Stufe 18p), der einzige Weg zu `last_success_at`.
+	 */
 	erfolgVermerkenBaustein(): Baustein<void> {
 		return {
 			lesen: () => undefined,
