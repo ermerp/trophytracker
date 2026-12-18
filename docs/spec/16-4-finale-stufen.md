@@ -76,9 +76,27 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 | `workers_dev: false` | falsch: Die Anwendung läuft unter dieser Adresse. Access schützt sie samt Vorschau-Adressen (geprüft: `302` zur Anmeldung) |
 | Große Dateien | vorher erledigt (i, j) |
 
+**Zweite Runde (18.12.2026, auf dem Stand 291), Entscheidung des Nutzers vom selben Tag:**
+
+| Punkt | Ergebnis |
+|---|---|
+| Auswertung wiederholen: zwei aktive Läufe, Hängersperre | gebaut (o, [10](10-sync-protokoll.md)), Migration 0054; dazu die Wahl des jüngsten statt des letzten erfolgreichen Laufs. In 96 Läufen nie vorgekommen |
+| PSN-Abrufe ohne Zeitgrenze | gebaut (p, [7.1](07-1-psn-trophaeen.md)) |
+| Spielzeit-Upserts verkleinern | nicht: drei Anweisungen in einem Batch; die 13–14 ms der Nächte vom 16. bis 18.12. enthielten je eine Anmeldung bei Sony (dass sie der Grund ist, ist Vermutung) |
+| Wartung alle zehn Minuten | nicht: kein Aufruf würde billiger, halb so viele Plätze für Wiederholungen |
+| Statistik der Anfragen je Aufruf und der IGDB-Suchen | nicht: CPU, Laufzeit und Standort stehen in der Telemetry, die volle Rückfallkette betraf 11 von 420 Titeln |
+| IGDB-Bremse | nicht, [offener Punkt](16-4-offen-dezember.md) |
+| Prüfung von Sicherung und Wiederherstellung | ist Stufe 4, um drei Fragen erweitert |
+
 #### 4. Wiederherstellungsprobe
 
-Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind 41 Migrationen dazugekommen (Stand 0053 am 18.12.2026; die Größen sind vom 02.10. und werden zur Probe neu gemessen; der Dump des Deploys vom 18.12. hatte 18,5 MB und 39 965 INSERT-Zeilen). Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
+Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind 41 Migrationen dazugekommen (Stand 0053 am 18.12.2026, seitdem 0054; die Größen sind vom 02.10. und werden zur Probe neu gemessen; der Dump des Deploys vom 18.12. hatte 18,5 MB und 39 965 INSERT-Zeilen). Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
+
+**Dazu drei Fragen** (Entscheidung des Nutzers vom 18.12.2026, Anstoß der fremden KI), alle offen:
+
+1. **Zugangsdaten nach einer Wiederherstellung:** Sind NPSSO und Token mit demselben `NPSSO_KEY` wieder lesbar, und was sagt die Anwendung, wenn der Schlüssel fehlt oder ein anderer ist?
+2. **Abbruch mitten in den Migrationen:** In welchem Zustand bleiben Schema und `d1_migrations`, und setzt ein zweiter Deploy richtig auf?
+3. **Fehlgeschlagenen Deploy zurücknehmen:** Welcher Weg führt zur alten Fassung, wenn das Schema schon neu ist – und ist er aufgeschrieben und geprobt?
 
 #### 5. Außendarstellung auf GitHub
 

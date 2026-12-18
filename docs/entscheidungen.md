@@ -542,3 +542,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 18.12.2026 | **Stufe 3 (Refactoring) ist nicht fertig**; Reihenfolge: erst Stufe 3 zu Ende, dann 4 und 5 | [16.4](spec/16-4-finale-stufen.md) |
 | 18.12.2026 | Refactoring: **alle vier Pakete** der Bestandsaufnahme; die Route für einzelne Trophäenlisten (`POST /api/zuordnung/liste`) **entfällt**, statt einen Knopf zu bekommen; danach holt der Nutzer den **Befund einer fremden KI** ein | [16.4](spec/16-4-finale-stufen.md) |
 | 18.12.2026 | Befund der fremden KI: **Schutz vor fremden Seiten, Sync-Sperre und Datumsprüfung bauen**, Formeln im CSV-Export **nicht** entschärfen | [16.4](spec/16-4-finale-stufen.md) |
+| 18.12.2026 | Zweite Runde der fremden KI: **Auswertung sicher wiederholen und Zeitgrenzen für PSN bauen**, die übrigen Vorschläge nicht; **Stufe 4 um drei Fragen erweitern** (Zugangsdaten, Abbruch in den Migrationen, Deploy zurücknehmen) | [16.4](spec/16-4-finale-stufen.md) |

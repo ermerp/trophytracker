@@ -22,8 +22,8 @@ Schreib-Batch").
 1. **Hängengebliebene Läufe abbrechen** (Daueraufgabe im Lage-Batch seit 18j). Ein Lauf mit `status = 'laufend'`, dessen letzter
    Fortschritt älter als **drei Stunden** ist (die Länge des Fensters), wird auf `fehler` gesetzt
    mit dem festen Text „Abgebrochen: seit über 3 Stunden kein Fortschritt." Der letzte Fortschritt
-   wird **abgeleitet, nicht gespeichert**: das Neueste aus `started_at`, `psn_raw_response.fetched_at`
-   und `normalized_at` des Laufs (Index auf `sync_run_id`, fünf Zeilen). Warum: `syncSchritt`
+   wird **abgeleitet, nicht gespeichert**: das Neueste aus `started_at`, `resumed_at`,
+   `psn_raw_response.fetched_at` und `normalized_at` des Laufs (fünf Seiten; kein Index auf `sync_run_id`). Warum: `syncSchritt`
    fängt Fehler und schließt den Lauf ab, aber ein Abbruch des Workers (CPU-Grenze, D1-Fehler)
    oder eine Ausnahme im Abschluss der Normalisierung lässt ihn auf `laufend` stehen, und
    `laufenderLauf()` fände ihn jede Nacht wieder – ein einzelner Abbruch legte den Sync dauerhaft
