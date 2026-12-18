@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
 import { deviationRoutes } from "./api/deviations";
 import { eventRoutes } from "./api/events";
 import { feedRoutes, releasePreiseRoutes, releaseTrophaeenRoutes } from "./api/feed";
@@ -49,6 +50,20 @@ export function createApp(
 	storeFactory: () => StoreClient = () => erstelleStoreClient(),
 ) {
 	const app = new Hono<AppEnv>();
+
+	// Schutz vor fremden Seiten: Access setzt sein Cookie mit SameSite=none,
+	// und `liesJson` prueft den Inhaltstyp nicht - ein text/plain- oder
+	// koerperloser POST von anderswo kaeme sonst angemeldet an.
+	// application/json laesst `csrf` durch: Dafuer fragt der Browser erst per
+	// Preflight, und den beantwortet hier niemand.
+	// Ohne Origin UND ohne Sec-Fetch-Site ist es kein Browser (der sendet bei
+	// fremdem POST immer Origin), sondern curl oder eine Action mit Service
+	// Token - ohne Cookie gibt es nichts zu missbrauchen.
+	const csrfPruefung = csrf();
+	app.use("/api/*", async (c, next) => {
+		if (c.req.header("origin") === undefined && c.req.header("sec-fetch-site") === undefined) return next();
+		return csrfPruefung(c, next);
+	});
 
 	// Abhaengigkeiten je Anfrage bereitstellen. Route-Handler greifen ueber
 	// c.var zu und sehen D1 nie direkt.
