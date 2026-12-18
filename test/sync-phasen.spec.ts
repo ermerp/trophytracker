@@ -1,14 +1,18 @@
-import { env } from "cloudflare:test";
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { describe, it, expect, beforeEach } from "vitest";
 import { createRepositories } from "../src/db";
+import { einzeln } from "../src/db/baustein";
 import { Geheimnis } from "../src/domain/secret";
 import { erstellePsnClient } from "../src/psn/client";
-import { normalisierungWiederholen, syncSchritt } from "../src/sync/run";
+import { createApp } from "../src/index";
+import { HAENGT_NACH_STUNDEN } from "../src/sync/cron";
+import { syncSchritt } from "../src/sync/run";
 import { TOKEN_ANTWORT, fakeFetch, jsonAntwort, redirectAntwort } from "./psn-fake";
 import { fakeSeite, fakeTitel } from "./trophy-fixtures";
 
 const repos = () => createRepositories(env.DB, env.NPSSO_KEY);
 const GESAMT = 250; // drei Seiten a 100
+const wiederholen = () => repos().sync.normalisierungWiederholen();
 
 async function leeren() {
 	await env.DB.batch([
@@ -105,8 +109,7 @@ describe("normalisierungWiederholen", () => {
 		await bisFertig();
 		const vorher = await repos().trophies.anzahl();
 
-		const wiederholung = await normalisierungWiederholen(repos());
-		expect(wiederholung).toMatchObject({ seiten: 3 });
+		expect(await wiederholen()).toMatchObject({ art: "begonnen", seiten: 3 });
 
 		// Ab hier darf kein einziger PSN-Aufruf mehr passieren.
 		const { client, aufrufe } = psn();
@@ -121,7 +124,7 @@ describe("normalisierungWiederholen", () => {
 
 	it("erzeugt keine Dubletten", async () => {
 		await bisFertig();
-		await normalisierungWiederholen(repos());
+		await wiederholen();
 		await bisFertig();
 
 		const zeile = await env.DB.prepare(
@@ -132,8 +135,139 @@ describe("normalisierungWiederholen", () => {
 		expect(zeile?.eindeutig).toBe(GESAMT);
 	});
 
-	it("meldet null, wenn es keinen abgeschlossenen Lauf gibt", async () => {
-		expect(await normalisierungWiederholen(repos())).toBeNull();
+	it("meldet, wenn es keinen abgeschlossenen Lauf gibt", async () => {
+		expect(await wiederholen()).toEqual({ art: "nichts" });
+	});
+
+	/** Ein Lauf mit zwei ausgewerteten Seiten, beides `tageAlt` Tage alt. */
+	async function lauf(id: number, status: string, phase = "normalisierung", tageAlt = 1, seiten = 2) {
+		await env.DB.prepare(
+			"INSERT INTO psn_sync_run (id, started_at, finished_at, status, phase, next_offset, error_message, failed_attempts) " +
+				`VALUES (?1, datetime('now', '-${tageAlt} days'), CASE WHEN ?2 <> 'laufend' THEN datetime('now', '-${tageAlt} days') END, ?2, ?3, 0, ` +
+				"CASE WHEN ?2 = 'fehler' THEN 'Test' END, 1)",
+		)
+			.bind(id, status, phase)
+			.run();
+		for (let i = 0; i < seiten; i++) {
+			await env.DB.prepare(
+				"INSERT INTO psn_raw_response (sync_run_id, endpoint, payload, fetched_at, normalized_at) " +
+					`VALUES (?, '/x', ?, datetime('now', '-${tageAlt} days'), datetime('now', '-${tageAlt} days'))`,
+			)
+				.bind(id, fakeSeite([fakeTitel(i)], 2, i))
+				.run();
+		}
+	}
+	const laeufe = async () => (await env.DB.prepare("SELECT * FROM psn_sync_run ORDER BY id").all<Record<string, unknown>>()).results;
+	const seiten = async () =>
+		(await env.DB.prepare("SELECT id, sync_run_id, normalized_at FROM psn_raw_response ORDER BY id").all<{ sync_run_id: number; normalized_at: string | null }>()).results;
+	const offenJeLauf = async () =>
+		(await seiten()).filter((s) => s.normalized_at === null).map((s) => s.sync_run_id);
+
+	it("nimmt den Lauf wieder auf und behaelt seinen Abrufzeitpunkt", async () => {
+		await lauf(100, "fehler");
+		const vorher = (await laeufe())[0];
+
+		expect(await wiederholen()).toEqual({ art: "begonnen", laufId: 100, seiten: 2 });
+
+		const nachher = (await laeufe())[0];
+		expect(nachher).toMatchObject({
+			status: "laufend", phase: "normalisierung", started_at: vorher.started_at,
+			finished_at: null, error_message: null, failed_attempts: 0,
+		});
+		expect(nachher.resumed_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+		expect(await offenJeLauf()).toEqual([100, 100]);
+	});
+
+	it.each(["abruf", "normalisierung"])("aendert nichts, solange ein Lauf in der Phase %s laeuft", async (phase) => {
+		await lauf(100, "erfolg");
+		await lauf(101, "laufend", phase, 0);
+		const vorher = [await laeufe(), await seiten()];
+
+		expect(await wiederholen()).toEqual({ art: "belegt" });
+
+		expect([await laeufe(), await seiten()]).toEqual(vorher);
+	});
+
+	it("laesst von zwei gleichzeitigen Wiederholungen genau eine gewinnen", async () => {
+		await lauf(99, "erfolg", "normalisierung", 2);
+		await lauf(100, "erfolg");
+
+		const arten = (await Promise.all([wiederholen(), wiederholen()])).map((e) => e.art).sort();
+
+		expect(arten).toEqual(["begonnen", "belegt"]);
+		expect((await laeufe()).map((l) => l.status)).toEqual(["erfolg", "laufend"]);
+		expect(await offenJeLauf()).toEqual([100, 100]);
+	});
+
+	it("nimmt nach einer gescheiterten Wiederholung denselben juengsten Lauf", async () => {
+		await lauf(99, "erfolg", "normalisierung", 2);
+		await lauf(100, "erfolg");
+		expect(await wiederholen()).toMatchObject({ laufId: 100 });
+		await repos().sync.fehlschlagen(100, "Normalisierung fehlgeschlagen.");
+
+		expect(await wiederholen()).toMatchObject({ art: "begonnen", laufId: 100 });
+		expect((await laeufe())[0]).toMatchObject({ id: 99, status: "erfolg" });
+	});
+
+	it("uebergeht einen juengeren Lauf, dessen Abruf abbrach", async () => {
+		await lauf(100, "erfolg");
+		await lauf(101, "fehler", "abruf", 0);
+		expect(await wiederholen()).toMatchObject({ laufId: 100 });
+	});
+
+	it("uebergeht einen Lauf ohne Rohseiten", async () => {
+		await lauf(100, "erfolg");
+		await lauf(101, "erfolg", "normalisierung", 0, 0);
+		expect(await wiederholen()).toMatchObject({ laufId: 100 });
+	});
+
+	it("haelt einen eben wiederaufgenommenen alten Lauf nicht fuer haengend", async () => {
+		await lauf(100, "erfolg", "normalisierung", 5);
+		await wiederholen();
+
+		expect(await einzeln(env.DB, repos().sync.haengendeAbbrechenBaustein(HAENGT_NACH_STUNDEN))).toBe(0);
+		expect((await laeufe())[0]).toMatchObject({ status: "laufend" });
+	});
+
+	it("bricht ihn ab, wenn seit der Wiederaufnahme nichts geschah", async () => {
+		await lauf(100, "erfolg", "normalisierung", 5);
+		await wiederholen();
+		await env.DB.prepare(`UPDATE psn_sync_run SET resumed_at = datetime('now', '-${HAENGT_NACH_STUNDEN + 1} hours')`).run();
+
+		expect(await einzeln(env.DB, repos().sync.haengendeAbbrechenBaustein(HAENGT_NACH_STUNDEN))).toBe(1);
+		expect((await laeufe())[0]).toMatchObject({ status: "fehler" });
+	});
+
+	describe("POST /api/sync/normalize", () => {
+		async function rufe() {
+			const ctx = createExecutionContext();
+			const antwort = await createApp(() => psn().client).fetch(
+				new Request("https://example.com/api/sync/normalize", { method: "POST" }), env, ctx,
+			);
+			await waitOnExecutionContext(ctx);
+			return { status: antwort.status, daten: await antwort.json() };
+		}
+
+		it("nennt den laufenden Abruf als Grund", async () => {
+			await lauf(100, "erfolg");
+			await lauf(101, "laufend", "abruf", 0);
+			expect(await rufe()).toEqual({
+				status: 409,
+				daten: { fehler: "Es läuft gerade ein Abruf oder eine Auswertung – bitte warten, bis sie fertig ist." },
+			});
+		});
+
+		it("sagt, wenn es nichts zu wiederholen gibt", async () => {
+			expect(await rufe()).toEqual({
+				status: 409,
+				daten: { fehler: "Es gibt keinen vollständig abgerufenen Lauf zum Wiederholen." },
+			});
+		});
+
+		it("nennt Lauf und Seitenzahl", async () => {
+			await lauf(100, "erfolg");
+			expect(await rufe()).toEqual({ status: 200, daten: { zurueckgesetzt: 2, laufId: 100, weiter: true } });
+		});
 	});
 });
 

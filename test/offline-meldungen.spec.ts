@@ -68,6 +68,12 @@ describe("Laeufe der Automatik", () => {
 		expect(aufrufe).toEqual(["/api/sync/normalize"]);
 	});
 
+	it("zeigt den Satz des Workers, wenn die Auswertung belegt ist", async () => {
+		const aufrufe = netz([json({ fehler: "Es läuft gerade ein Abruf." }, 409)]);
+		expect((await verfolgen(auswertungslauf)).at(-1)).toEqual({ fortschritt: null, meldung: "Es läuft gerade ein Abruf." });
+		expect(aufrufe).toEqual(["/api/sync/normalize"]);
+	});
+
 	it("laesst das Ergebnis eines fertigen Laufs stehen", async () => {
 		netz([json({ status: "erfolg", kauf: 2, plus: 1, entfallen: 0, weiter: true }), json({ status: "erfolg", kauf: 1, plus: 0, entfallen: 4, weiter: false })]);
 		expect((await verfolgen(kauflisteLauf)).at(-1)).toEqual({ fortschritt: "Fertig: 3 gekauft, 1 über PS Plus, 4 nicht mehr im Katalog.", meldung: null });

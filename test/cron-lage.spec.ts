@@ -255,7 +255,7 @@ describe("cron_stand: die Fakten fuer die Betriebswarnungen (Stufe 18j)", () => 
 
 describe("entscheide: die Reihenfolge als reine Funktion (Stufe 18j)", () => {
 	const zugang = { eingerichtet: true, status: "ok" as const, npssoHinterlegtAm: null, npssoLaeuftAbUm: null, refreshLaeuftAbUm: null, letzterErfolgAm: null };
-	const lauf = { id: 1, started_at: HEUTE, finished_at: HEUTE, status: "erfolg" as const, error_message: null, titles_seen: 1, next_offset: 0, phase: "normalisierung" as const, started_by: "cron" as const, failed_attempts: 0 };
+	const lauf = { id: 1, started_at: HEUTE, finished_at: HEUTE, status: "erfolg" as const, error_message: null, titles_seen: 1, next_offset: 0, phase: "normalisierung" as const, started_by: "cron" as const, failed_attempts: 0, resumed_at: null };
 	const lage = (psn: Partial<NonNullable<CronLage["psn"]>> = {}, einstellungen: Record<string, string> = {}): CronLage => ({
 		verlauf: [],
 		einstellungen: new Map(Object.entries(einstellungen)),

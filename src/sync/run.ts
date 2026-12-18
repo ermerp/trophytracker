@@ -439,21 +439,3 @@ export async function normalisierungsSchritt(
 		};
 	}
 }
-
-/**
- * Bereitet die Wiederholung der Normalisierung vor - ohne PSN-Zugriff.
- *
- * Setzt normalized_at des juengsten erfolgreichen Laufs zurueck und stellt ihn
- * zurueck in die Normalisierungsphase. Die folgenden Aufrufe von syncSchritt
- * arbeiten ihn dann erneut ab, ohne Sony anzusprechen.
- */
-export async function normalisierungWiederholen(
-	repos: Repositories,
-): Promise<{ laufId: number; seiten: number } | null> {
-	const lauf = await repos.sync.letzterErfolgreicherLauf();
-	if (!lauf) return null;
-
-	const seiten = await repos.sync.normalisierungZuruecksetzen(lauf.id);
-	await repos.sync.zurueckInNormalisierung(lauf.id);
-	return { laufId: lauf.id, seiten };
-}

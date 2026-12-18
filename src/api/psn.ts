@@ -5,7 +5,7 @@ import { Geheimnis } from "../domain/secret";
 import { PsnAuthError } from "../psn/client";
 import { heuteIso } from "../domain/igdb";
 import { besitzLauf, besitzStand } from "../sync/cron";
-import { normalisierungWiederholen, psnSitzung, syncSchritt } from "../sync/run";
+import { psnSitzung, syncSchritt } from "../sync/run";
 import {
 	jahreSchritt,
 	knopfStand,
@@ -85,9 +85,15 @@ export const psnRoutes = new Hono<AppEnv>()
 	 * Der eigentliche Zweck der Trennung aus Abschnitt 7.1.
 	 */
 	.post("/sync/normalize", async (c) => {
-		const ergebnis = await normalisierungWiederholen(c.var.repos);
-		if (!ergebnis) {
-			return c.json({ fehler: "Es gibt keinen abgeschlossenen Lauf zum Wiederholen." }, 409);
+		const ergebnis = await c.var.repos.sync.normalisierungWiederholen();
+		if (ergebnis.art === "belegt") {
+			return c.json(
+				{ fehler: "Es läuft gerade ein Abruf oder eine Auswertung – bitte warten, bis sie fertig ist." },
+				409,
+			);
+		}
+		if (ergebnis.art === "nichts") {
+			return c.json({ fehler: "Es gibt keinen vollständig abgerufenen Lauf zum Wiederholen." }, 409);
 		}
 		return c.json({ zurueckgesetzt: ergebnis.seiten, laufId: ergebnis.laufId, weiter: true });
 	})

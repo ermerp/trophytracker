@@ -2871,6 +2871,35 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		]);
 	});
 
+	it("misst die Wiederholung der Normalisierung (Refactoring o)", async () => {
+		// Rund ein Jahr Laeufe, Rohseiten nur noch bei den juengsten drei.
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM psn_raw_response"),
+			env.DB.prepare("DELETE FROM psn_sync_run"),
+			...Array.from({ length: 400 }, (_, i) =>
+				env.DB.prepare(
+					"INSERT INTO psn_sync_run (id, started_at, finished_at, status, phase, next_offset) VALUES (?, datetime('now'), datetime('now'), 'erfolg', 'normalisierung', 0)",
+				).bind(i + 1),
+			),
+			...Array.from({ length: 15 }, (_, i) =>
+				env.DB.prepare(
+					"INSERT INTO psn_raw_response (sync_run_id, endpoint, payload, fetched_at, normalized_at) VALUES (?, '/x', '[]', datetime('now'), datetime('now'))",
+				).bind(398 + (i % 3)),
+			),
+		]);
+		try {
+			const r = await routeGemessen("/api/sync/normalize", { method: "POST" });
+			console.info({ normalisierungWiederholen: r });
+			expect(r.aufrufe).toBe(1);
+			expect(r.anweisungen).toBe(3);
+			// Dreimal "laeuft schon einer?" ueber alle Laeufe, dazu die Rohseiten.
+			expect(r.gelesen).toBeLessThan(1_400);
+			expect(r.geschrieben).toBeLessThan(10);
+		} finally {
+			await env.DB.batch([env.DB.prepare("DELETE FROM psn_raw_response"), env.DB.prepare("DELETE FROM psn_sync_run")]);
+		}
+	});
+
 	/**
 	 * Der Preisverlauf des Diagramms (Stufe 20f).
 	 *

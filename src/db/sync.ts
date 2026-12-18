@@ -19,7 +19,16 @@ export type SyncLauf = {
 	started_by: SyncAusloeser;
 	/** Fehlversuche an derselben Stelle (Migration 0024, Stufe 18e). */
 	failed_attempts: number;
+	/** Wann die Normalisierung zuletzt wiederaufgenommen wurde (Migration 0054); started_at bleibt der Abruf. */
+	resumed_at: string | null;
 };
+
+/**
+ * Ausgang von `normalisierungWiederholen`: begonnen, oder warum nicht -
+ * 'belegt' (ein Lauf ist noch 'laufend') oder 'nichts' (kein vollstaendig
+ * abgerufener Lauf mit Rohseiten).
+ */
+export type Wiederholung = { art: "begonnen"; laufId: number; seiten: number } | { art: "belegt" } | { art: "nichts" };
 
 /**
  * Schluessel in app_setting, unter dem der Cron seine letzten Ausgaenge
@@ -418,9 +427,13 @@ export class SyncRepository {
 	 * dauerhaft still.
 	 *
 	 * "Letzter Fortschritt" wird abgeleitet, nicht gespeichert: der Start des
-	 * Laufs, die juengste abgelegte Rohantwort oder die juengste
-	 * Normalisierung - was zuletzt kam. psn_raw_response.sync_run_id ist
-	 * indiziert (0008), das sind fuenf Zeilen je Lauf. Ein Lauf, der vor
+	 * Laufs, seine Wiederaufnahme, die juengste abgelegte Rohantwort oder die
+	 * juengste Normalisierung - was zuletzt kam. Ohne die Wiederaufnahme
+	 * gaelte ein alter Lauf, dessen Normalisierung gerade wiederholt wird, bis
+	 * zur ersten neu ausgewerteten Seite als haengend. COALESCE, weil das
+	 * skalare MAX mit einem NULL immer NULL ist. psn_raw_response.sync_run_id hat
+	 * keinen Index; gelesen wird die Tabelle nur, wenn ein Lauf 'laufend' ist,
+	 * und sie haelt die Seiten von wenigen Laeufen (rohantwortenAufraeumen). Ein Lauf, der vor
 	 * weniger als `stunden` Stunden noch Fortschritt hatte, bleibt stehen und
 	 * wird fortgesetzt. Ergebnis: Anzahl abgebrochener Laeufe. Baustein fuer
 	 * den Lage-Batch des PSN-Fensters (Stufe 18j).
@@ -433,7 +446,7 @@ export class SyncRepository {
 			this.db
 				.prepare(
 					"UPDATE psn_sync_run SET status = 'fehler', finished_at = datetime('now'), error_message = ? " +
-						"WHERE status = 'laufend' AND MAX(started_at, COALESCE((SELECT MAX(MAX(r.fetched_at, COALESCE(r.normalized_at, ''))) " +
+						"WHERE status = 'laufend' AND MAX(started_at, COALESCE(resumed_at, ''), COALESCE((SELECT MAX(MAX(r.fetched_at, COALESCE(r.normalized_at, ''))) " +
 						`FROM psn_raw_response r WHERE r.sync_run_id = psn_sync_run.id), '')) < ${frist}`,
 				)
 				.bind(haengerMeldung(stunden)),
@@ -483,7 +496,9 @@ export class SyncRepository {
 					// unerledigte Arbeit - AUSSER der Lauf ist endgueltig
 					// gescheitert (Stufe 18e): naechsteUnverarbeitete filtert
 					// auf die Lauf-Id, und der naechste Lauf beginnt bei
-					// Offset 0, niemand wird diese Seiten je normalisieren.
+					// Offset 0. Normalisieren kann sie nur noch die
+					// Wiederholung von Hand, und die nimmt den juengsten
+					// vollstaendigen Lauf.
 					// Vorher blieben sie dauerhaft liegen und wanderten in
 					// jede Sicherung (10.1). Dass sie erst mit dem Lauf aus
 					// dem Fenster der juengsten drei fallen, ist Absicht:
@@ -554,30 +569,49 @@ export class SyncRepository {
 	}
 
 	/**
-	 * Setzt die Normalisierung eines Laufs zurueck, damit sie erneut laufen
-	 * kann - ohne PSN-Zugriff. Das ist der Zweck der Trennung aus Abschnitt 7.1.
+	 * Den juengsten vollstaendig abgerufenen Lauf zurueck in die
+	 * Normalisierung stellen - ohne PSN-Zugriff (Abschnitt 7.1). Die folgenden
+	 * Aufrufe von syncSchritt arbeiten ihn ab, statt einen neuen zu starten.
+	 *
+	 * Auch ein gescheiterter Lauf zaehlt: Ist die Wiederholung von Lauf 100 auf
+	 * 'fehler' gegangen, muss die naechste wieder Lauf 100 nehmen. Lauf 99
+	 * schriebe einen aelteren Stand von Sony ueber den neueren. `phase` bleibt
+	 * beim Abschliessen und Fehlschlagen stehen; 'normalisierung' heisst also,
+	 * dass der Abruf vollstaendig war.
+	 *
+	 * Auswahl und Anspruch stehen in den Anweisungen selbst, in EINEM Batch:
+	 *
+	 * 1. LESEN, ob schon ein Lauf 'laufend' ist - nur fuer den Grund der
+	 *    Absage, und vor 3., sonst saehe es den eigenen Anspruch;
+	 * 2. die Seiten zuruecksetzen;
+	 * 3. den Lauf aktivieren. Nach 2., denn beide tragen dieselbe Bedingung
+	 *    "kein Lauf ist 'laufend'", und nach 3. traefe sie nicht mehr zu.
+	 *
+	 * Der Batch ist eine Transaktion: Scheitert eine Anweisung, ist nichts
+	 * geschrieben, der Lauf bleibt abgeschlossen und der Aufrufer kann es
+	 * erneut versuchen. Von zwei gleichzeitigen Aufrufen sieht der zweite den
+	 * Anspruch des ersten und aendert nichts.
+	 *
+	 * `IN` statt eines korrelierten EXISTS: sync_run_id hat keinen Index, und
+	 * so wird psn_raw_response je Auswahl einmal gelesen, nicht je Lauf.
 	 */
-	async normalisierungZuruecksetzen(laufId: number): Promise<number> {
-		const ergebnis = await this.db
-			.prepare("UPDATE psn_raw_response SET normalized_at = NULL WHERE sync_run_id = ?")
-			.bind(laufId)
-			.run();
-		return ergebnis.meta.changes ?? 0;
-	}
-
-	/**
-	 * Setzt einen abgeschlossenen Lauf zurueck in die Normalisierungsphase.
-	 * Ohne das wuerde der naechste Sync-Aufruf einen neuen Lauf starten und
-	 * PSN anfassen - genau das soll die Wiederholung ja vermeiden.
-	 */
-	async zurueckInNormalisierung(laufId: number): Promise<void> {
-		await this.db
-			.prepare(
-				"UPDATE psn_sync_run SET status = 'laufend', phase = 'normalisierung', " +
-					"finished_at = NULL, error_message = NULL, failed_attempts = 0 WHERE id = ?",
-			)
-			.bind(laufId)
-			.run();
+	async normalisierungWiederholen(): Promise<Wiederholung> {
+		const wahl =
+			"(SELECT l.id FROM psn_sync_run l WHERE l.status IN ('erfolg', 'fehler') AND l.phase = 'normalisierung' " +
+			"AND l.id IN (SELECT r.sync_run_id FROM psn_raw_response r) " +
+			"AND NOT EXISTS (SELECT 1 FROM psn_sync_run a WHERE a.status = 'laufend') " +
+			"ORDER BY l.id DESC LIMIT 1)";
+		const [belegt, seiten, lauf] = await this.db.batch([
+			this.db.prepare("SELECT 1 FROM psn_sync_run WHERE status = 'laufend' LIMIT 1"),
+			this.db.prepare(`UPDATE psn_raw_response SET normalized_at = NULL WHERE sync_run_id = ${wahl}`),
+			this.db.prepare(
+				"UPDATE psn_sync_run SET status = 'laufend', resumed_at = datetime('now'), " +
+					`finished_at = NULL, error_message = NULL, failed_attempts = 0 WHERE id = ${wahl} RETURNING id`,
+			),
+		]);
+		const id = ersteZeile<{ id: number }>(lauf)?.id;
+		if (id !== undefined) return { art: "begonnen", laufId: id, seiten: geaendert(seiten) };
+		return { art: ersteZeile(belegt) ? "belegt" : "nichts" };
 	}
 
 	/**
@@ -772,12 +806,6 @@ export class SyncRepository {
 	/** Der Stand unter `cron_stand` (Stufe 18j), oder ein leerer. */
 	async cronStand(): Promise<CronStand> {
 		return standAus((await einzeln(this.db, this.einstellungenBaustein([SCHLUESSEL_STAND]))).get(SCHLUESSEL_STAND));
-	}
-
-	async letzterErfolgreicherLauf(): Promise<SyncLauf | null> {
-		return this.db
-			.prepare("SELECT * FROM psn_sync_run WHERE status = 'erfolg' ORDER BY id DESC LIMIT 1")
-			.first<SyncLauf>();
 	}
 
 	/**
