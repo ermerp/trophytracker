@@ -52,7 +52,7 @@ export async function ordneAutomatischZu(
 	let zugeordnet = 0;
 	for (const { eintrag, releaseId } of passendJe) {
 		if (releaseId === null || belegt.has(releaseId)) continue;
-		if (await repos.games.listeZuordnen(eintrag.np_communication_id, releaseId, "automatisch")) {
+		if (await repos.games.listeZuordnen(eintrag.np_communication_id, releaseId)) {
 			zugeordnet++;
 			belegt.add(releaseId);
 		}

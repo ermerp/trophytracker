@@ -8,7 +8,7 @@ import { EbayKonfigError, EbayRateError, meldungFuer } from "../ebay/client";
 import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
 import { meldungFuer as igdbMeldung } from "../sync/igdb";
 import type { AppEnv } from "../types";
-import { ohneZugang } from "./igdb";
+import { ohneZugang } from "./antwort";
 import { absichtenFuerHuelle } from "./ownership";
 import { liesJson } from "./validierung";
 

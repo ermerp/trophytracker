@@ -11,7 +11,7 @@ import type { Repositories } from "../db";
 import type { PlanZeile } from "../db/plan";
 import { EAN_MUSTER } from "../domain/ean";
 import type { AppEnv } from "../types";
-import { ISO_DATUM, liesJson } from "./validierung";
+import { ISO_DATUM, idAus, liesJson } from "./validierung";
 
 /**
  * Besitz erfassen: physische Exemplare und digitale Berechtigungen
@@ -150,11 +150,6 @@ function exemplarAntwort(z: PhysicalCopyZeile) {
 		notiz: z.notes,
 		angelegtAm: z.created_at,
 	};
-}
-
-function idAus(roh: string): number | null {
-	const id = Number(roh);
-	return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 export const physicalCopyRoutes = new Hono<AppEnv>()

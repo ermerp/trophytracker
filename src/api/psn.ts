@@ -15,6 +15,7 @@ import {
 	trophaeenPortion,
 } from "../sync/trophaeen";
 import type { AppEnv } from "../types";
+import { liesJson } from "./validierung";
 
 /**
  * Abschnitt 12: NPSSO-Eingabe und Sync.
@@ -25,14 +26,10 @@ import type { AppEnv } from "../types";
  */
 export const psnRoutes = new Hono<AppEnv>()
 	.post("/settings/npsso", async (c) => {
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
+		const koerper = await liesJson(c);
+		if (!koerper) return c.json({ fehler: "Ungültiges JSON." }, 400);
 
-		const roh = (koerper as { npsso?: unknown })?.npsso;
+		const roh = koerper.npsso;
 		if (typeof roh !== "string" || roh.trim() === "") {
 			return c.json({ fehler: "Feld 'npsso' fehlt oder ist leer." }, 400);
 		}

@@ -4,19 +4,17 @@ import {
 	PLAN_STATUS,
 	type ErscheintBaldZeile,
 	type KandidatZeile,
-	type PlanArt,
 	type PlanFelder,
 	type PlanHerkunft,
 	type PlanStatus,
 	type PlanZeile,
 	type PlanZiel,
 } from "../db/plan";
-import { IgdbKonfigError } from "../igdb/client";
-import { meldungFuer } from "../sync/igdb";
 import { KeinePlattformError, zielAmSpiel, zielAusIgdbId, type PlattformWahl } from "../sync/plan-ziel";
 import { ERLAUBTE_PLATTFORMEN, istErlaubtePlattform, suchbar } from "../domain/titel";
 import type { AppEnv } from "../types";
-import { liesJson } from "./validierung";
+import { ohneZugang, zielFehler } from "./antwort";
+import { idAus, liesJson } from "./validierung";
 
 /**
  * Absichten (Abschnitt 12): GET/POST/PATCH/DELETE /api/plans.
@@ -53,11 +51,6 @@ type Koerper = Record<string, unknown>;
 
 function ausWahl<T extends string>(wert: string | undefined, erlaubt: readonly T[]): T | undefined {
 	return wert !== undefined && (erlaubt as readonly string[]).includes(wert) ? (wert as T) : undefined;
-}
-
-function idAus(roh: unknown): number | null {
-	const id = Number(roh);
-	return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /**
@@ -257,10 +250,6 @@ function plattformFilter(roh: string | undefined): Set<string> {
 	return new Set(werte.filter((p) => (PLATTFORM_FILTER as readonly string[]).includes(p)));
 }
 
-function ohneZugang(c: { json: (o: unknown, s: 503) => Response }) {
-	return c.json({ fehler: "IGDB-Zugangsdaten sind nicht hinterlegt." }, 503);
-}
-
 export const planRoutes = new Hono<AppEnv>()
 	/**
 	 * Unbekannte Filterwerte werden ignoriert wie bei /api/games; nur `kind`
@@ -385,9 +374,7 @@ export const planRoutes = new Hono<AppEnv>()
 				try {
 					ergebnis = await zielAusIgdbId(c.var.repos, c.var.igdb, igdbId, wahl);
 				} catch (fehler) {
-					if (fehler instanceof IgdbKonfigError) return ohneZugang(c);
-					if (fehler instanceof KeinePlattformError) return c.json({ fehler: fehler.message }, 400);
-					return c.json({ fehler: meldungFuer(fehler) }, 502);
+					return zielFehler(c, fehler);
 				}
 				if (!ergebnis) return c.json({ fehler: "IGDB kennt diesen Eintrag nicht." }, 404);
 				ziel = ergebnis.ziel;

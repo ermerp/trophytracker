@@ -1,6 +1,7 @@
 import type { Repositories } from "../db";
 import type { CronLage } from "../db/cron-lage";
 import type { CronFakt, SyncLauf } from "../db/sync";
+import { tagDavor } from "../domain/betrieb";
 import { CRON_PSN, CRON_WARTUNG, cronFenster } from "../domain/cron-fenster";
 import { heuteIso } from "../domain/igdb";
 import type { IgdbClient } from "../igdb/client";
@@ -882,11 +883,6 @@ export async function besitzLauf(
  */
 async function zugangGeglueckt(repos: Repositories): Promise<void> {
 	await repos.credentials.fehlerStatusLoeschen();
-}
-
-/** Der Tag vor einem ISO-Datum (YYYY-MM-DD). */
-function tagDavor(tag: string): string {
-	return new Date(Date.parse(`${tag}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
 /** Ganze Tage zwischen zwei ISO-Datumsangaben (YYYY-MM-DD). */

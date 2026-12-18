@@ -521,13 +521,9 @@ export class GamesRepository {
 		return { gameId: spiel.id, releaseIds, uebersprungen };
 	}
 
-	/** Eine einzelne Liste einem bestehenden Release zuordnen. */
-	async listeZuordnen(
-		npCommunicationId: string,
-		releaseId: number,
-		quelle: "automatisch" | "manuell",
-	): Promise<boolean> {
-		const [, ergebnis] = await this.db.batch(this.zuordnungsStatements(npCommunicationId, releaseId, quelle));
+	/** Eine einzelne Liste automatisch einem bestehenden Release zuordnen (7.2). */
+	async listeZuordnen(npCommunicationId: string, releaseId: number): Promise<boolean> {
+		const [, ergebnis] = await this.db.batch(this.zuordnungsStatements(npCommunicationId, releaseId, "automatisch"));
 		return (ergebnis.meta.changes ?? 0) > 0;
 	}
 

@@ -3,6 +3,7 @@ import type { LueckeZeile } from "../db/gaps";
 import { istEinlesung, pruefePortion } from "../domain/disc-hinweis";
 import { suchbar } from "../domain/titel";
 import type { AppEnv } from "../types";
+import { idAus } from "./validierung";
 
 /**
  * Use Case 3: Luecken (Abschnitt 12, /api/gaps).
@@ -136,8 +137,8 @@ export const gapRoutes = new Hono<AppEnv>()
 
 	/** "Physisch nicht gewuenscht": plan_entry kauf/luecke/verworfen (5.3). */
 	.post("/:releaseId/verwerfen", async (c) => {
-		const releaseId = Number(c.req.param("releaseId"));
-		if (!Number.isInteger(releaseId) || releaseId <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const releaseId = idAus(c.req.param("releaseId"));
+		if (releaseId === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!(await c.var.repos.ownership.releaseExistiert(releaseId))) {
 			return c.json({ fehler: "Release nicht gefunden." }, 404);
 		}

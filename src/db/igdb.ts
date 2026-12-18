@@ -50,8 +50,8 @@ export type OffenesSpiel = UngeprueftesSpiel & {
 	icon_url: string | null;
 };
 
-export type KandidatZeile = {
-	game_id: number;
+/** Was ein abgelegter IGDB-Kandidat traegt - am Spiel wie an der Importzeile (`wunschliste.ts`). */
+export type KandidatSpalten = {
 	igdb_id: number;
 	name: string;
 	slug: string | null;
@@ -65,6 +65,25 @@ export type KandidatZeile = {
 	user_score_count: number | null;
 	position: number;
 };
+
+export type KandidatZeile = KandidatSpalten & { game_id: number };
+
+/** Die Bindewerte eines Kandidaten von `igdb_id` bis `user_score_count`, in dieser Reihenfolge. */
+export function kandidatWerte(k: IgdbKandidat) {
+	return [
+		k.igdbId,
+		k.name,
+		k.slug,
+		k.coverUrl,
+		k.releaseDate,
+		k.plattformen.length > 0 ? k.plattformen.join(",") : null,
+		k.typ,
+		k.criticScore,
+		k.criticScoreCount,
+		k.userScore,
+		k.userScoreCount,
+	];
+}
 
 export type IgdbZaehlung = {
 	gesamt: number;
@@ -554,23 +573,7 @@ export class IgdbRepository {
 		);
 		await this.db.batch([
 			this.db.prepare("DELETE FROM igdb_candidate WHERE game_id = ?").bind(gameId),
-			...kandidaten.map((k, i) =>
-				einfuegen.bind(
-					gameId,
-					k.igdbId,
-					k.name,
-					k.slug,
-					k.coverUrl,
-					k.releaseDate,
-					k.plattformen.length > 0 ? k.plattformen.join(",") : null,
-					k.typ,
-					k.criticScore,
-					k.criticScoreCount,
-					k.userScore,
-					k.userScoreCount,
-					i,
-				),
-			),
+			...kandidaten.map((k, i) => einfuegen.bind(gameId, ...kandidatWerte(k), i)),
 			this.db
 				.prepare("UPDATE game SET igdb_checked_at = datetime('now') WHERE id = ?")
 				.bind(gameId),

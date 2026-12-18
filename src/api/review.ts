@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { GRUND_TEXT, REVIEW_AKTIONEN, istReviewAktion } from "../domain/review";
 import type { AppEnv } from "../types";
 import { platinAus } from "./antwort";
-import { liesJson } from "./validierung";
+import { idAus, liesJson } from "./validierung";
 
 /**
  * Pruefliste (Abschnitt 12, Use Case 8).
@@ -57,8 +57,8 @@ export const reviewRoutes = new Hono<AppEnv>()
 	.get("/progress", async (c) => c.json(await c.var.repos.review.fortschritt()))
 
 	.post("/:releaseId/decide", async (c) => {
-		const releaseId = Number(c.req.param("releaseId"));
-		if (!Number.isInteger(releaseId) || releaseId <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+		const releaseId = idAus(c.req.param("releaseId"));
+		if (releaseId === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 		const k = await liesJson(c);
 		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);

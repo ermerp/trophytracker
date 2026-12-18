@@ -60,7 +60,7 @@ export function createRepositories(db: D1Database, npssoKey: string) {
 		gemeinsam: <T extends readonly Baustein<unknown>[]>(bausteine: T) => gemeinsam(db, bausteine),
 		credentials,
 		sync,
-		trophies: new TrophiesRepository(db, events),
+		trophies: new TrophiesRepository(db),
 		trophaeen,
 		games,
 		gaps: new GapsRepository(db),

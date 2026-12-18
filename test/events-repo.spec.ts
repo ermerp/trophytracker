@@ -130,8 +130,8 @@ describe("Sync (set-basiert, nur beim ersten Mal)", () => {
 		expect(neu[0]).toMatchObject({ source: "sync", game_id: null, release_id: null, label: "Testspiel 1 (PS4)", detail: "NPWR00001_00" });
 
 		await release(7);
-		await repos().games.listeZuordnen("NPWR00001_00", 7, "automatisch");
-		await repos().games.listeZuordnen("NPWR00001_00", 7, "automatisch");
+		await repos().games.listeZuordnen("NPWR00001_00", 7);
+		await repos().games.listeZuordnen("NPWR00001_00", 7);
 		const zu = await ereignisse("zugeordnet");
 		expect(zu).toHaveLength(1);
 		expect(zu[0]).toMatchObject({ source: "sync", game_id: 7, release_id: 7, new_value: "automatisch", detail: "Testspiel 1" });

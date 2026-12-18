@@ -3,13 +3,13 @@ import type { PlanZiel } from "../db/plan";
 import { ZEILEN_GRUPPEN, type ImportKandidatZeile, type ImportZaehler, type ImportZeile, type ZeilenGruppe } from "../db/wunschliste";
 import { istErlaubtePlattform, type Plattform } from "../domain/titel";
 import { aehnlicheWuensche, jahrAusDateiname, parseWunschliste, vorbereiteteWuensche } from "../domain/wunschliste";
-import { IgdbKonfigError } from "../igdb/client";
-import { meldungFuer } from "../sync/igdb";
-import { KeinePlattformError, zielAusIgdbId, type PlattformWahl } from "../sync/plan-ziel";
+import { zielAusIgdbId, type PlattformWahl } from "../sync/plan-ziel";
 import { importAbgleichSchritt, importUebernahmeSchritt } from "../sync/wunschliste";
 import type { AppEnv } from "../types";
+import { ohneZugang, zielFehler } from "./antwort";
+import { kandidatZeileAntwort } from "./igdb";
 import { eintragAntwort } from "./plans";
-import { liesJson } from "./validierung";
+import { idAus, liesJson } from "./validierung";
 
 /**
  * Wunschlisten-Import (Abschnitt 8.2, Stufe 11): POST /api/imports/wishlist.
@@ -22,31 +22,8 @@ import { liesJson } from "./validierung";
 
 const AKTIONEN = ["igdb", "freitext", "ueberspringen", "zuruecknehmen"] as const;
 
-function idAus(roh: unknown): number | null {
-	const id = Number(roh);
-	return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function ohneZugang(c: { json: (o: unknown, s: 503) => Response }) {
-	return c.json({ fehler: "IGDB-Zugangsdaten sind nicht hinterlegt." }, 503);
-}
-
 function laufAntwort(l: { id: number; source_name: string | null; list_year: number | null; form: string; created_at: string; zaehler: ImportZaehler }) {
 	return { id: l.id, quelle: l.source_name, jahr: l.list_year, form: l.form, angelegtAm: l.created_at, zaehler: l.zaehler };
-}
-
-function kandidatAntwort(k: ImportKandidatZeile) {
-	return {
-		igdbId: k.igdb_id,
-		name: k.name,
-		slug: k.slug,
-		cover: k.cover_url,
-		erscheinungsdatum: k.release_date,
-		plattformen: k.platforms ? k.platforms.split(",") : [],
-		typ: k.game_type,
-		kritik: k.critic_score === null ? null : { wert: k.critic_score, anzahl: k.critic_score_count },
-		spieler: k.user_score === null ? null : { wert: k.user_score, anzahl: k.user_score_count },
-	};
 }
 
 function zeileAntwort(z: ImportZeile, kandidaten: ImportKandidatZeile[] = []) {
@@ -77,7 +54,7 @@ function zeileAntwort(z: ImportZeile, kandidaten: ImportKandidatZeile[] = []) {
 		entschiedenAm: z.decided_at,
 		// Nachtrag f1a: warum die Zeile nicht still uebernommen wird.
 		hinweis: z.hinweis,
-		kandidaten: kandidaten.map(kandidatAntwort),
+		kandidaten: kandidaten.map(kandidatZeileAntwort),
 	};
 }
 
@@ -255,10 +232,7 @@ export const importRoutes = new Hono<AppEnv>()
 			try {
 				ergebnis = await zielAusIgdbId(repos, c.var.igdb, igdbId, plattform, "import");
 			} catch (fehler) {
-				if (fehler instanceof IgdbKonfigError) return ohneZugang(c);
-				// "auto" hat keine Plattform gefunden (Stufe 19d) - kein IGDB-Problem.
-				if (fehler instanceof KeinePlattformError) return c.json({ fehler: fehler.message }, 400);
-				return c.json({ fehler: meldungFuer(fehler) }, 502);
+				return zielFehler(c, fehler);
 			}
 			if (!ergebnis) return c.json({ fehler: "IGDB kennt diesen Eintrag nicht." }, 404);
 			ziel = ergebnis.ziel;

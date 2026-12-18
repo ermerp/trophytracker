@@ -19,10 +19,19 @@ import { anzeigeTitel, istErlaubtePlattform, titelSchluessel } from "../domain/t
 import { IgdbKonfigError } from "../igdb/client";
 import { meldungFuer, spielAbgleichen } from "../sync/igdb";
 import type { AppEnv } from "../types";
-import { platinAus } from "./antwort";
-import { igdbAntwort, kritikAntwort, ohneZugang, spielerAntwort } from "./igdb";
+import { ohneZugang, platinAus } from "./antwort";
+import { igdbAntwort, kritikAntwort, spielerAntwort } from "./igdb";
 import { exemplarAntwort } from "./ownership";
 import { bewertungAntwort } from "./releases";
+import { idAus, liesJson } from "./validierung";
+
+/** Das Pflichtfeld `titel` aus dem Koerper, getrimmt - oder der Fehler der 400. */
+async function titelAus(c: Parameters<typeof liesJson>[0]): Promise<{ titel: string } | { fehler: string }> {
+	const k = await liesJson(c);
+	if (!k) return { fehler: "Ungültiges JSON." };
+	const titel = typeof k.titel === "string" ? k.titel.trim() : "";
+	return titel === "" ? { fehler: "Feld 'titel' fehlt oder ist leer." } : { titel };
+}
 
 /**
  * Zuordnung von Trophaeenlisten zu Spielen und Releases.
@@ -52,12 +61,8 @@ export const zuordnungRoutes = new Hono<AppEnv>()
 
 	/** Eine Gruppe bestaetigen: Spiel + Releases + Verknuepfungen. */
 	.post("/gruppe", async (c) => {
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
+		const koerper = await liesJson(c);
+		if (!koerper) return c.json({ fehler: "Ungültiges JSON." }, 400);
 
 		const eingabe = koerper as {
 			titel?: unknown;
@@ -225,19 +230,14 @@ export const gameRoutes = new Hono<AppEnv>()
 	 * dort anhaengt oder mit `trotzdem` ein zweites Spiel anlegt.
 	 */
 	.post("/", async (c) => {
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-		const k = koerper as { titel?: unknown; plattform?: unknown; trotzdem?: unknown; igdbId?: unknown };
+		const k = await liesJson(c);
+		if (!k) return c.json({ fehler: "Ungültiges JSON." }, 400);
 
-		if (typeof k?.plattform !== "string" || !istErlaubtePlattform(k.plattform)) {
-			return c.json({ fehler: `Unbekannte Plattform: ${String(k?.plattform)}` }, 400);
+		if (typeof k.plattform !== "string" || !istErlaubtePlattform(k.plattform)) {
+			return c.json({ fehler: `Unbekannte Plattform: ${String(k.plattform)}` }, 400);
 		}
 
-		let titel = typeof k?.titel === "string" ? k.titel.trim() : "";
+		let titel = typeof k.titel === "string" ? k.titel.trim() : "";
 		let treffer: IgdbKandidat | null = null;
 
 		if (k.igdbId !== undefined && k.igdbId !== null) {
@@ -343,20 +343,12 @@ export const gameRoutes = new Hono<AppEnv>()
 
 	/** Abschnitt 12: Titel aendern. */
 	.patch("/:id", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id)) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-
-		const titel = typeof (koerper as { titel?: unknown })?.titel === "string"
-			? ((koerper as { titel: string }).titel).trim()
-			: "";
-		if (titel === "") return c.json({ fehler: "Feld 'titel' fehlt oder ist leer." }, 400);
+		const gelesen = await titelAus(c);
+		if ("fehler" in gelesen) return c.json(gelesen, 400);
+		const { titel } = gelesen;
 
 		if (!(await c.var.repos.games.umbenennen(id, titel))) {
 			return c.json({ fehler: "Spiel nicht gefunden." }, 404);
@@ -371,20 +363,12 @@ export const gameRoutes = new Hono<AppEnv>()
 	 * Zuordnung veraendert - auf ausdrueckliche Anweisung.
 	 */
 	.post("/release/:releaseId/abtrennen", async (c) => {
-		const releaseId = Number(c.req.param("releaseId"));
-		if (!Number.isInteger(releaseId)) return c.json({ fehler: "Ungültige Id." }, 400);
+		const releaseId = idAus(c.req.param("releaseId"));
+		if (releaseId === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-
-		const titel = typeof (koerper as { titel?: unknown })?.titel === "string"
-			? ((koerper as { titel: string }).titel).trim()
-			: "";
-		if (titel === "") return c.json({ fehler: "Feld 'titel' fehlt oder ist leer." }, 400);
+		const gelesen = await titelAus(c);
+		if ("fehler" in gelesen) return c.json(gelesen, 400);
+		const { titel } = gelesen;
 
 		const ergebnis = await c.var.repos.games.releaseAbtrennen(releaseId, titel);
 		if (!ergebnis) return c.json({ fehler: "Release nicht gefunden." }, 404);
@@ -393,8 +377,8 @@ export const gameRoutes = new Hono<AppEnv>()
 
 	/** Verlauf eines Spiels (8.5): neueste zuerst, seitenweise ueber `vor`. */
 	.get("/:id/events", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id)) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!(await c.var.repos.games.spielExistiert(id))) return c.json({ fehler: "Spiel nicht gefunden." }, 404);
 		const { limit, vor } = seitenParameter(c.req.query(), 20);
 		const { zeilen, weiter } = await gebuendelteSeite((n) => c.var.repos.events.fuerSpiel(id, n, vor), limit);
@@ -402,8 +386,8 @@ export const gameRoutes = new Hono<AppEnv>()
 	})
 
 	.get("/:id", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id)) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 		const detail = await c.var.repos.games.spielDetail(id);
 		if (!detail) return c.json({ fehler: "Spiel nicht gefunden." }, 404);
@@ -609,8 +593,8 @@ export const gameRoutes = new Hono<AppEnv>()
 
 	/** Spiel loeschen; Trophaeenlisten fallen in die Zuordnung zurueck. */
 	.delete("/:id", async (c) => {
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id)) return c.json({ fehler: "Ungültige Id." }, 400);
+		const id = idAus(c.req.param("id"));
+		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 		const ergebnis = await c.var.repos.games.spielLoeschen(id);
 		if (!ergebnis) return c.json({ fehler: "Spiel nicht gefunden." }, 404);

@@ -281,7 +281,8 @@ export const storeRoutes = new Hono<AppEnv>()
 	 */
 	.post("/store/:releaseId{[0-9]+}", async (c) => {
 		const releaseId = Number(c.req.param("releaseId"));
-		const koerper = await c.req.json<{ adresse?: unknown }>().catch(() => ({}) as { adresse?: unknown });
+		// Ein leerer Koerper ist erlaubt: dann nur pruefen.
+		const koerper = (await liesJson(c)) ?? {};
 
 		if (koerper.adresse !== undefined) {
 			if (typeof koerper.adresse !== "string") {

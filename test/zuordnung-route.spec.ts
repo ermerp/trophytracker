@@ -226,3 +226,26 @@ describe("GET /api/games", () => {
 		expect((await SELF.fetch(`${B}/api/games/9999`)).status).toBe(404);
 	});
 });
+
+describe("Koerper, der kein JSON-Objekt ist", () => {
+	// IGDB ist hinterlegt (503 kaeme sonst davor), wird aber nie gefragt.
+	const { client } = fakeIgdb([[]]);
+	const app = createApp(() => erstellePsnClient(fakeFetch([]).fetch), () => client);
+
+	it.each([
+		["POST", "/api/zuordnung/gruppe"],
+		["POST", "/api/games"],
+		["PATCH", "/api/games/1"],
+		["POST", "/api/games/release/1/abtrennen"],
+		["POST", "/api/releases"],
+		["POST", "/api/settings/npsso"],
+		["POST", "/api/unmatched/spiel/1/link"],
+		["POST", "/api/unmatched/plan_wunsch/1/link"],
+	])("%s %s antwortet 400", async (method, pfad) => {
+		for (const body of ["5", "null", "{kaputt", ""]) {
+			const antwort = await app.request(`${B}${pfad}`, { method, headers: { "content-type": "application/json" }, body }, env);
+			expect(antwort.status, body).toBe(400);
+			expect(await antwort.json(), body).toEqual({ fehler: "Ungültiges JSON." });
+		}
+	});
+});

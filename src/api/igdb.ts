@@ -1,16 +1,17 @@
 import { Hono } from "hono";
 import type { SpielDetail, SpielNachIgdbZeile } from "../db/games";
-import type { KandidatZeile } from "../db/igdb";
+import type { KandidatSpalten, KandidatZeile } from "../db/igdb";
 import type { PlanArt } from "../db/plan";
 import { heuteIso, metadatenAus, normalisiereTrefferliste, ordneKandidaten, suchWoerter, type IgdbKandidat } from "../domain/igdb";
 import { anzeigeTitel, istErlaubtePlattform, plattformenAus, titelSchluessel } from "../domain/titel";
 import { trefferStand, vorbereiteteWuensche } from "../domain/wunschliste";
 import { IgdbKonfigError, IgdbRateError } from "../igdb/client";
 import { AUFFRISCHEN_JE_AUFRUF, igdbAbgleichSchritt, igdbAuffrischSchritt, igdbPhysischSchritt, kandidatenSuchen, meldungFuer } from "../sync/igdb";
-import { KeinePlattformError, zielAusIgdbId, type PlattformWahl } from "../sync/plan-ziel";
+import { zielAusIgdbId, type PlattformWahl } from "../sync/plan-ziel";
 import type { AppEnv } from "../types";
+import { ohneZugang, zielFehler } from "./antwort";
 import { eintragAntwort } from "./plans";
-import { D1_ZEITPUNKT, liesJson } from "./validierung";
+import { D1_ZEITPUNKT, idAus, liesJson } from "./validierung";
 
 /**
  * Abschnitt 12: IGDB-Suche, Abgleich und Pruefansicht (7.6).
@@ -34,7 +35,7 @@ export function kandidatAntwort(k: IgdbKandidat) {
 	};
 }
 
-function kandidatZeileAntwort(z: KandidatZeile) {
+export function kandidatZeileAntwort(z: KandidatSpalten) {
 	return {
 		igdbId: z.igdb_id,
 		name: z.name,
@@ -76,10 +77,6 @@ export function kritikAntwort(spiel: SpielDetail["spiel"]) {
 export function spielerAntwort(spiel: SpielDetail["spiel"]) {
 	if (spiel.user_score === null) return null;
 	return { wert: spiel.user_score, anzahl: spiel.user_score_count };
-}
-
-export function ohneZugang(c: { json: (o: unknown, s: 503) => Response }) {
-	return c.json({ fehler: "IGDB-Zugangsdaten sind nicht hinterlegt." }, 503);
 }
 
 export const igdbRoutes = new Hono<AppEnv>()
@@ -149,8 +146,8 @@ export const igdbRoutes = new Hono<AppEnv>()
 	 * die Suche in der Sammlung zurueck.
 	 */
 	.get("/bundle/:id/inhalt", async (c) => {
-		const bundleId = Number(c.req.param("id"));
-		if (!Number.isInteger(bundleId) || bundleId <= 0) return c.json({ fehler: "Ungültige IGDB-Id." }, 400);
+		const bundleId = idAus(c.req.param("id"));
+		if (bundleId === null) return c.json({ fehler: "Ungültige IGDB-Id." }, 400);
 		if (!c.var.igdb.konfiguriert()) return ohneZugang(c);
 		let inhalt: IgdbKandidat[];
 		try {
@@ -280,11 +277,6 @@ export const igdbRoutes = new Hono<AppEnv>()
 		return c.json(ergebnis, ergebnis.status === "fehler" ? 502 : 200);
 	});
 
-function spielId(c: { req: { param: (n: "id") => string } }): number | null {
-	const id = Number(c.req.param("id"));
-	return Number.isInteger(id) && id > 0 ? id : null;
-}
-
 /**
  * Abschnitt 12: /api/unmatched. Quelle `spiel` seit Stufe 9, `plan_*` und
  * die Liste aus v_ohne_igdb seit Stufe 11.
@@ -311,28 +303,23 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 	 * Ziel ist ein Duplikat (409).
 	 */
 	.post("/:quelle{plan_(wunsch|todo|backlog|kauf)}/:id/link", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!c.var.igdb.konfiguriert()) return ohneZugang(c);
 		const art = c.req.param("quelle").slice(5) as PlanArt;
 
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-		const igdbId = Number((koerper as { igdbId?: unknown })?.igdbId);
+		const koerper = await liesJson(c);
+		if (!koerper) return c.json({ fehler: "Ungültiges JSON." }, 400);
+		const igdbId = Number(koerper.igdbId);
 		if (!Number.isInteger(igdbId) || igdbId <= 0) {
 			return c.json({ fehler: "Feld 'igdbId' fehlt oder ist ungültig." }, 400);
 		}
 		// Plattform wie bei POST /api/plans: fehlt oder "auto" → die neueste.
 		// Seit Stufe 19d sind "" und null abgewiesen, und der fehlende Schluessel
 		// ist davon unterschieden (Abschnitt 5).
-		const hatPlattform = koerper !== null && typeof koerper === "object" && "plattform" in koerper;
-		const roh = (koerper as { plattform?: unknown }).plattform;
+		const roh = koerper.plattform;
 		let wahl: PlattformWahl = "auto";
-		if (hatPlattform && (roh === null || roh === "")) {
+		if (roh === null || roh === "") {
 			return c.json({ fehler: "Ein Eintrag braucht eine Plattform." }, 400);
 		}
 		if (typeof roh === "string" && roh !== "auto") {
@@ -350,10 +337,7 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 		try {
 			ergebnis = await zielAusIgdbId(c.var.repos, c.var.igdb, igdbId, wahl);
 		} catch (fehler) {
-			if (fehler instanceof IgdbKonfigError) return ohneZugang(c);
-			// "auto" hat keine Plattform gefunden (Stufe 19d) - kein IGDB-Problem.
-			if (fehler instanceof KeinePlattformError) return c.json({ fehler: fehler.message }, 400);
-			return c.json({ fehler: meldungFuer(fehler) }, 502);
+			return zielFehler(c, fehler);
 		}
 		if (!ergebnis) return c.json({ fehler: "IGDB kennt diesen Eintrag nicht." }, 404);
 
@@ -368,17 +352,13 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 	})
 
 	.post("/spiel/:id/link", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!c.var.igdb.konfiguriert()) return ohneZugang(c);
 
-		let koerper: unknown;
-		try {
-			koerper = await c.req.json();
-		} catch {
-			return c.json({ fehler: "Ungültiges JSON." }, 400);
-		}
-		const igdbId = Number((koerper as { igdbId?: unknown })?.igdbId);
+		const koerper = await liesJson(c);
+		if (!koerper) return c.json({ fehler: "Ungültiges JSON." }, 400);
+		const igdbId = Number(koerper.igdbId);
 		if (!Number.isInteger(igdbId) || igdbId <= 0) {
 			return c.json({ fehler: "Feld 'igdbId' fehlt oder ist ungültig." }, 400);
 		}
@@ -399,7 +379,7 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 	})
 
 	.delete("/spiel/:id/link", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!(await c.var.repos.igdb.verknuepfungLoesen(id))) {
 			return c.json({ fehler: "Spiel nicht gefunden oder nicht verknüpft." }, 404);
@@ -409,7 +389,7 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 
 	/** "Gibt es bei IGDB nicht" - eine gespeicherte Entscheidung. */
 	.post("/spiel/:id/ablehnen", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!(await c.var.repos.igdb.ablehnen(id))) {
 			return c.json({ fehler: "Spiel nicht gefunden oder bereits verknüpft." }, 404);
@@ -419,7 +399,7 @@ export const unmatchedRoutes = new Hono<AppEnv>()
 
 	/** Ablehnung zuruecknehmen; der naechste Abgleich sucht erneut. */
 	.post("/spiel/:id/suchen", async (c) => {
-		const id = spielId(c);
+		const id = idAus(c.req.param("id"));
 		if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 		if (!(await c.var.repos.igdb.erneutSuchen(id))) {
 			return c.json({ fehler: "Spiel nicht gefunden oder bereits verknüpft." }, 404);

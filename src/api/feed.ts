@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { beschreibeBuendel, beschreibeFeedTrophaeen, buendele, type FeedArt } from "../domain/ereignis";
 import { seltenheitStufe } from "../domain/trophaee";
 import type { AppEnv } from "../types";
+import { idAus } from "./validierung";
 
 /**
  * Der Feed des Dashboards (Abschnitt 8.5, GET /api/feed; Stufe 19b).
@@ -119,8 +120,8 @@ export const feedRoutes = new Hono<AppEnv>().get("/", async (c) => {
  * Trophaeenlisten mit eigenem Fortschritt.
  */
 export const releaseTrophaeenRoutes = new Hono<AppEnv>().get("/:id/trophaeen", async (c) => {
-	const id = Number(c.req.param("id"));
-	if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+	const id = idAus(c.req.param("id"));
+	if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 	const [trophaeen, gruppen] = await Promise.all([
 		c.var.repos.trophaeen.fuerRelease(id),
@@ -167,8 +168,8 @@ export const releaseTrophaeenRoutes = new Hono<AppEnv>().get("/:id/trophaeen", a
  * daraus rechnet das Feld "Preisalarm unter" seinen automatischen Wert.
  */
 export const releasePreiseRoutes = new Hono<AppEnv>().get("/:id/preise", async (c) => {
-	const id = Number(c.req.param("id"));
-	if (!Number.isInteger(id) || id <= 0) return c.json({ fehler: "Ungültige Id." }, 400);
+	const id = idAus(c.req.param("id"));
+	if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
 	return c.json({
 		bis: new Date().toISOString().slice(0, 19).replace("T", " "),
