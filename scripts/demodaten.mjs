@@ -5,9 +5,12 @@
  * IGDB-Id und -Slug, Cover- und Hintergrundbild (IGDB-Bildnummern) sowie
  * Kritiker- und Spielerwertung mit ihrer Anzahl. Sie stehen fest in SPIELE,
  * abgefragt bei IGDB am 19.12.2026, damit das Skript ohne Zugangsdaten laeuft.
+ * Dazu von PSN die Trophaeenliste des Vorzeigespiels ohne Spielstand
+ * (VORZEIGE) und Name und Symbol eines Platins (PLATIN_CLAIR).
  *
- * ERFUNDEN ist alles uebrige: Besitz, Trophaeen (auch Anzahl, Namen und
- * Seltenheit), Spielzeit, eigene Bewertung, Listen, Preise, Codes, Verlauf.
+ * ERFUNDEN ist alles uebrige: Besitz, was wann erspielt wurde, alle anderen
+ * Trophaeenlisten (Anzahl, Namen, Seltenheit), Spielzeit, eigene Bewertung,
+ * Listen, Preise, Codes, Verlauf.
  * Nichts davon ist aus einer echten Sammlung abgeleitet - dieses Repository
  * ist oeffentlich (CLAUDE.md, "Keine echten PSN-Daten als Testdaten").
  *
@@ -126,6 +129,12 @@ const SPIELE = [
 	[6614, "zero-escape-virtue-s-last-reward", "Zero Escape: Virtue's Last Reward", "2012-02-16", "co260l", "ar5wn", 86, 6, 88, 152],
 ];
 
+/** Das letzte Platin steht mit Namen auf dem Dashboard: Name und Symbol sind die echten (PSN). */
+const PLATIN_CLAIR = {
+	name: "The Greatest Expedition in History",
+	symbol: "https://psnobj.prod.dl.playstation.net/psnobj/NPWR39144_00/f54a8fe3-94e5-49de-85fa-12a9a3edd4f0.png",
+};
+
 /**
  * Der erfundene Bestand: Slug -> Releases. `vor` ist der Tag der letzten
  * Trophaee (Tage vor heute), `dauer` die Spanne davor, `ab` das Erscheinen
@@ -135,19 +144,19 @@ const SPIELE = [
  */
 const BESTAND = {
 	// --- gerade dabei ---
-	"the-witcher-3-wild-hunt": [{ p: "PS5", s: "am_spielen", vor: 1, dauer: 64, h: 87, besitz: "disc kauf", note: 10, ab: "2022-12-14", liste: "vorzeige", store: [2999, 2999] }],
+	"the-witcher-3-wild-hunt": [{ p: "PS4", s: "am_spielen", vor: 1, dauer: 64, h: 87, besitz: "disc kauf", note: 10, liste: "vorzeige", ean: "3391891979030", store: [2999, 2999] }],
 	"yakuza-0": [{ p: "PS4", s: "am_spielen", pct: 27, vor: 2, dauer: 24, h: 31, besitz: "disc", ab: "2017-01-24" }],
 	"black-myth-wukong": [{ p: "PS5", s: "am_spielen", pct: 41, vor: 3, dauer: 19, h: 29, besitz: "disc" }],
 	balatro: [{ p: "PS5", s: "am_spielen", pct: 63, vor: 5, dauer: 290, h: 96, besitz: "kauf", note: 9, disc: "ja", gebraucht: [2299, 1990], store: [1499, 1499] }],
 	// --- PS5 ---
-	"alan-wake-ii": [{ p: "PS5", s: "komplettiert", vor: 9, dauer: 46, h: 52, besitz: "kauf", note: 9, platin: "Das Manuskript ist fertig", disc: "ja", gebraucht: [3799, 3450] }],
-	neva: [{ p: "PS5", s: "komplettiert", vor: 23, dauer: 6, h: 6, besitz: "kauf", note: 9, platin: "Vier Jahreszeiten" }],
-	"cyberpunk-2077": [{ p: "PS5", s: "durchgespielt", pct: 66, vor: 96, dauer: 88, h: 71, besitz: "disc", note: 9, ab: "2022-02-15" }],
+	"alan-wake-ii": [{ p: "PS5", s: "komplettiert", vor: 520, dauer: 70, h: 52, besitz: "kauf", note: 9, disc: "ja", gebraucht: [3799, 3450] }],
+	neva: [{ p: "PS5", s: "komplettiert", vor: 23, dauer: 6, h: 6, besitz: "kauf", note: 9 }],
+	"cyberpunk-2077": [{ p: "PS5", s: "durchgespielt", pct: 66, vor: 800, dauer: 88, h: 71, besitz: "disc", note: 9, ab: "2022-02-15" }],
 	"animal-well": [{ p: "PS5", s: "durchgespielt", pct: 58, vor: 205, dauer: 25, h: 21, besitz: "plus", note: 9, disc: "ja", gebraucht: [null, 2890] }],
 	"hollow-knight-silksong": [{ p: "PS5", s: "durchgespielt", pct: 54, vor: 262, dauer: 70, h: 49, besitz: "kauf", note: 9 }],
 	"ghost-of-yotei": [{ p: "PS5", s: "komplettiert", vor: 345, dauer: 70, h: 62, besitz: "disc", note: 9 }],
 	"kingdom-come-deliverance-ii": [{ p: "PS5", s: "durchgespielt", pct: 61, vor: 455, dauer: 90, h: 88, besitz: "disc", note: 9 }],
-	"clair-obscur-expedition-33": [{ p: "PS5", s: "komplettiert", vor: 520, dauer: 70, h: 74, besitz: "disc", note: 10 }],
+	"clair-obscur-expedition-33": [{ p: "PS5", s: "komplettiert", vor: 9, dauer: 46, h: 74, besitz: "disc", note: 10, platin: PLATIN_CLAIR }],
 	"split-fiction": [{ p: "PS5", s: "durchgespielt", pct: 72, vor: 610, dauer: 14, h: 15, besitz: "disc", note: 9 }],
 	"final-fantasy-vii-rebirth": [{ p: "PS5", s: "pausiert", pct: 46, vor: 840, dauer: 90, h: 63, besitz: "disc" }],
 	cocoon: [{ p: "PS5", s: "komplettiert", vor: 1000, dauer: 10, h: 6, besitz: "kauf", note: 8 }],
@@ -276,7 +285,7 @@ const bild = (nummer) => `https://images.igdb.com/igdb/image/upload/t_cover_big/
 const PUNKTE = { platin: 300, gold: 90, silber: 30, bronze: 15 };
 const FELD = { platin: "platinum", gold: "gold", silber: "silver", bronze: "bronze" };
 
-/** Erfundene Namen fuer alle Listen ausser dem Vorzeigespiel. */
+/** Erfundene Namen fuer alle Listen ausser dem Vorzeigespiel - keiner davon steht auf einem Bild. */
 const NAMEN = {
 	bronze: [
 		"Erste Schritte", "Aller Anfang", "Frühaufsteher", "Nachtschicht", "Auf eigene Faust", "Umweg lohnt sich",
@@ -295,80 +304,94 @@ const NAMEN = {
 };
 
 /**
- * Zeichen fuer die Trophaeen des Vorzeigespiels: eigene kleine SVGs. Sonys
- * Symbole und Formen kommen nicht vor (Abschnitt 13).
+ * Die oeffentliche Trophaeenliste des Vorzeigespiels (PS4) von PSN: Stufe,
+ * Gruppe, Name, Text, Symbol, Seltenheit und "versteckt" sind ECHT, der Platz
+ * in der Liste ist Sonys Trophaeen-Id. ERFUNDEN ist nur die letzte Spalte -
+ * der Tag (vor heute), an dem die Trophaee erspielt wurde, oder null.
  */
-const ZEICHEN = {
-	schwert: "M32 8l5 7v25h7v5h-9v11h-6V45h-9v-5h7V15z",
-	berg: "M6 52l17-28 8 12 8-18 19 34zM39 18l-4 9 4-2 4 3z",
-	baum: "M32 7l15 19h-7l11 14H36v16h-8V40H13l11-14h-7z",
-	mond: "M40 9a24 24 0 1 0 14 34A20 20 0 0 1 40 9z",
-	flamme: "M33 6c3 12 15 16 15 31a16 16 0 0 1-32 0c0-8 5-11 7-18 4 3 5 6 5 9 4-6 6-13 5-22z",
-	buch: "M8 14c10-3 18-1 24 4 6-5 14-7 24-4v36c-10-3-18-1-24 4-6-5-14-7-24-4z",
-	stern: "M32 7l7 17 18 1-14 12 5 18-16-10-16 10 5-18L7 25l18-1z",
-	krone: "M8 18l12 12 12-18 12 18 12-12-5 34H13z",
-	trank: "M25 8h14v5h-3v11l13 23c3 6-1 10-7 10H22c-6 0-10-4-7-10l13-23V13h-3z",
-	schluessel: "M20 12a13 13 0 1 1-1 26 13 13 0 0 1 1-26zm0 8a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM31 22h27v6h-5v8h-6v-8H31z",
-};
-const TON = { platin: ["#1f3a4d", "#bfe3f5"], gold: ["#4a3a12", "#f0c75e"], silber: ["#33383f", "#d3dae2"], bronze: ["#43291a", "#d9935f"] };
-const symbol = (zeichen, stufe) => {
-	const [grund, farbe] = TON[stufe];
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${grund}"/><path d="${ZEICHEN[zeichen]}" fill="${farbe}"/></svg>`;
-	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-};
-
-/**
- * Die Liste des Vorzeigespiels, Namen und Texte selbst geschrieben.
- * [Stufe, Name, Beschreibung, Zeichen, Seltenheit, Tag der Trophaee oder null, versteckt, [Stand, Ziel]]
- */
-const VORZEIGE = {
-	default: [
-		["platin", "Am Ende aller Wege", "Alle Trophäen des Hauptspiels erspielt.", "krone", 5.8, null],
-		["bronze", "Lehrgeld", "Den ersten Auftrag vom Anschlagbrett erledigt.", "schwert", 82.4, 64],
-		["bronze", "Kräuterkunde", "Zehn verschiedene Tränke gebraut.", "trank", 51.7, 61],
-		["silber", "Kein Monster zu groß", "Zwanzig Monsteraufträge abgeschlossen.", "schwert", 21.3, null, 0, [14, 20]],
-		["gold", "Der lange Winter", "Die Hauptgeschichte abgeschlossen.", "berg", 27.9, 1],
-		["bronze", "Im Galopp", "Drei Pferderennen gewonnen.", "stern", 38.2, 58],
-		["silber", "Meisterstück", "Eine vollständige Rüstung der höchsten Stufe geschmiedet.", "flamme", 12.6, 4],
-		["bronze", "Nachtwache", "Eine Nacht am Lagerfeuer verbracht.", "mond", 74.1, 63],
-		["bronze", "Alte Schulden", "Einem Freund aus früheren Tagen geholfen.", "buch", 44.8, 22, 1],
-		["silber", "Weit gereist", "Hundert Orte auf der Karte entdeckt.", "berg", 24.5, 8],
-		["bronze", "Gute Nase", "Einer Fährte bis zum Ende gefolgt.", "baum", 69.3, 62],
-		["bronze", "Zum Waldrand", "Das erste Dorf hinter sich gelassen.", "baum", 88.6, 62],
-		["bronze", "Feuer und Flamme", "Zehn Gegner mit Feuer besiegt.", "flamme", 47.5, 51],
-		["bronze", "Stilles Wasser", "Einen versunkenen Schatz gehoben.", "schluessel", 55.2, 49],
-		["silber", "Faustrecht", "Alle Faustkämpfer der Region besiegt.", "stern", 17.8, 15],
-		["bronze", "Das bessere Blatt", "Eine Partie Karten mit großem Vorsprung gewonnen.", "stern", 41.9, 44],
-		["bronze", "Bücherwurm", "Dreißig Bücher gelesen.", "buch", 36.4, 37],
-		["silber", "Auf des Messers Schneide", "Auf dem höchsten Schwierigkeitsgrad gespielt.", "schwert", 6.9, null],
-		["bronze", "Unter der Stadt", "Den Weg durch die Kanäle gefunden.", "schluessel", 58.8, 40],
-		["bronze", "Im Nebel", "Die Insel im Nebel erreicht.", "mond", 39.6, 18, 1],
-		["bronze", "Rabenpost", "Fünf Briefe zugestellt.", "buch", 48.3, 33],
-		["bronze", "Schneeblind", "Einen Sturm in den Bergen überstanden.", "berg", 42.7, 16],
-		["silber", "Ein Dach über dem Kopf", "Alle verlassenen Höfe befreit.", "baum", 19.4, 6],
-		["bronze", "Meisterlicher Wurf", "Einen fliegenden Gegner vom Himmel geholt.", "stern", 33.5, 29],
-		["bronze", "Giftmischer", "Jede Waffe einmal mit Öl behandelt.", "trank", 45.1, 47],
-		["bronze", "Schöne Grüße", "Einen alten Rivalen wiedergetroffen.", "krone", 37.7, 12],
-		["silber", "Sammelwut", "Alle Karten des Grundspiels gefunden.", "buch", 9.2, null, 0, [131, 198]],
-		["bronze", "Verhandlungssache", "Für einen Auftrag den doppelten Lohn ausgehandelt.", "schluessel", 62.4, 55],
-		["bronze", "Vollmond", "Bei Vollmond ein altes Versprechen eingelöst.", "mond", 28.6, 4],
-		["gold", "Kein leichter Abschied", "Die Geschichte ein zweites Mal beendet.", "krone", 8.1, null],
-		["bronze", "Flussabwärts", "Mit dem Boot alle Inseln umrundet.", "berg", 31.2, 1],
-	],
-	"001": [
-		["bronze", "Wer zuletzt lacht", "Den ungebetenen Gast empfangen.", "krone", 26.1, null],
-		["bronze", "Das Fest geht weiter", "Bis zum Morgen gefeiert.", "flamme", 24.9, null],
-		["bronze", "Unter den Hammer", "Bei der Versteigerung den Zuschlag bekommen.", "schluessel", 21.8, null],
-		["silber", "Gläserne Herzen", "Den Handel zu Ende gebracht.", "stern", 18.3, null],
-	],
-	"002": [
-		["bronze", "Weinlese", "Das eigene Gut bezogen.", "baum", 23.7, null],
-		["bronze", "Ritterlich", "Das Turnier gewonnen.", "schwert", 19.5, null],
-		["bronze", "Ein guter Jahrgang", "Den Weinkeller gefüllt.", "trank", 15.4, null],
-		["silber", "Garten Eden", "Alle Räume des Guts ausgebaut.", "baum", 11.9, null],
-		["gold", "Feierabend im Süden", "Die letzte Reise beendet.", "krone", 14.2, null],
-	],
-};
+const VORZEIGE_NP = "NPWR07895_00";
+const VORZEIGE_SYMBOLE = "https://image.api.playstation.com/trophy/np/NPWR07895_00_00F3835DB9D03005B3AFA34E5DCFB01A7DF3BC14A8/";
+const VORZEIGE = [
+	["platin", "default", "The Limits of the Possible", "Collect all trophies.", "A425712E14F96C7B714EC0DC7B2327093C31BF40", 1.1, 0, null],
+	["bronze", "default", "Lilac and Gooseberries", "Find Yennefer of Vengerberg.", "FA47907674274558B0AC1EE956728E900BF93219", 70.8, 1, 64],
+	["bronze", "default", "A Friend in Need", "Find and free Dandelion.", "2A1E196DE1A1D67C50E5A5F65CFC667AE1E9F370", 38, 1, 33],
+	["bronze", "default", "Necromancer", "Help Yennefer extract information from Skjall's body.", "37FAC15180113771BDA5ABE747F8A49E005F1123", 36.4, 1, null],
+	["bronze", "default", "Family Counselor", "Find the baron's wife and daughter.", "99508851DC47641BF6D321F7714407A28282D933", 45.2, 1, 55],
+	["bronze", "default", "Something More", "Find Ciri.", "3A0D0DBA2CAAF029C545560D9CFF31F51AEF70D7", 31.2, 1, null],
+	["bronze", "default", "Xenonaut", "Visit Tir ná Lia and convince Ge'els to betray Eredin.", "52CFEAC3D4FD1EAFF7E52AFE98779B77B17FF955", 29.5, 1, null],
+	["silber", "default", "The King is Dead", "Defeat Eredin.", "DAE424839F6EB9C04AC3519CBC4B7C532C3FB3F5", 27.3, 1, null],
+	["bronze", "default", "Passed the Trial", "Finish the game on any difficulty.", "98948B67037603C47C68AD4A9033204A39F233E8", 27.2, 0, null],
+	["silber", "default", "Ran the Gauntlet", "Finish the game on the \"Blood and Broken Bones!\" or \"Death March!\" difficulty levels.", "580F66897056CBF7B7E262C381A7D23EEE3E05BA", 5.1, 0, null],
+	["gold", "default", "Walked the Path", "Finish the game on the \"Death March!\" difficulty level.", "4EA2D9EAADF06E7F0723D0A14BEF4DE3BC575B94", 2.4, 0, null],
+	["bronze", "default", "Geralt: The Professional", "Complete all witcher contracts.", "71862F744D70A848973C2F89171350762230ED8C", 12, 1, null],
+	["bronze", "default", "Kingmaker", "Complete the subplot about choosing Skellige's ruler.", "4C9AA35CFD6863BFD95482A7F6ACBE33D67D2E49", 30.8, 1, null],
+	["bronze", "default", "Assassin of Kings", "Take part in the assassination of King Radovid.", "87C9E6BBDA532049D19A120505B4EDFBC5997F21", 17.2, 1, null],
+	["bronze", "default", "Friends With Benefits", "Complete the subplot involving Keira Metz.", "582F0105C65F1DEE5FE308CBCDC3BF3ED2EDED93", 40.9, 1, 52],
+	["bronze", "default", "Full Crew", "Bring all possible allies to Kaer Morhen for the battle against the Hunt.", "03EB00E16C83F032E7627CDE2319FC883CC6CD69", 20.9, 1, null],
+	["bronze", "default", "Dendrologist", "Acquire all the Abilities in one tree.", "DE8028E3087AE790AD14E82FF7B4873291A03173", 5, 0, 1],
+	["bronze", "default", "The Enemy of My Enemy", "Use the Axii Sign to force one opponent to kill another. Do this 20 times.", "25CC832C618F349EC9D97CCB8E491E8B10498359", 4, 0, null],
+	["bronze", "default", "Humpty Dumpty", "Kill 10 opponents by knocking them off somewhere high with the Aard Sign.", "47590F73CC0CD63E277B72BF094916929281F3D1", 1.7, 0, null],
+	["bronze", "default", "Environmentally Unfriendly", "Kill 50 opponents using the environment (e.g. swamp gas, insects or objects).", "1E0E0E2215B5D925AF64F94FEE62C78E0E1DDE58", 34.9, 0, 50],
+	["bronze", "default", "Kaer Morhen Trained", "Perform 10 effective counterattacks in a row without getting hit or parrying.", "DC34997CA843D120181EC4D23FF8F7C5ADF51E66", 3.9, 0, null],
+	["bronze", "default", "Can't Touch This!", "Kill 5 foes in a fight without taking damage (except for Toxicity) and without using the Quen Sign.", "91F8610C0757134E41C3DE234D33C422A6EDB4A5", 48.6, 0, 58],
+	["bronze", "default", "That Is the Evilest Thing…", "Ignite the gas produced by a Dragon's Dream bomb using a burning opponent. Do this 10 times.", "AA26A510CAC787984E73180A0385CB3B3447BDA6", 3, 0, null],
+	["bronze", "default", "Mutant", "Fill all mutagen slots.", "498B253CEF3BA2BECA17FE865C845FF6028D3335", 28.1, 0, 18],
+	["silber", "default", "Butcher of Blaviken", "Kill at least 5 opponents in under 10 seconds.", "F7F9B27F14338B741279EB0E5183E50C5E26C806", 57.7, 0, 57],
+	["bronze", "default", "Triple Threat", "Kill 3 opponents in one fight using 3 different methods (swords, bombs, crossbow, Signs, etc.).", "127ADC8CB5DA42A73D6FCA62C43B3635323986B5", 37.4, 1, 36],
+	["silber", "default", "Brawler", "Defeat Olaf, the Skellige champion of unarmed combat.", "066ABC62754E9806C62499B461D776D35D6B24F1", 19.3, 0, 8],
+	["silber", "default", "Overkill", "Make an opponent suffer from bleeding, poisoning and burning simultaneously. Do this 10 times.", "939D136915544EDD3819ED8F0028184DAFC689DE", 2.2, 0, null],
+	["bronze", "default", "Master Marksman", "Kill 50 human and nonhuman opponents by striking them in the head with a crossbow bolt.", "499042AAEB584596DA5446EB640CA34BDDA0367B", 1.3, 0, null],
+	["bronze", "default", "What Was That?", "Attack, counter, cast a Sign and throw a bomb (in any order) in under 4 seconds.", "F557F64ADD6B2AF7BE7D48495BB189D4C3D93006", 3.4, 1, null],
+	["silber", "default", "Even Odds", "Kill 2 monsters you have a contract on without using Signs, potions, mutagens, oils or bombs.", "E1C6CC9E7A21FC48D875C1D9DC9820DC1FF02AF4", 11.9, 0, 4],
+	["bronze", "default", "Globetrotter", "Discover 100 fast travel points.", "9260A4BCA607F759ADC2146A3CB045FFE1568B48", 28.3, 0, 15],
+	["silber", "default", "Pest Control", "Destroy all monster nests in the Velen / Novigrad region, or in Skellige.", "8CC3DBDA2A2B8D9D3023FD95549F04F7CCA71A3F", 11.7, 0, null],
+	["bronze", "default", "Card Collector", "Acquire all gwent cards available in the base version of the game.", "C65D89832DBAE3717108836902143EBC774A3E52", 2.9, 0, null],
+	["bronze", "default", "Gwent Master", "Defeat Tybalt and win the gwent tournament held at the Passiflora.", "D5BFF2C7282668B81F560B5E9B6125C126033366", 9.9, 0, 12],
+	["bronze", "default", "Let's Cook!", "Learn 12 potion formulae.", "F6A6D12DC20D4CB2E813DDFBB1DDBE578BE9FB83", 50.1, 0, 62],
+	["bronze", "default", "Bombardier", "Collect the formulae for 6 different bomb types.", "2E9E684B60FAF62DF7D1380E6CB7F3D68932EF30", 37, 0, 47],
+	["bronze", "default", "Bookworm", "Read 30 books, journals or other documents.", "4B3FCE997B1EA44C8E48B68BB37F05D7D1B55BB4", 44.7, 0, 44],
+	["silber", "default", "Armed and Dangerous", "Find and equip all the elements of one set of witcher gear.", "DA475EB740464C0A0B15F7FC1951A7589F38E5E2", 16.1, 0, 1],
+	["bronze", "default", "Power Overwhelming", "Have all possible Place of Power bonuses active at the same time.", "A55C89678836864048E9A1F099F9A8AEFEDA19E5", 5.1, 0, null],
+	["bronze", "default", "Brawl Master", "Complete all fistfighting quests in Velen, Skellige and Novigrad.", "7342FB2B2DFDE291C3A7667104E0596ACE3C2378", 16.6, 0, 6],
+	["bronze", "default", "Fast and Furious", "Win all the horse races in the game.", "FE9E230C2E4CB765F4909D314009AAEE1F771312", 9.2, 0, 10],
+	["gold", "default", "Munchkin", "Reach character development level 35.", "194302F8410363C293EAEFDA5195D7D510D09247", 22.6, 0, null],
+	["bronze", "default", "Fire in the Hole", "Destroy 10 monster nests using bombs.", "AE6E64EB40A169EF4262DF77D09228A38358D146", 30.1, 0, 39],
+	["bronze", "default", "Fist of the South Star", "Defeat an opponent in a fistfight without taking any damage.", "F28ECD11E91CF31EA2617BF54045AFAA9DF7C1D2", 47.6, 0, 60],
+	["bronze", "default", "Geralt and Friends", "Win a round of gwent using only neutral cards.", "180D457F5FA091BB8D3749850D7821CABA50D186", 17.4, 0, 30],
+	["bronze", "default", "All In", "Play three hero cards in one round of gwent and win the match.", "4662F2BFC573A704EEE2259EF7FC2B5A04A6CF0A", 16.5, 0, 30],
+	["bronze", "default", "Shrieker", "Complete the contract on the shrieker.", "C7715D41046A05B0E9FE6BD07FFB45D04C96148C", 38, 1, 41],
+	["bronze", "default", "Fearless Vampire Slayer", "Complete the contract on Sarasti.", "C1607290AE93042F6406E4DBDA949E2EC968076D", 26.6, 1, 20],
+	["bronze", "default", "Woodland Spirit", "Complete the contract on the Woodland Spirit.", "EF2B298CBB484A5C0FA83327AA0E56475D96EC86", 14.4, 1, null],
+	["bronze", "default", "Fiend or Foe?", "Complete the contract on Morvudd.", "3E8911A775B08FC1FE3C25B19D93E30BA34844D9", 22.5, 1, 12],
+	["bronze", "default", "Ashes to Ashes", "Complete the contract on Therazane.", "E1940FB5C96EFA57076A53B7001DB497F535F047", 25.3, 1, 23],
+	["bronze", "default", "The Doppler Effect", "Resolve the doppler problem in Novigrad.", "E2D3EFCDE5CD4C991C65F24BF1F196966E5A4A43", 31.3, 1, 26],
+	["bronze", "001", "I'm Not Kissing That", "Kill the prince cursed into a toad.", "CAE08A70E5C592925F64F7E9EFD2B873AB358FE1", 12.6, 1, null],
+	["bronze", "001", "Let the Good Times Roll!", "Participate in all the activities at the wedding.", "FEB7A846994A924B27D30DF1D9ECD0674E094C4E", 5.4, 1, null],
+	["bronze", "001", "Shopaholic", "Buy all the items put on the block at the Borsodis' Auction House.", "DB71A91AB9A5C21042B7F628C5814DFC30593109", 5.6, 1, null],
+	["bronze", "001", "Curator of Nightmares", "Recreate all of Iris' nightmares in the Painted World.", "CB24878AC7E0A3B9E244F33DB2F0D2DF873180EB", 7, 1, null],
+	["bronze", "001", "Pacta Sunt Servanda", "Finish the \"Hearts of Stone\" expansion.", "9BA10F4DDF322073A44E64C4A51B417588ABF270", 11.1, 1, null],
+	["bronze", "001", "When It's Many Against One…", "Provoke all Iris von Everec's Nightmares into fighting you at the same time and defeat them.", "8F06354C439D4FD60FEE9377BA0C8043A8C389EB", 1.1, 1, null],
+	["bronze", "001", "Return to Sender", "Kill 3 opponents with their own arrows.", "5AFA8A8559BFDD7484CB64B00B8E65418F7E9ACF", 1.4, 0, null],
+	["bronze", "001", "Can Quit Anytime I Want", "Be under the influence of seven potions or decoctions at the same time.", "464D0437F48737599B6596FA5A23C66FDD5C7871", 1.5, 0, null],
+	["bronze", "001", "Wild Rose Dethorned", "Defeat all the fallen knights and loot their campsites.", "4DCB1383016849E97DD6E9F378824039E27B5083", 4.4, 0, null],
+	["bronze", "001", "I Wore Ofieri Before It Was Cool", "Collect all available Ofieri armor and horse gear, and at least one Ofieri sword.", "A6E4EEDD4499C9B7CB36514431FF7C26B41A402E", 1, 0, null],
+	["bronze", "001", "Moo-rderer", "Kill 20 cows.", "EBB6BA14D8E19E775E80A2E1FFAB35FE52292294", 1.2, 1, null],
+	["bronze", "001", "Rad Steez, Bro!", "Slide downhill uninterrupted for at least 10 seconds.", "46483FEFD390B312F73FEFFC5347F7BC004FD836", 6.4, 1, null],
+	["bronze", "001", "Killed It", "Win a round of gwent with a total strength of at least 187.", "8AB5A37338A2D229DE4673D3593FD63416F1476D", 3.8, 0, null],
+	["bronze", "002", "The Witcher's Gone South", "Travel to the Duchy of Toussaint.", "4596C73C77E078418E18C00EFA49A1EB1D9E8D0C", 11.9, 0, null],
+	["bronze", "002", "Last Action Hero", "Be decorated with the Order of Vitis Vinifera.", "A03C1169294BF8DF75C24A4DA67C8B94FD08FE2A", 8.1, 0, null],
+	["bronze", "002", "Kling of the Clink", "Serve time in Toussaint.", "3D8692A289307B806BEF7F908DAABCE9816685E1", 1.3, 0, null],
+	["bronze", "002", "A Knight to Remember", "Obtain a flawless victory in all the competitions during the knights' tourney.", "52E17D17EF91FE1DFF2E005104F52099AA128E8A", 6.5, 0, null],
+	["bronze", "002", "Embodiment of the Five Virtues", "Be given Aerondight by the Lady of the Lake.", "9AFEA5442CD3B6E533E79CF16F46DEBCFD4A97E1", 7.8, 0, null],
+	["bronze", "002", "Playing House", "Use all available options for developing Corvo Bianco.", "16BAEB235CBEF334E7E569EA716AB0B7199548DD", 8.2, 0, null],
+	["bronze", "002", "Turned Every Stone", "Find all grandmaster diagrams for each witcher school.", "7430C0AA350081D8125F8536CF5AD56455387C99", 5, 0, null],
+	["bronze", "002", "I Have a Gwent Problem", "Collect all the cards in the Skellige deck.", "C6F10DA859AF3F0D1F68CB3BF10E7CF73003E8E9", 4.3, 0, null],
+	["bronze", "002", "The Grapes of Wrath Stomped", "Help unite the warring vineyards and have a wine named in your honor.", "8F49AB398035CD37DA36EF8A8F5F01AE40EE8C56", 6.4, 1, null],
+	["bronze", "002", "Dressed to Kill", "Unlock the bonus for equipping all the witcher gear elements from one School.", "C2B2FDF973593FB2631F849D65000EA641A89678", 4.7, 0, null],
+	["bronze", "002", "Weapon \"W\"", "Develop a mutation.", "79C655BBDDD491A50260EA2D810446FD9EDD15CC", 9.5, 0, null],
+	["bronze", "002", "Hasta la Vista™", "Kill a frozen opponent with a crossbow bolt.", "1A30712D63DCBB6F2C897A0957EC9AC06364E352", 0.8, 1, null],
+	["bronze", "002", "David and Golyat", "Kill Golyat with a crossbow bolt to his eye.", "96DCCCF30028AEF62DEA89F0F7FCB5F854728CCF", 1.2, 1, null],
+];
 const VORZEIGE_GRUPPEN = { default: "The Witcher 3: Wild Hunt", "001": "Hearts of Stone", "002": "Blood and Wine" };
 
 const SELTENHEIT = { platin: [3, 14], gold: [6, 28], silber: [14, 48], bronze: [30, 90] };
@@ -378,7 +401,7 @@ const mische = (liste) => liste.map((x) => [zufall(), x]).sort((a, b) => a[0] - 
 function listeErfinden(r) {
 	const komplett = r.s === "komplettiert";
 	const anzahl = { bronze: zwischen(20, 34), silber: zwischen(5, 11), gold: zwischen(2, 4) };
-	const liste = [{ stufe: "platin", name: r.platin ?? NAMEN.platin[zwischen(0, NAMEN.platin.length - 1)] }];
+	const liste = [{ stufe: "platin", ...(r.platin ?? { name: NAMEN.platin[zwischen(0, NAMEN.platin.length - 1)] }) }];
 	for (const stufe of ["gold", "silber", "bronze"]) {
 		for (const name of mische(NAMEN[stufe]).slice(0, anzahl[stufe])) liste.push({ stufe, name });
 	}
@@ -413,14 +436,11 @@ function listeErfinden(r) {
 }
 
 function vorzeigeListe() {
-	return Object.entries(VORZEIGE).flatMap(([gruppe, liste]) =>
-		liste.map(([stufe, name, detail, zeichen, selten, tag, versteckt = 0, stand = null], i) => ({
-			stufe, name, detail, selten, versteckt, gruppe,
-			symbol: symbol(zeichen, stufe),
-			am: tag === null ? null : new Date(am(tag, "19:05:00").getTime() + i * 240_000),
-			stand,
-		})),
-	);
+	return VORZEIGE.map(([stufe, gruppe, name, detail, bildname, selten, versteckt, tag], i) => ({
+		stufe, gruppe, name, detail, selten, versteckt,
+		symbol: `${VORZEIGE_SYMBOLE}${bildname}.PNG`,
+		am: tag === null ? null : new Date(am(tag, "19:05:00").getTime() + i * 120_000),
+	}));
 }
 
 // --- Preise ------------------------------------------------------------------
@@ -552,7 +572,7 @@ SPIELE.forEach(([igdbId, slug, titel, datum, cover, hintergrund, kritik, kritikA
 
 		// Besitz: je Release hoechstens eine Disc, Kauf oder PS Plus daneben.
 		if (hatDisc) {
-			const code = ean(id);
+			const code = r.ean ?? ean(id);
 			const gekauft = am(Math.max(1, (r.vor ?? 30) + (r.dauer ?? 0) + 2));
 			rein("physical_copy", { release_id: id, ean: code, condition: ["sehr gut", "gut", "neu"][id % 3], has_manual: r.p === "PS3" ? 1 : 0, purchase_date: iso(gekauft).slice(0, 10), created_at: d1(am(100)) });
 			rein("ean_mapping", { ean: code, release_id: id, source: "scan", created_at: d1(am(100)) });
@@ -563,7 +583,7 @@ SPIELE.forEach(([igdbId, slug, titel, datum, cover, hintergrund, kritik, kritikA
 
 		if (r.s) {
 			const liste = r.liste === "vorzeige" ? vorzeigeListe() : listeErfinden(r);
-			const np = `NPWR${String(90000 + id)}_00`;
+			const np = r.liste === "vorzeige" ? VORZEIGE_NP : `NPWR${String(90000 + id)}_00`;
 			const zaehle = (stufe, nur) => liste.filter((t) => t.stufe === stufe && (!nur || t.am)).length;
 			const summe = (nur) => liste.reduce((p, t) => p + (t.stufe !== "platin" && (!nur || t.am) ? PUNKTE[t.stufe] : 0), 0);
 			const pct = Math.floor((100 * summe(true)) / summe(false));
@@ -599,8 +619,7 @@ SPIELE.forEach(([igdbId, slug, titel, datum, cover, hintergrund, kritik, kritikA
 				rein("trophy", {
 					np_communication_id: np, trophy_id: i, grade: t.stufe, name: t.name, detail: t.detail ?? null, icon_url: t.symbol ?? null,
 					hidden: t.versteckt ?? 0, group_id: t.gruppe, earned: t.am ? 1 : 0, earned_at: t.am ? iso(t.am) : null, earned_rate: t.selten,
-					progress_target: t.stand?.[1] ?? null, progress_value: t.stand?.[0] ?? null,
-					progress_rate: t.stand ? Math.floor((100 * t.stand[0]) / t.stand[1]) : null, synced_at: d1(vorStunden(6)),
+					synced_at: d1(vorStunden(6)),
 				});
 			});
 			if (r.liste === "vorzeige") {
@@ -664,9 +683,6 @@ SPIELE.forEach(([igdbId, slug, titel, datum, cover, hintergrund, kritik, kritikA
 	}
 });
 
-// Ein Code, der zu einem Wunsch gehoert: Der Scanner bietet das Erfassen an.
-rein("ean_mapping", { ean: "4012345678901", release_id: releases.get("dave-the-diver").id, source: "scan", created_at: d1(am(20)) });
-
 // Die Liste ist um einen DLC gewachsen - ein Fall fuer die Pruefliste.
 {
 	const r = releases.get("kingdom-come-deliverance-ii");
@@ -687,10 +703,10 @@ rein("ean_mapping", { ean: "4012345678901", release_id: releases.get("dave-the-d
 	ereignis(am(59, "01:05:00"), "sync", "berechtigung_angelegt", witcher, { field: "source", neu: "kauf", detail: "psn" });
 	ereignis(am(1, "21:52:00"), "nutzer", "bewertung_geaendert", witcher, { field: "rating", alt: null, neu: "10" });
 
-	const alan = x("alan-wake-ii");
-	ereignis(am(9, "21:58:00"), "nutzer", "status_geaendert", alan, { alt: "am_spielen", neu: "komplettiert" });
-	ereignis(am(9, "21:58:00"), "nutzer", "liste_eintrag_erledigt", alan, { field: "todo", alt: "offen", neu: "erledigt", detail: "kopplung" });
-	ereignis(am(9, "21:59:30"), "nutzer", "bewertung_geaendert", alan, { field: "rating", alt: null, neu: "9" });
+	const clair = x("clair-obscur-expedition-33");
+	ereignis(am(9, "21:58:00"), "nutzer", "status_geaendert", clair, { alt: "am_spielen", neu: "komplettiert" });
+	ereignis(am(9, "21:58:00"), "nutzer", "liste_eintrag_erledigt", clair, { field: "todo", alt: "offen", neu: "erledigt", detail: "kopplung" });
+	ereignis(am(9, "21:59:30"), "nutzer", "bewertung_geaendert", clair, { field: "rating", alt: null, neu: "10" });
 	ereignis(am(23, "22:20:00"), "nutzer", "status_geaendert", x("neva"), { alt: "am_spielen", neu: "komplettiert" });
 	ereignis(am(24, "18:00:00"), "nutzer", "liste_eintrag_angelegt", x("yakuza-0"), { field: "todo", neu: "offen", detail: "manuell" });
 	ereignis(am(22, "17:30:00"), "nutzer", "exemplar_angelegt", x("black-myth-wukong"), { detail: "scan" });

@@ -16,8 +16,14 @@
  *   laedt wrangler die `.dev.vars` nicht. Ohne Zugangsdaten fragt der Worker
  *   IGDB und eBay nie an, und ohne gueltigen PSN-Zugang auch Sony nicht.
  *   Das Skript prueft das an `/api/igdb/status`, bevor es ein Bild macht.
- * - **Kein fremder Dienst im Browser** ausser den Covern von IGDB und der
- *   Schrift: Chrome loest andere Namen gar nicht erst auf.
+ * - **Kein fremder Dienst im Browser** ausser den Covern von IGDB, den
+ *   Trophaeensymbolen von PSN und der Schrift: Chrome loest andere Namen gar
+ *   nicht erst auf.
+ *
+ * Headless gibt es keine Kamera. Im Scannerbild liegt deshalb ein echtes
+ * Kamerabild aus der App ueber dem Rahmen (`scripts/demo/scanner-kamera.webp`,
+ * nur das Innere des Rahmens, samt Zielecken und Pillen); alles darum herum
+ * zeichnet die App selbst.
  *
  * Der Fliesstext der App ist `system-ui` - auf einem Android-Geraet Roboto,
  * auf einem Linux-Rechner irgendetwas. Damit die Bilder ueberall gleich
@@ -53,8 +59,35 @@ const ROBOTO_SHA256 = "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277
 const SPIEL = "The Witcher 3: Wild Hunt";
 const PREISSPIEL = "Metaphor: ReFantazio";
 
+/** Was das Kamerabild zeigt: die Huelle des Vorzeigespiels. */
+const SCAN_EAN = "3391891979030";
+const KAMERABILD = join(WURZEL, "scripts/demo/scanner-kamera.webp");
+/** „Letzte Scans" merkt sich die App nur im Browser (`scanverlauf`), also kommt auch das von hier. */
+const LETZTE_SCANS = [
+	["Armored Core VI: Fires of Rubicon", "erfasst"],
+	["Black Myth: Wukong", "erfasst"],
+];
+
 const klick = (auswahl, text = "") =>
 	`(() => { const e = [...document.querySelectorAll(${JSON.stringify(auswahl)})].find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!e) return false; e.click(); return true })()`;
+
+/** Legt das Kamerabild in den Rahmen - erst, wenn die Karte zum Code da ist. */
+const kameraEinsetzen = () =>
+	`(() => {
+		const rahmen = document.querySelector('.scan-kamera');
+		if (!rahmen || !/Disc erfassen/.test(document.body.innerText)) return false;
+		const bild = new Image();
+		bild.src = 'data:image/webp;base64,${readFileSync(KAMERABILD).toString("base64")}';
+		bild.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:9';
+		rahmen.append(bild);
+		return true;
+	})()`;
+
+/** Breite, Hoehe, Skalierung; die Handybilder sind alle 780 x 1688 Pixel gross. */
+const DESKTOP = [1280, 900, 2];
+const HANDY = [390, 844, 2];
+/** Das Kamerabild stammt von einem 360 breiten Geraet - nur dort hat der Rahmen dasselbe Seitenverhaeltnis. */
+const HANDY_SCANNER = [360, 779, 780 / 360];
 
 const bilder = (id) => ({
 	desktop: [
@@ -68,10 +101,8 @@ const bilder = (id) => ({
 		["spieldetail-handy", `/spiel/${id(SPIEL)}`, null],
 		["preisverlauf-handy", `/spiel/${id(PREISSPIEL)}`, null],
 		["wunschliste-handy", "/wunschliste", null],
-		["luecken-handy", "/luecken", null],
-		["preisalarm-handy", "/start", [klick("button.ikone.preisalarm")]],
-		["scanner-handy", "/scannen?ean=4012345678901", null],
 	],
+	scanner: [["scanner-handy", `/scannen?ean=${SCAN_EAN}`, [kameraEinsetzen()]]],
 });
 
 /**
@@ -179,14 +210,14 @@ const laufen = (befehl, argumente, mehr = {}) =>
 	execFileSync(befehl, argumente, { cwd: WURZEL, env: umgebung, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], ...mehr });
 
 /** Asynchron, damit Strg+C waehrend der Aufnahme ankommt. */
-const aufnehmen = (breite, seiten) =>
+const aufnehmen = ([breite, hoehe, skalierung], seiten) =>
 	new Promise((fertig, scheitern) => {
 		const kind = spawn(process.execPath, [join(WURZEL, "scripts/bilder.mjs")], {
 			cwd: WURZEL,
 			stdio: "inherit",
 			env: {
-				...umgebung, CDP_PORT: String(CDP_PORT), BASIS, AUS: ZIEL, SEITEN: JSON.stringify(seiten), BREITEN: JSON.stringify([breite]),
-				SKALIERUNG: "2", FORMAT: "webp", GUETE: "80", OHNE_BREITE: "1", BEREIT, STRENG: "1",
+				...umgebung, CDP_PORT: String(CDP_PORT), BASIS, AUS: ZIEL, SEITEN: JSON.stringify(seiten), BREITEN: JSON.stringify([[breite, hoehe]]),
+				SKALIERUNG: String(skalierung), FORMAT: "webp", GUETE: "80", OHNE_BREITE: "1", BEREIT, STRENG: "1",
 			},
 		});
 		kind.on("error", scheitern);
@@ -221,13 +252,7 @@ async function robotoHolen() {
 	return konfig;
 }
 
-/**
- * Fragt Chrome je Textelement, mit welcher Schrift es gezeichnet hat. Erlaubt
- * sind Saira und Roboto; eine andere nur fuer Zeichen ausserhalb der
- * lateinischen Schrift. Kein Blick auf `document.fonts` - der kennt nur
- * Webschriften.
- */
-async function schriftPruefen(pfade) {
+async function chromeVerbinden() {
 	const seite = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === "page");
 	const ws = new WebSocket(seite.webSocketDebuggerUrl);
 	await new Promise((ja, nein) => ((ws.onopen = ja), (ws.onerror = () => nein(new Error("Chrome nimmt keine Verbindung an.")))));
@@ -243,6 +268,17 @@ async function schriftPruefen(pfade) {
 			offen.set(++nr, (n) => (n.error ? nein(new Error(`${method}: ${n.error.message}`)) : ja(n.result)));
 			ws.send(JSON.stringify({ id: nr, method, params }));
 		});
+	return { rufen, ws };
+}
+
+/**
+ * Fragt Chrome je Textelement, mit welcher Schrift es gezeichnet hat. Erlaubt
+ * sind Saira und Roboto; eine andere nur fuer Zeichen ausserhalb der
+ * lateinischen Schrift. Kein Blick auf `document.fonts` - der kennt nur
+ * Webschriften.
+ */
+async function schriftPruefen(pfade) {
+	const { rufen, ws } = await chromeVerbinden();
 	const summe = {};
 	try {
 		for (const m of ["Page.enable", "DOM.enable", "CSS.enable"]) await rufen(m);
@@ -285,6 +321,30 @@ async function schriftPruefen(pfade) {
 
 // --- Ablauf -----------------------------------------------------------------
 
+const abbruch = (text) => {
+	throw new Error(text);
+};
+
+/**
+ * Vor dem Scannerbild: Die Disc des Vorzeigespiels verschwindet aus der
+ * Demo-D1, sonst meldete der Scanner „Steht schon im Regal" - im Spieldetail
+ * soll sie dagegen stehen. Der Code bleibt bekannt (`ean_mapping`).
+ */
+async function scannerVorbereiten(lokal, spiel) {
+	const release = `(SELECT release_id FROM ean_mapping WHERE ean = '${SCAN_EAN}')`;
+	laufen(WRANGLER, [
+		"d1", "execute", DB, ...lokal, "--command",
+		`DELETE FROM game_event WHERE kind = 'exemplar_angelegt' AND release_id = ${release}; DELETE FROM physical_copy WHERE release_id = ${release};`,
+	]);
+	const scans = LETZTE_SCANS.map(([titel, ergebnis], i) => {
+		const { id, cover_url: bild, platform: plattform } = spiel(titel);
+		return { id: `demo-${i}`, ean: "", zeit: new Date(Date.now() - (i + 1) * 60_000).toISOString(), ergebnis, spielId: id, titel, plattform, bild };
+	});
+	const { rufen, ws } = await chromeVerbinden();
+	await rufen("Runtime.evaluate", { expression: `localStorage.setItem('scanverlauf', ${JSON.stringify(JSON.stringify(scans))})` });
+	ws.close();
+}
+
 async function lauf() {
 	await portFrei(PORT);
 	await portFrei(CDP_PORT);
@@ -301,12 +361,8 @@ async function lauf() {
 	const sql = join(arbeit, "demodaten.sql");
 	writeFileSync(sql, laufen(process.execPath, [join(WURZEL, "scripts/demodaten.mjs")]));
 	laufen(WRANGLER, ["d1", "execute", DB, ...lokal, `--file=${sql}`]);
-	const spiele = JSON.parse(laufen(WRANGLER, ["d1", "execute", DB, ...lokal, "--json", "--command", "SELECT id, title FROM game"]))[0].results;
-	const id = (titel) => {
-		const s = spiele.find((x) => x.title === titel);
-		if (!s) throw new Error(`"${titel}" fehlt im Demo-Bestand.`);
-		return s.id;
-	};
+	const spiele = JSON.parse(laufen(WRANGLER, ["d1", "execute", DB, ...lokal, "--json", "--command", "SELECT g.id, g.title, g.cover_url, r.platform FROM game g JOIN release r ON r.game_id = g.id"]))[0].results;
+	const spiel = (titel) => spiele.find((x) => x.title === titel) ?? abbruch(`"${titel}" fehlt im Demo-Bestand.`);
 
 	console.log("wrangler dev und Chrome starten …");
 	const leer = join(arbeit, "leer.env");
@@ -319,18 +375,25 @@ async function lauf() {
 	const browser = starten("chrome", chrome, [
 		"--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(arbeit, "profil")}`,
 		"--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--disable-background-networking", "--lang=de",
-		"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE images.igdb.com, EXCLUDE fonts.googleapis.com, EXCLUDE fonts.gstatic.com",
+		"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE images.igdb.com, EXCLUDE image.api.playstation.com, EXCLUDE psnobj.prod.dl.playstation.net, EXCLUDE fonts.googleapis.com, EXCLUDE fonts.gstatic.com",
 		"about:blank",
 	], { FONTCONFIG_FILE: fontconfig });
 	await bisErreichbar(browser, `http://127.0.0.1:${CDP_PORT}/json/version`);
 
 	mkdirSync(ZIEL, { recursive: true });
-	const { desktop, handy } = bilder(id);
-	await schriftPruefen([...new Set([...desktop, ...handy].map(([, pfad]) => pfad))]);
-	await aufnehmen([1280, 900], desktop);
-	await aufnehmen([390, 844], handy);
+	const { desktop, handy, scanner } = bilder((titel) => spiel(titel).id);
+	const alle = [...desktop, ...handy, ...scanner];
+	await schriftPruefen([...new Set(alle.map(([, pfad]) => pfad))]);
+	await aufnehmen(DESKTOP, desktop);
+	await aufnehmen(HANDY, handy);
+	await scannerVorbereiten(lokal, spiel);
+	await aufnehmen(HANDY_SCANNER, scanner);
 
-	const groessen = [...desktop, ...handy].map(([name]) => statSync(join(ZIEL, `${name}.webp`)).size);
+	// Ein Bild, das hier nicht mehr steht, soll auch nicht liegen bleiben.
+	for (const datei of readdirSync(ZIEL)) {
+		if (datei.endsWith(".webp") && !alle.some(([name]) => `${name}.webp` === datei)) rmSync(join(ZIEL, datei));
+	}
+	const groessen = alle.map(([name]) => statSync(join(ZIEL, `${name}.webp`)).size);
 	console.log(`${groessen.length} Bilder, zusammen ${Math.round(groessen.reduce((a, b) => a + b, 0) / 1024)} KB.`);
 }
 
