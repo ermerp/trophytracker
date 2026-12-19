@@ -17,7 +17,7 @@ Die vollständige Spezifikation steht in [`docs/spec/`](docs/spec/README.md).
 **Alle Funktionsstufen sind durch; Stufe 21 ist am 08.10.2026 abgenommen.** Der
 Preisalarm (20g) ist seit dem 30.10.2026 dabei. Von den fünf
 finalen Stufen sind Sammlung, Oberfläche und Refactoring abgeschlossen
-(18.12.2026); offen sind Wiederherstellungsprobe und Außendarstellung. Die Einzelheiten stehen in
+(18.12.2026), die Wiederherstellung ist geprobt (19.12.2026); offen ist die Außendarstellung. Die Einzelheiten stehen in
 [Abschnitt 16](docs/spec/16-umsetzung.md), die Fassungsgeschichte in
 [`docs/changelog.md`](docs/changelog.md).
 
@@ -62,13 +62,13 @@ erfasste Discs, nächtliche Läufe seit dem 20.09.2026.
 | Scannen | Kamera (Handy, Webcam), EAN-13/UPC-A/EAN-8, zwei Lesungen zur Bestätigung (UPC-A drei); „Überspringen" speichert nichts | [9](docs/spec/09-barcode.md) |
 | EAN-Auflösung | `ean_mapping` → `market_offer` → **eBay live** → upcitemdb als Rückfall, alles im Moment des Scannens | [9.2](docs/spec/09-barcode.md) |
 | Änderungen | `/aenderungen`: wer wann was geschrieben hat, nach Quelle filterbar, Keyset-Blätterung; im Spieldetail als Block | [8.5](docs/spec/08-5-aenderungsprotokoll.md) |
-| Automatik | Zwei Cron-Fenster à 36 Aufrufe (PSN 03–05 UTC, Wartung 06–08 UTC), je Aufruf **ein** Schritt, Verlauf verdichtet | [10.1](docs/spec/10-1-cron.md) |
+| Automatik | Zwei Cron-Fenster (PSN 00–03 UTC mit 36 Aufrufen, Wartung 03–05 UTC mit 24), je Aufruf **ein** Schritt, Verlauf verdichtet | [10.1](docs/spec/10-1-cron.md) |
 | App | Installierbar (PWA) mit eigenem Pokal-Symbol; offline alle Leseansichten, Balken „Offline" | [13](docs/spec/13-3-gestaltung-und-pwa.md) |
 | Gestaltung | Linie „Vitrine", nur dunkel, alle Werte aus `frontend/src/tokens.css`, Saira, eigener Zeichensatz | [13](docs/spec/13-3-gestaltung-und-pwa.md) |
 | Lesekosten | `test/lesekosten.spec.ts` misst die heißen Abfragen gegen Produktionsgröße, Leseansichten und Schreibschritte | [2](docs/spec/02-stack.md) |
 | Sicherung | Wöchentliche GitHub Action ins private Repo, zwei Formate, Warnung ab acht Tagen Alter | [14.2](docs/spec/14-backup-export.md) |
-| Wiederherstellung | Geprobt am 14.09.2026 – der Dump wird vorher sortiert (`scripts/dump-ordnen.mjs`), sonst scheitert er | [14.3](docs/spec/14-backup-export.md) |
-| Export | CSV je Liste und `backup.json` mit 19 Fachtabellen, beides über den Access Service Token | [14.4](docs/spec/14-backup-export.md) |
+| Wiederherstellung | Geprobt am 14.09. und 19.12.2026 – der Dump wird vorher geordnet (`scripts/dump-ordnen.mjs`), sonst scheitert er | [14.3](docs/spec/14-3-wiederherstellung.md) |
+| Export | CSV je Liste und `backup.json` mit 21 Fachtabellen, beides über den Access Service Token | [14.4](docs/spec/14-backup-export.md) |
 
 ## Architektur in einem Absatz
 
@@ -265,7 +265,8 @@ will, braucht ein eigenes Cloudflare-Konto und ein eigenes NPSSO.
    npx wrangler secret put IGDB_CLIENT_SECRET
    ```
 
-   Lokal gehören dieselben Werte in `.dev.vars` (siehe `.dev.vars.example`).
+   Lokal gehören dieselben Werte in `.dev.vars` (siehe `.dev.vars.example`), für
+   `NPSSO_KEY` genügt ein eigener Schlüssel. Fehlt er, fällt nur PSN aus.
    Fehlen die IGDB-Werte, läuft die Anwendung trotzdem – nur die IGDB-Routen
    antworten mit 503, und die Einstellungen zeigen den Hinweis.
 
@@ -687,7 +688,7 @@ der Vermerk in Schritt 6 scheitert am selben Token, und der Lauf endet rot.
 | Datei | Inhalt |
 |---|---|
 | `backup.sql` | vollständiger D1-Dump, zum Wiedereinspielen |
-| `backup.json` | die 15 Fachtabellen (seit Stufe 16 mit `game_event`) als lesbare Zweitform – ohne `psn_credentials`, `psn_raw_response` und `d1_migrations` |
+| `backup.json` | die 21 Fachtabellen als lesbare Zweitform – ohne `psn_credentials`, `psn_raw_response` und `d1_migrations` |
 
 Zwei Formate mit Absicht: Der Dump ist die technisch exakte Sicherung, das JSON
 bleibt auswertbar, auch wenn es dieses Projekt eines Tages nicht mehr gibt.
@@ -827,112 +828,77 @@ Beziehungen zwischen den Tabellen gehen dabei verloren. Dafür ist der Dump da.
 
 ## Wiederherstellung
 
-**Der Dump lässt sich nicht unverändert einspielen.** Das ist gemessen, nicht
-vermutet: Die Probe am 14.09.2026 scheiterte beim ersten Versuch mit
-`no such table: main.release`.
-
-Grund: `d1 export` schreibt die Tabellen in der Reihenfolge von `sqlite_master`.
-Migration 0003 hat `release` neu aufgebaut, wodurch ihr Eintrag dort ans Ende
-rutschte — im Dump entsteht sie erst in Zeile 1515, während schon in Zeile 467
-`INSERT INTO "physical_copy"` läuft und die Tabelle für die
-Fremdschlüsselprüfung braucht. Neun Tabellen verweisen auf `release`. Der
-Fehler steckte seit Stufe 3 im Backup und wäre ohne die Probe erst im Ernstfall
-aufgefallen.
-
-Deshalb ordnet `scripts/dump-ordnen.mjs` den Dump um: Schema vor Daten,
-Fremdschlüsselprüfung während des Imports aus, danach `PRAGMA foreign_key_check`
-über den fertigen Bestand. Als Skript und nicht als Anleitung — der Ernstfall
-ist der schlechteste Moment, sich eine Reihenfolge zusammenzusuchen.
+**Der Dump lässt sich nicht unverändert einspielen**, ein Skript ordnet ihn vorher. Warum, und was die Proben
+vom 14.09. und 19.12.2026 ergaben, steht in [14.3](docs/spec/14-3-wiederherstellung.md).
 
 ### Ablauf
 
-**1. Dump holen** — beliebiger Commit, Git hat jeden Wochenstand:
+**1. Dump holen** — beliebiger Commit, Git hat jeden Wochenstand. Der Dump trägt die vollständige Sammlung:
+Ordner außerhalb dieses Repositories nehmen.
 
 ```bash
-git clone git@github.com:ermerp/trophytracker-backup.git
+git clone git@github.com:ermerp/trophytracker-backup.git ../trophytracker-backup
 ```
 
-**2. Datenbank anlegen und Dump vorbereiten:**
+**2. Datenbank anlegen und Dump vorbereiten.** Das Skript gibt nur Zahlen aus:
 
 ```bash
 npx wrangler d1 create trophytracker-restore
 node scripts/wiederherstellung-vorbereiten.mjs \
-  ../trophytracker-backup/backup.sql /tmp/restore.sql
+  ../trophytracker-backup/backup.sql ../trophytracker-backup/restore.sql
 ```
 
-Das Skript gibt nur Zahlen aus (Anweisungen, Tabellen, `INSERT`-Zeilen) — ein
-Dump trägt die vollständige Sammlung, und dieses Repository ist öffentlich.
-
-**3. Einspielen:**
+**3. Einspielen.** Das schreibt rund 87 000 Zeilen (19.12.2026), der Free Tier erlaubt 100 000 am Tag (UTC) für
+das ganze Konto: **ein Versuch am Tag.**
 
 ```bash
-npx wrangler d1 execute trophytracker-restore --remote --file=/tmp/restore.sql
+npx wrangler d1 execute trophytracker-restore --remote --file=../trophytracker-backup/restore.sql
 ```
 
-**4. Prüfen — das gehört zum Ablauf, nicht dahinter.** Der Import lief mit
-abgeschalteter Fremdschlüsselprüfung; ob der Bestand stimmt, sagt erst dieser
-Schritt:
+**4. Prüfen — das gehört zum Ablauf, nicht dahinter.** Der Import lief mit abgeschalteter Fremdschlüsselprüfung;
+ob der Bestand stimmt, sagt erst dieser Schritt. `foreign_key_check` muss leer bleiben, und
+`sicherung-pruefen.sh` hält die Zeilen je Tabelle gegen den Dump (braucht `jq`, `CLOUDFLARE_API_TOKEN` und
+`CLOUDFLARE_ACCOUNT_ID`):
 
 ```bash
-npx wrangler d1 execute trophytracker-restore --remote \
-  --command "PRAGMA foreign_key_check"            # muss leer bleiben
-
-for db in trophytracker trophytracker-restore; do
-  echo "== $db"
-  npx wrangler d1 execute "$db" --remote --json --command \
-    "SELECT (SELECT COUNT(*) FROM game) AS game,
-            (SELECT COUNT(*) FROM \"release\") AS release,
-            (SELECT COUNT(*) FROM trophy_progress) AS trophy_progress,
-            (SELECT COUNT(*) FROM play_status) AS play_status,
-            (SELECT COUNT(*) FROM physical_copy) AS physical_copy,
-            (SELECT COUNT(*) FROM digital_entitlement) AS digital_entitlement,
-            (SELECT COUNT(*) FROM plan_entry) AS plan_entry,
-            (SELECT COUNT(*) FROM review_queue) AS review_queue,
-            (SELECT COUNT(*) FROM app_setting) AS app_setting,
-            (SELECT COUNT(*) FROM sqlite_master WHERE type='view') AS views,
-            (SELECT COUNT(*) FROM sqlite_master WHERE type='index') AS indizes"
-done
+npx wrangler d1 execute trophytracker-restore --remote --command "PRAGMA foreign_key_check"
+scripts/sicherung-pruefen.sh ../trophytracker-backup/backup.sql trophytracker-restore
+npx wrangler d1 execute trophytracker-restore --remote --command \
+  "SELECT type, COUNT(*) AS n FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' GROUP BY type"
 ```
 
-**5. Im Ernstfall** die `database_id` in `wrangler.jsonc` auf die neue Datenbank
-umstellen und deployen. **Bei der blossen Probe** stattdessen aufräumen:
+Am 19.12.2026 waren es 31 Tabellen, 7 Views und 40 Indizes.
+
+**5. Im Ernstfall** die `database_id` in `wrangler.jsonc` auf die neue Datenbank umstellen (`database_name` bleibt
+`trophytracker`) und über `main` deployen. Lebt der Worker noch, behält er seine Secrets. **Ist er oder das Konto weg**, fehlen sie alle und
+müssen neu gesetzt werden: `NPSSO_KEY`, `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`, `EBAY_CLIENT_ID`,
+`EBAY_CLIENT_SECRET` (siehe [Einrichtung](#einrichtung-eines-eigenen-kontos)), dazu Access und die GitHub Secrets
+([15.1](docs/spec/15-repository-deployment.md)). Ist der alte `NPSSO_KEY` verloren, genügt ein neuer: danach in
+den Einstellungen ein neues NPSSO eintragen.
+
+**Bei der bloßen Probe** stattdessen aufräumen, auch die Dateien:
 
 ```bash
 npx wrangler d1 delete trophytracker-restore
+rm -rf ../trophytracker-backup
 ```
 
-> ⚠️ Den Namen zweimal lesen. Das ist der einzige Schritt im ganzen Vorgang,
-> bei dem ein Tippfehler tatsächlich Schaden anrichtet.
+> ⚠️ Den Namen zweimal lesen. Ein Tippfehler trifft hier die echte Datenbank.
 
-### Ergebnis der Probe vom 14.09.2026
+## Einen Deploy zurücknehmen
 
-Dump 910.717 Byte, 1.762 `INSERT`-Anweisungen, 17 Tabellen, 3.632 geschriebene
-Zeilen. `PRAGMA foreign_key_check`: **null Verletzungen**.
+Was dabei mit Schema und Daten geschieht, steht in [15.2](docs/spec/15-repository-deployment.md).
 
-| Tabelle | Produktion | Wiederhergestellt |
-|---|---|---|
-| game | 420 | 420 |
-| release | 431 | 431 |
-| trophy_progress | 431 | 431 |
-| play_status | 431 | 431 |
-| physical_copy | 2 | 2 |
-| digital_entitlement | 2 | 2 |
-| plan_entry | 24 | 24 |
-| review_queue | 0 | 0 |
-| ean_mapping, unresolved_scan, market_offer, price_snapshot | 0 | 0 |
-| psn_sync_run | 1 | 1 |
-| psn_raw_response | 5 | 5 |
-| psn_credentials | 1 | 1 |
-| d1_migrations | 9 | 9 |
-| app_setting | 6 | **4** |
-| Views | 7 | 7 |
-| Indizes | 18 | 18 |
+```bash
+npx wrangler versions list                  # die Fassung vor der fehlerhaften suchen
+npx wrangler rollback <version-id>          # Worker und Assets, sofort; das Schema bleibt
+git revert -m 1 <merge-commit>              # sonst kommt die Fassung mit dem nächsten Push zurück
+```
 
-Die Abweichung bei `app_setting` ist erklärt und kein Mangel: Der Dump entstand
-um 09:24:57 UTC, der Backup-Vermerk schrieb `backup_letzter_erfolg_am` und
-`backup_letzter_commit` acht Sekunden später. Genau diese beiden Schlüssel
-fehlen, alle vier Gewichte der damaligen Rangformel sind da (seit Migration
-0013 gelöscht).
+**Migrationsdateien nicht mit zurücknehmen:** Sie sind angewendet. Scheiterte dagegen die Migration selbst, ist von
+ihrer Datei nichts geschehen und der alte Worker läuft weiter – Datei korrigieren und erneut pushen.
+
+## Daten auf einen Zeitpunkt zurückstellen
 
 Zusätzlich bietet Cloudflare `wrangler d1 time-travel` zum Zurückstellen auf
 einen Zeitpunkt. Das hilft gegen Bedienfehler, aber nicht gegen ein verlorenes

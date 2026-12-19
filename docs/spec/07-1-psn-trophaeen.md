@@ -96,6 +96,11 @@ Schlüssel als Cloudflare Secret `NPSSO_KEY`. Damit bleibt die Eingabe über die
 auch vom Handy –, und ein Datenbank-Dump enthält keinen verwertbaren Zugang. Der Sinn der
 ursprünglichen Regel ist erfüllt, ihr Wortlaut nicht.
 
+**Ohne brauchbaren Schlüssel fällt nur PSN aus** (Nachtrag f4b, 19.12.2026): Alle übrigen Routen laufen. Das Eintragen
+eines NPSSO antwortet mit 503 und einem Satz, bevor Sony gefragt wird. Fehlt das Secret, überspringt der Cron das
+PSN-Fenster, die Wartung läuft. Passt der Schlüssel nicht zum gespeicherten Zugang, endet der Sync sofort mit „… lässt sich
+nicht entschlüsseln – bitte das NPSSO neu eintragen"; `gestorben_am` bleibt leer, weil Sony nichts abgelehnt hat.
+
 Der Refresh-Token nimmt denselben Weg, weil er rotiert und damit genau das Problem hat, an dem die
 Secret-Lösung scheitert.
 
