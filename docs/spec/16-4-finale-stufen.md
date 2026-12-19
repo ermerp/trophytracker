@@ -102,17 +102,19 @@ f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 di
 
 #### 5. Außendarstellung auf GitHub
 
-**Begonnen am 19.12.2026.** Die Seite ist eine Visitenkarte (Vorgabe des Nutzers vom 19.12.2026): Wer sie zum ersten Mal sieht, auch ein Arbeitgeber, soll erkennen, **was die Anwendung kann**. Technik steht kurz dahinter, Anleitungen liegen einen Klick entfernt.
+**Gebaut am 19.12.2026.** Die Seite ist eine Visitenkarte (Vorgabe des Nutzers vom 19.12.2026): Wer sie zum ersten Mal sieht, auch ein Arbeitgeber, soll erkennen, **was die Anwendung kann**. Technik steht kurz dahinter, Anleitungen liegen einen Klick entfernt.
 
 | Teil | Inhalt | Stand |
 |---|---|---|
 | f5a | Anleitungen aus der README (978 Zeilen) nach [`docs/anleitung/`](../anleitung/README.md), dazu FAQ und Architektur | gebaut am 19.12.2026 |
-| f5b | Demo-Bestand und ein Skript, das alle Bilder neu erzeugt | offen |
-| f5c | Startseite mit Bildern, höchstens rund 120 Zeilen; der Nutzer sieht den Entwurf auf dem Branch, Merge erst nach seinem Ja | offen |
-| f5d | Beschreibung, Schlagwörter, Vorschaubild, Lizenz MIT; zuletzt eine englische Fassung der Startseite | offen |
+| f5b | Demo-Bestand (`scripts/demodaten.mjs`) und `scripts/demobilder.mjs`, das alle neun Bilder neu erzeugt | gebaut am 19.12.2026 |
+| f5c | [Startseite](../../README.md) mit Bildern, englische Fassung `README.en.md`, Lizenz MIT | gebaut am 19.12.2026, vom Nutzer abgenommen |
+| f5d | vier kleine Korrekturen an der App, die auf den Bildern auffielen: Glocke frei vom Zähler, Karte „Wie ich dastehe" gefüllt (13.2), gewählter Trophäenfilter markiert, ein Anführungszeichen; Beschreibung und Schlagwörter hat der Nutzer eingetragen | gebaut am 19.12.2026 |
+
+**Offen:** ein Vorschaubild für geteilte Links (nur in den Repository-Einstellungen hochzuladen); rund 125 weitere sichtbare Texte mit geradem Schlusszeichen. Löst ein günstigeres Marktangebot den Preisalarm aus, zeigt die Liste trotzdem den Händlerpreis (Vorrang nach [7.3](07-3-ebay.md)) – nur mit erfundenen Daten gesehen, mit der relativen Regel prüfen ([16.2](16-2-preisalarm.md)).
+
+**Bilder:** Desktop und Handy stehen nebeneinander (72 % und 25 %, dann gleich hoch) und tragen einen hellen Rahmen, weil die App im dunklen GitHub sonst verschwimmt. Auswahl vom Nutzer (19.12.2026): Sammlung, Spieldetail, Dashboard, Scanner, Wunschliste, Preisverlauf. Das Kamerabild im Scanner ist ein Ausschnitt aus einem echten Scan des Nutzers; Namen, Texte und Symbole der Trophäen von The Witcher 3 sind die echten Angaben zum Spiel, ohne Spielstand.
 
 **Bildschirmfotos sind eine Datenschutzfrage.** Das Repository ist öffentlich, echte Bilder zeigen die Sammlung des Nutzers. Der Demo-Bestand nimmt deshalb echte Spiele mit ihren IGDB-Covern (Entscheidung des Nutzers vom 19.12.2026; der Hinweis auf das Urheberrecht der Publisher lag vor), aber Besitz, Trophäen, Spielzeit und Preise sind **erfunden**, auch auf dem Dashboard. Cover mit sichtbarem PlayStation-Logo werden nicht gewählt (Abschnitt 13).
-
-**Fertig ist die Stufe, wenn** die Startseite auf Handy und Desktop gut aussieht, alle Links stimmen und kein Bild echte Daten oder PlayStation-Marken zeigt.
 
 **Die Spezifikation ist das Interessanteste am Projekt** – rund 7 200 Zeilen Entscheidungen *mit Begründung*, verworfene Quellen samt Messung, Entwürfe, die an Zahlen gescheitert sind. Sie gehört ins Schaufenster, nicht in den Keller. Dass mit Claude Code gebaut wurde und Spezifikation, Entscheidungen und Abnahme beim Nutzer lagen, steht offen auf der Startseite. Für die KI-Seite bleibt **CLAUDE.md die eine Quelle**; sie wird im README verlinkt, nicht dupliziert – zwei Dateien, die dasselbe sagen wollen, laufen auseinander.

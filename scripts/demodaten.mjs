@@ -129,7 +129,7 @@ const SPIELE = [
 	[6614, "zero-escape-virtue-s-last-reward", "Zero Escape: Virtue's Last Reward", "2012-02-16", "co260l", "ar5wn", 86, 6, 88, 152],
 ];
 
-/** Das letzte Platin steht mit Namen auf dem Dashboard: Name und Symbol sind die echten (PSN). */
+/** Das letzte Platin steht mit Namen auf dem Dashboard: Name und Symbol sind die echten (PSN), ebenso die `anzahl` je Stufe unten. */
 const PLATIN_CLAIR = {
 	name: "The Greatest Expedition in History",
 	symbol: "https://psnobj.prod.dl.playstation.net/psnobj/NPWR39144_00/f54a8fe3-94e5-49de-85fa-12a9a3edd4f0.png",
@@ -156,7 +156,7 @@ const BESTAND = {
 	"hollow-knight-silksong": [{ p: "PS5", s: "durchgespielt", pct: 54, vor: 262, dauer: 70, h: 49, besitz: "kauf", note: 9 }],
 	"ghost-of-yotei": [{ p: "PS5", s: "komplettiert", vor: 345, dauer: 70, h: 62, besitz: "disc", note: 9 }],
 	"kingdom-come-deliverance-ii": [{ p: "PS5", s: "durchgespielt", pct: 61, vor: 455, dauer: 90, h: 88, besitz: "disc", note: 9 }],
-	"clair-obscur-expedition-33": [{ p: "PS5", s: "komplettiert", vor: 9, dauer: 46, h: 74, besitz: "disc", note: 10, platin: PLATIN_CLAIR }],
+	"clair-obscur-expedition-33": [{ p: "PS5", s: "komplettiert", vor: 9, dauer: 46, h: 74, besitz: "disc", note: 10, platin: PLATIN_CLAIR, anzahl: { gold: 2, silber: 5, bronze: 48 } }],
 	"split-fiction": [{ p: "PS5", s: "durchgespielt", pct: 72, vor: 610, dauer: 14, h: 15, besitz: "disc", note: 9 }],
 	"final-fantasy-vii-rebirth": [{ p: "PS5", s: "pausiert", pct: 46, vor: 840, dauer: 90, h: 63, besitz: "disc" }],
 	cocoon: [{ p: "PS5", s: "komplettiert", vor: 1000, dauer: 10, h: 6, besitz: "kauf", note: 8 }],
@@ -400,10 +400,12 @@ const mische = (liste) => liste.map((x) => [zufall(), x]).sort((a, b) => a[0] - 
 /** Eine erfundene Liste: so lange erspielt, bis der gewuenschte Fortschritt erreicht ist. */
 function listeErfinden(r) {
 	const komplett = r.s === "komplettiert";
-	const anzahl = { bronze: zwischen(20, 34), silber: zwischen(5, 11), gold: zwischen(2, 4) };
+	const anzahl = r.anzahl ?? { bronze: zwischen(20, 34), silber: zwischen(5, 11), gold: zwischen(2, 4) };
 	const liste = [{ stufe: "platin", ...(r.platin ?? { name: NAMEN.platin[zwischen(0, NAMEN.platin.length - 1)] }) }];
 	for (const stufe of ["gold", "silber", "bronze"]) {
-		for (const name of mische(NAMEN[stufe]).slice(0, anzahl[stufe])) liste.push({ stufe, name });
+		const namen = mische(NAMEN[stufe]);
+		// Eine echte Anzahl kann groesser sein als der Vorrat an Namen.
+		for (let i = 0; i < anzahl[stufe]; i++) liste.push({ stufe, name: i < namen.length ? namen[i] : `${namen[i % namen.length]} II` });
 	}
 	const ganz = liste.reduce((n, t) => n + (t.stufe === "platin" ? 0 : PUNKTE[t.stufe]), 0);
 	// Bronze faellt frueher als Gold - wie beim Spielen.

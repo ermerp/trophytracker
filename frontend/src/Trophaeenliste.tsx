@@ -124,7 +124,7 @@ export function Trophaeenliste({
                 <button
                   key={f}
                   type="button"
-                  className={`chip ${filter === f ? 'an' : ''}`}
+                  className={`chip ${filter === f ? 'aktiv' : ''}`}
                   onClick={() => setFilter(f)}
                 >
                   {f === 'alle' ? 'Alle' : f === 'offen' ? 'Offen' : 'Erspielt'}{' '}

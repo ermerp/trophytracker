@@ -70,7 +70,9 @@ und 9222 müssen dafür frei sein. Es braucht keine Zugangsdaten, aber Netz für
 Cover, Trophäensymbole und Schrift. Im Scannerbild liegt ein echtes Kamerabild
 (`scripts/demo/scanner-kamera.webp`) im Rahmen, weil Chrome ohne Fenster keine
 Kamera hat; dafür entfernt das Skript zuletzt die Disc des Vorzeigespiels aus
-der Demo-D1. Wer nur durch den Demo-Bestand klicken will, ruft danach `npx wrangler dev --persist-to
+der Demo-D1. Jedes Bild bekommt einen neutralen Rahmen mit durchsichtigem
+Außen; mit `width="72%"` für das Desktop- und `width="25%"` für das Handybild
+stehen beide gleich hoch nebeneinander. Wer nur durch den Demo-Bestand klicken will, ruft danach `npx wrangler dev --persist-to
 .wrangler/demo --env-file /dev/null` auf.
 
 **Scanner lokal testen:** Kamerazugriff braucht einen sicheren Kontext –

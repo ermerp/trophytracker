@@ -25,6 +25,10 @@
  * nur das Innere des Rahmens, samt Zielecken und Pillen); alles darum herum
  * zeichnet die App selbst.
  *
+ * Jedes Bild bekommt zuletzt einen schlichten Rahmen, aussen durchsichtig:
+ * Die App ist fast so dunkel wie GitHub im Dark Mode, ohne ihn verschwimmen
+ * Browser- und Handybild nebeneinander (`rahmen`).
+ *
  * Der Fliesstext der App ist `system-ui` - auf einem Android-Geraet Roboto,
  * auf einem Linux-Rechner irgendetwas. Damit die Bilder ueberall gleich
  * aussehen, holt das Skript Roboto in seinen temporaeren Ordner und gibt
@@ -39,6 +43,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const WURZEL = resolve(import.meta.dirname, "..");
 const DEMO = join(WURZEL, ".wrangler/demo");
@@ -83,17 +88,30 @@ const kameraEinsetzen = () =>
 		return true;
 	})()`;
 
-/** Breite, Hoehe, Skalierung; die Handybilder sind alle 780 x 1688 Pixel gross. */
+/** Breite, Hoehe, Skalierung; ohne Rahmen sind die Handybilder alle 780 x 1688 Pixel gross. */
 const DESKTOP = [1280, 900, 2];
 const HANDY = [390, 844, 2];
 /** Das Kamerabild stammt von einem 360 breiten Geraet - nur dort hat der Rahmen dasselbe Seitenverhaeltnis. */
 const HANDY_SCANNER = [360, 779, 780 / 360];
 
+/**
+ * Die Rahmen in Bildpixeln: `rand` ringsum, `kopf` oben (Leiste des
+ * Browserfensters samt Rand), `rund` die aeussere Ecke. Auf der Startseite
+ * sind die Bilder auf ein Viertel verkleinert, am Handy auf ein Zehntel -
+ * deshalb die Breite. Die Masse gehen auf: Bei `width="72%"` (Desktop) und
+ * `width="25%"` (Handy) sind beide nebeneinander gleich hoch.
+ */
+const RAHMEN_DESKTOP = { rand: 12, kopf: 79, rund: 30 };
+const RAHMEN_HANDY = { rand: 20, kopf: 20, rund: 92 };
+/** Hebt sich von Weiss und von #0d1117 ab, auch als Linie von einem Pixel. */
+const RAHMENFARBE = "#8b93a0";
+const LEISTENFARBE = "#4a515d";
+
 const bilder = (id) => ({
 	desktop: [
 		["dashboard-desktop", "/start", null],
 		["sammlung-desktop", "/sammlung", null],
-		["spieldetail-desktop", `/spiel/${id(SPIEL)}`, [klick(".trophliste .knopfname")]],
+		["spieldetail-desktop", `/spiel/${id(SPIEL)}`, [klick(".trophliste .knopfname"), klick(".trophliste .chip", "Erspielt")]],
 	],
 	handy: [
 		["dashboard-handy", "/start", null],
@@ -209,15 +227,15 @@ function chromePfad() {
 const laufen = (befehl, argumente, mehr = {}) =>
 	execFileSync(befehl, argumente, { cwd: WURZEL, env: umgebung, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], ...mehr });
 
-/** Asynchron, damit Strg+C waehrend der Aufnahme ankommt. */
+/** Nach `arbeit`, verlustfrei - komprimiert wird erst mit dem Rahmen. Asynchron, damit Strg+C waehrend der Aufnahme ankommt. */
 const aufnehmen = ([breite, hoehe, skalierung], seiten) =>
 	new Promise((fertig, scheitern) => {
 		const kind = spawn(process.execPath, [join(WURZEL, "scripts/bilder.mjs")], {
 			cwd: WURZEL,
 			stdio: "inherit",
 			env: {
-				...umgebung, CDP_PORT: String(CDP_PORT), BASIS, AUS: ZIEL, SEITEN: JSON.stringify(seiten), BREITEN: JSON.stringify([[breite, hoehe]]),
-				SKALIERUNG: String(skalierung), FORMAT: "webp", GUETE: "80", OHNE_BREITE: "1", BEREIT, STRENG: "1",
+				...umgebung, CDP_PORT: String(CDP_PORT), BASIS, AUS: arbeit, SEITEN: JSON.stringify(seiten), BREITEN: JSON.stringify([[breite, hoehe]]),
+				SKALIERUNG: String(skalierung), FORMAT: "png", OHNE_BREITE: "1", BEREIT, STRENG: "1",
 			},
 		});
 		kind.on("error", scheitern);
@@ -319,6 +337,46 @@ async function schriftPruefen(pfade) {
 	console.log(`Schrift geprüft, Zeichen je Schrift: ${Object.entries(summe).map(([n, z]) => `${n} ${z}`).join(", ")}.`);
 }
 
+// --- Rahmen -----------------------------------------------------------------
+
+/** Zeichnet den Rahmen um die Rohbilder aus `arbeit` und legt das Ergebnis nach `docs/bilder`. */
+async function rahmen(namen, { rand, kopf, rund }) {
+	const { rufen, ws } = await chromeVerbinden();
+	const auswerten = async (expression) => (await rufen("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
+	try {
+		await rufen("Page.enable");
+		await rufen("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+		for (const name of namen) {
+			const roh = readFileSync(join(arbeit, `${name}.png`));
+			// Breite und Hoehe stehen im PNG-Kopf (IHDR).
+			const [breite, hoehe] = [roh.readUInt32BE(16), roh.readUInt32BE(20)];
+			const [aussen, hoch] = [breite + 2 * rand, hoehe + kopf + rand];
+			const punkte = kopf > rand ? "<i></i><i></i><i></i>" : "";
+			const seite = join(arbeit, "rahmen.html");
+			writeFileSync(
+				seite,
+				`<!doctype html><style>
+				html, body { margin: 0; background: transparent; }
+				div { box-sizing: border-box; position: relative; width: ${aussen}px; height: ${hoch}px; border: ${rand}px solid ${RAHMENFARBE}; border-radius: ${rund}px; background: ${LEISTENFARBE}; overflow: hidden; }
+				img { position: absolute; left: 0; bottom: 0; width: ${breite}px; height: ${hoehe}px; }
+				i { position: absolute; top: ${(kopf - rand - 24) / 2}px; width: 24px; height: 24px; border-radius: 50%; background: ${RAHMENFARBE}; }
+				i:nth-of-type(1) { left: 28px; } i:nth-of-type(2) { left: 68px; } i:nth-of-type(3) { left: 108px; }
+				</style><div>${punkte}<img src="${name}.png"></div>`,
+			);
+			await rufen("Emulation.setDeviceMetricsOverride", { width: aussen, height: hoch, deviceScaleFactor: 1, mobile: false });
+			await rufen("Page.navigate", { url: pathToFileURL(seite).href });
+			const bereit = `(async () => { const b = document.images[0]; if (!b?.src.endsWith('/${name}.png')) return false; await b.decode(); return b.naturalWidth === ${breite} })()`;
+			for (const ende = Date.now() + 10_000; (await auswerten(bereit)) !== true; await warte(100)) {
+				if (Date.now() > ende) throw new Error(`${name}: Der Rahmen wurde nicht fertig.`);
+			}
+			const { data } = await rufen("Page.captureScreenshot", { format: "webp", quality: 80 });
+			writeFileSync(join(ZIEL, `${name}.webp`), Buffer.from(data, "base64"));
+		}
+	} finally {
+		ws.close();
+	}
+}
+
 // --- Ablauf -----------------------------------------------------------------
 
 const abbruch = (text) => {
@@ -388,6 +446,8 @@ async function lauf() {
 	await aufnehmen(HANDY, handy);
 	await scannerVorbereiten(lokal, spiel);
 	await aufnehmen(HANDY_SCANNER, scanner);
+	await rahmen(desktop.map(([name]) => name), RAHMEN_DESKTOP);
+	await rahmen([...handy, ...scanner].map(([name]) => name), RAHMEN_HANDY);
 
 	// Ein Bild, das hier nicht mehr steht, soll auch nicht liegen bleiben.
 	for (const datei of readdirSync(ZIEL)) {

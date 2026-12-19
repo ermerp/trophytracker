@@ -214,7 +214,7 @@ export function useOffenePosten(): OffeneDaten {
 			key: 'unentschieden',
 			inhalt: (
 				<>
-					<strong>{review.unentschieden}</strong> {review.unentschieden === 1 ? 'Spiel steht' : 'Spiele stehen'} auf „unentschieden".{' '}
+					<strong>{review.unentschieden}</strong> {review.unentschieden === 1 ? 'Spiel steht' : 'Spiele stehen'} auf „unentschieden“.{' '}
 					<Link to="/sammlung?playStatus=unentschieden">Ansehen</Link>
 				</>
 			),
