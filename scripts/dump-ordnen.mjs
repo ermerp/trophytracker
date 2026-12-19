@@ -33,6 +33,10 @@
  * Indizes und Views kommen zum Schluss: Sie stehen auf Tabellen, die dann
  * alle existieren, und ein Index ueber leere Tabellen aufzubauen und
  * anschliessend zu fuellen ist langsamer als andersherum.
+ *
+ * Ein DELETE gehoert zu den Daten und behaelt seinen Platz im Dump: `d1 export`
+ * leert `sqlite_sequence`, bevor es sie fuellt. Hinter den Daten leerte es die
+ * gerade eingespielten Zaehler (Wiederherstellungsprobe vom 19.12.2026).
  */
 
 /** Zustand des Tokenizers ausserhalb von Text, Zeilen- und Blockkommentar. */
@@ -102,6 +106,7 @@ function art(anweisung) {
 	if (ohneKommentare.startsWith("PRAGMA")) return "pragma";
 	if (/^CREATE\s+(TABLE|VIRTUAL\s+TABLE)/.test(ohneKommentare)) return "tabelle";
 	if (/^(INSERT|REPLACE)\b/.test(ohneKommentare)) return "daten";
+	if (/^DELETE\b/.test(ohneKommentare)) return "loeschung";
 	return "rest";
 }
 
@@ -114,7 +119,15 @@ function art(anweisung) {
 export function fuerWiederherstellungOrdnen(sql) {
 	const gruppen = { pragma: [], tabelle: [], daten: [], rest: [] };
 	const anweisungen = anweisungenZerlegen(sql);
-	for (const a of anweisungen) gruppen[art(a)].push(a);
+	let loeschungen = 0;
+	for (const a of anweisungen) {
+		const gruppe = art(a);
+		if (gruppe === "loeschung") {
+			// In Dump-Reihenfolge zwischen den INSERTs, aber eigens gezaehlt.
+			loeschungen++;
+			gruppen.daten.push(a);
+		} else gruppen[gruppe].push(a);
+	}
 
 	const geordnet = [
 		"PRAGMA foreign_keys=OFF;",
@@ -130,7 +143,8 @@ export function fuerWiederherstellungOrdnen(sql) {
 			anweisungen: anweisungen.length,
 			pragmas: gruppen.pragma.length,
 			tabellen: gruppen.tabelle.length,
-			datenzeilen: gruppen.daten.length,
+			loeschungen,
+			datenzeilen: gruppen.daten.length - loeschungen,
 			indizesUndViews: gruppen.rest.length,
 		},
 	};

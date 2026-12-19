@@ -146,3 +146,51 @@ describe("fuerWiederherstellungOrdnen mit einer Tabelle, die es heute nicht mehr
 		expect(zahlen).toMatchObject({ tabellen: 2, datenzeilen: 2 });
 	});
 });
+
+/**
+ * `d1 export` leert `sqlite_sequence` und fuellt sie danach. Bis zum 19.12.2026
+ * rutschte das DELETE hinter die Daten, und die wiederhergestellte Datenbank
+ * hatte keine Zaehler mehr (Wiederherstellungsprobe).
+ */
+describe("fuerWiederherstellungOrdnen mit sqlite_sequence", () => {
+	const MIT_SEQUENZ = [
+		"PRAGMA defer_foreign_keys=TRUE;",
+		"CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);",
+		`INSERT INTO "d1_migrations" ("id","name") VALUES(54,'0054_erfunden.sql');`,
+		"DELETE FROM sqlite_sequence;",
+		`INSERT INTO "sqlite_sequence" ("name","seq") VALUES('d1_migrations',54);`,
+		"CREATE TABLE game (id INTEGER PRIMARY KEY, title TEXT);",
+		`INSERT INTO "game" VALUES(1,'Bloodborne');`,
+		"CREATE INDEX idx_game_title ON game(title);",
+	].join("\n");
+	const { sql, zahlen } = fuerWiederherstellungOrdnen(MIT_SEQUENZ) as { sql: string; zahlen: Record<string, number> };
+	const zeilen = sql.trimEnd().split("\n");
+	const stelle = (teil: string) => {
+		const i = zeilen.findIndex((z) => z.includes(teil));
+		expect(i, teil).toBeGreaterThanOrEqual(0);
+		return i;
+	};
+
+	it("leert die Zaehler, bevor sie gefuellt werden", () => {
+		expect(stelle("DELETE FROM sqlite_sequence")).toBeLessThan(stelle('INSERT INTO "sqlite_sequence"'));
+	});
+
+	it("legt jede Tabelle vor DELETE und INSERT an", () => {
+		const letzteTabelle = Math.max(stelle("CREATE TABLE d1_migrations"), stelle("CREATE TABLE game"));
+		expect(letzteTabelle).toBeLessThan(stelle("DELETE FROM sqlite_sequence"));
+		expect(letzteTabelle).toBeLessThan(stelle('INSERT INTO "d1_migrations"'));
+	});
+
+	it("zaehlt das DELETE nicht als Datenzeile, und die Summe geht auf", () => {
+		expect(zahlen).toEqual({
+			anweisungen: 8,
+			pragmas: 1,
+			tabellen: 2,
+			loeschungen: 1,
+			datenzeilen: 3,
+			indizesUndViews: 1,
+		});
+		const { anweisungen, ...gruppen } = zahlen;
+		expect(Object.values(gruppen).reduce((a, b) => a + b, 0)).toBe(anweisungen);
+	});
+});
