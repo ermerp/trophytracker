@@ -840,7 +840,8 @@ Ordner außerhalb dieses Repositories nehmen.
 git clone git@github.com:ermerp/trophytracker-backup.git ../trophytracker-backup
 ```
 
-**2. Datenbank anlegen und Dump vorbereiten.** Das Skript gibt nur Zahlen aus:
+**2. Datenbank anlegen und Dump vorbereiten.** Das Skript gibt nur Zahlen aus und schreibt `restore-1.sql`,
+`restore-2.sql` … – so viele Teile, dass jeder in die Schreibgrenze eines Tages passt:
 
 ```bash
 npx wrangler d1 create trophytracker-restore
@@ -848,16 +849,32 @@ node scripts/wiederherstellung-vorbereiten.mjs \
   ../trophytracker-backup/backup.sql ../trophytracker-backup/restore.sql
 ```
 
-**3. Einspielen.** Das schreibt rund 87 000 Zeilen (19.12.2026), der Free Tier erlaubt 100 000 am Tag (UTC) für
-das ganze Konto: **ein Versuch am Tag.**
+**3. Einspielen, je UTC-Tag ein Teil, in dieser Reihenfolge.** Der Free Tier erlaubt 100 000 geschriebene Zeilen
+am Tag für das ganze Konto:
 
 ```bash
-npx wrangler d1 execute trophytracker-restore --remote --file=../trophytracker-backup/restore.sql
+npx wrangler d1 execute trophytracker-restore --remote --file=../trophytracker-backup/restore-1.sql
+# am nächsten Tag (ab 00:00 UTC), ebenso jeden weiteren Teil:
+npx wrangler d1 execute trophytracker-restore --remote --file=../trophytracker-backup/restore-2.sql
 ```
 
-**4. Prüfen — das gehört zum Ablauf, nicht dahinter.** Der Import lief mit abgeschalteter Fremdschlüsselprüfung;
-ob der Bestand stimmt, sagt erst dieser Schritt. `foreign_key_check` muss leer bleiben, und
-`sicherung-pruefen.sh` hält die Zeilen je Tabelle gegen den Dump (braucht `jq`, `CLOUDFLARE_API_TOKEN` und
+Teil 1 trägt jede deiner Entscheidungen. **Soll die Anwendung schon danach wieder laufen**, zuerst Schritt 5
+ausführen, aber vorher die Actions abschalten: Die Preisläufe rechneten sonst ohne Vorgeschichte, und die Sicherung
+legte einen unvollständigen Dump ab.
+
+```bash
+gh workflow disable markt.yml && gh workflow disable store.yml && gh workflow disable backup.yml
+# nach dem letzten Teil wieder einschalten:
+gh workflow enable markt.yml && gh workflow enable store.yml && gh workflow enable backup.yml
+```
+
+Bis zum letzten Teil fehlen Einzeltrophäen und Preisverlauf in der Anzeige. Solange keine Releases löschen, umziehen
+oder zusammenführen und kein Angebot verwerfen.
+
+**4. Nach dem letzten Teil prüfen — das gehört zum Ablauf, nicht dahinter.** Ob der Bestand stimmt, sagt erst
+dieser Schritt. `foreign_key_check` muss leer bleiben, und
+`sicherung-pruefen.sh` hält die Zeilen je Tabelle gegen den Dump; lief die Anwendung schon, weicht ab, was sie
+seither schrieb (braucht `jq`, `CLOUDFLARE_API_TOKEN` und
 `CLOUDFLARE_ACCOUNT_ID`):
 
 ```bash
