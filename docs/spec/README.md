@@ -65,7 +65,8 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 13 | [13-2-trophaeen-und-dashboard.md](13-2-trophaeen-und-dashboard.md) | Darstellungsregeln: Trophäenliste, Dashboard am Desktop |
 | 13 | [13-3-gestaltung-und-pwa.md](13-3-gestaltung-und-pwa.md) | Gestaltung, Tokens, PWA, App-Symbol |
 | 13 | [13-3-bedienung.md](13-3-bedienung.md) | Bedienung: Suche, Filterzeile, Kacheln, sichere Bereiche |
-| 14 | [14-backup-export.md](14-backup-export.md) | Sicherung, Wiederherstellung, CSV-Export |
+| 14 | [14-backup-export.md](14-backup-export.md) | Sicherung, CSV-Export |
+| 14.3 | [14-3-wiederherstellung.md](14-3-wiederherstellung.md) | Wiederherstellung: Ablauf, Probe vom 19.12.2026, Tagesgrenze, Zugangsdaten |
 | 15 | [15-repository-deployment.md](15-repository-deployment.md) | zwei Repositories, Deployment, Zugriffsschutz |
 | 15 | [15-4-kosten-und-teilen.md](15-4-kosten-und-teilen.md) | Kostenmodell, Schutz vor ungewollten Kosten, was das Teilen wert ist |
 | 16 | [16-umsetzung.md](16-umsetzung.md) | Übersicht Umsetzungsreihenfolge |

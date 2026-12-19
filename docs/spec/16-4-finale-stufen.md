@@ -90,13 +90,15 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 #### 4. Wiederherstellungsprobe
 
-Die letzte war am **14.09.2026** und hat einen echten Fehler gefunden (14.3). Seitdem ist die Datenbank von 1,79 auf **8,47 MB** gewachsen, der Dump auf 12,6 MB, und es sind 41 Migrationen dazugekommen (Stand 0053 am 18.12.2026, seitdem 0054; die Größen sind vom 02.10. und werden zur Probe neu gemessen; der Dump des Deploys vom 18.12. hatte 18,5 MB und 39 965 INSERT-Zeilen). Eine Sicherung, die nie gegen den gewachsenen Bestand geprobt wurde, ist nur scheinbar eine Sicherung – und sie ist das Einzige zwischen dem Nutzer und dem Verlust seiner Bewertungen: Die Trophäen kämen aus PSN zurück, seine Entscheidungen nicht (Risikotabelle, Abschnitt 17).
+**Durchgeführt am 19.12.2026**, Ergebnis in [14.3](14-3-wiederherstellung.md): Dump mit 18,5 MB und 40 170 `INSERT`-Anweisungen eingespielt, keine Abweichung. Alle Wegwerf-Datenbanken und der Wegwerf-Worker sind gelöscht. Die drei Fragen vom 18.12.2026:
 
-**Dazu drei Fragen** (Entscheidung des Nutzers vom 18.12.2026, Anstoß der fremden KI), alle offen:
+1. **Zugangsdaten nach einer Wiederherstellung:** mit demselben Schlüssel lesbar, mit einem anderen heilt ein neues NPSSO ([14.3](14-3-wiederherstellung.md)).
+2. **Abbruch mitten in den Migrationen:** je Datei ganz oder gar nicht, ein zweiter Deploy setzt richtig auf ([15.2](15-repository-deployment.md)).
+3. **Deploy zurücknehmen:** `wrangler rollback`, dann `git revert` – geprobt und aufgeschrieben ([15.2](15-repository-deployment.md)).
 
-1. **Zugangsdaten nach einer Wiederherstellung:** Sind NPSSO und Token mit demselben `NPSSO_KEY` wieder lesbar, und was sagt die Anwendung, wenn der Schlüssel fehlt oder ein anderer ist?
-2. **Abbruch mitten in den Migrationen:** In welchem Zustand bleiben Schema und `d1_migrations`, und setzt ein zweiter Deploy richtig auf?
-3. **Fehlgeschlagenen Deploy zurücknehmen:** Welcher Weg führt zur alten Fassung, wenn das Schema schon neu ist – und ist er aufgeschrieben und geprobt?
+**Gebaut:** f4a – `DELETE` bleibt beim Ordnen des Dumps an seinem Platz ([14.3](14-3-wiederherstellung.md)); f4b – ohne `NPSSO_KEY` fällt nur PSN aus, vorher antwortete jede API-Route mit 500 ([7.1](07-1-psn-trophaeen.md)).
+
+**Offen:** Um den 08.01.2027 passt der Dump nicht mehr an einem Tag in die Schreibgrenze ([14.3](14-3-wiederherstellung.md)) – Entscheidung des Nutzers.
 
 #### 5. Außendarstellung auf GitHub
 

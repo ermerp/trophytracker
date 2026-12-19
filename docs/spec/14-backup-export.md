@@ -26,7 +26,7 @@ Beides liegt beim selben Anbieter wie die Datenbank. Gegen einen Bedienfehler hi
 
 Kostenlos, versioniert, unabhängig vom Cloudflare-Konto. Git liefert die Historie mit, du kannst also auf jeden beliebigen Wochenstand zurück.
 
-Zwei Formate mit Absicht: Der SQL-Dump ist die technisch exakte Sicherung zum Wiedereinspielen (`wrangler d1 execute --file=backup.sql`). Die JSON-Fassung bleibt lesbar und auswertbar, auch wenn es das Projekt eines Tages nicht mehr gibt – bei einer privaten Sammlung mit jahrelanger Historie ist das der eigentliche Wert.
+Zwei Formate mit Absicht: Der SQL-Dump ist die technisch exakte Sicherung zum Wiedereinspielen (erst geordnet, [14.3](14-3-wiederherstellung.md)). Die JSON-Fassung bleibt lesbar und auswertbar, auch wenn es das Projekt eines Tages nicht mehr gibt – bei einer privaten Sammlung mit jahrelanger Historie ist das der eigentliche Wert.
 
 **Umfang von `backup.json`:** `{ exportiertAm, schemaVersion, tabellen }` mit den **21 Fachtabellen** `game`, `release`, `physical_copy`, `digital_entitlement`, `trophy_progress`, `play_status`, `plan_entry`, `review_queue`, `ean_mapping`, `market_offer`, `psn_purchase_hidden` (Stufe 18t-b – ausgeblendete Käufe, eine Entscheidung des Nutzers; die Marke übernommener Käufe in `psn_purchase_open` geht mit ihrer Tabelle verloren, 7.7), `market_offer_verworfen` (Stufe 20h – eine Entscheidung des Nutzers, die kein Sync zurückbringt, dasselbe Kriterium wie bei `game_event`), `price_snapshot`, `preis_alarm` (Stufe 20g – wer quittiert hat, bringt kein Sync zurück), `app_setting`, `psn_sync_run`, `game_event` (8.5 – Entscheidungen des Nutzers, die kein Sync zurückbringt), `psn_played_title`, `psn_zugang` (nur Zeitpunkte, kein Token – die Zeitreihe ist nach einem Verlust nicht wiederherstellbar) sowie `trophy` und `trophy_group` (seit Stufe 19b: Fremddaten, aber nicht billig wiederzubeschaffen – eine Wiederherstellung kostete 862 PSN-Anfragen, eine Erstbefüllung 940; der Dump wächst dadurch um rund 3–4 MB je Woche). **Sieben Tabellen stehen ausdrücklich in `NICHT_EXPORTIERT`:** `psn_credentials` (Chiffrate und IVs), `psn_raw_response` (Rohdaten, gross, im SQL-Dump ohnehin enthalten), `d1_migrations` (Wranglers Buchführung), `igdb_candidate`, die drei `wishlist_import*` und seit Stufe 18t `psn_purchase_open` (jederzeit neu erzeugbar; verloren ginge nur, seit wann ein Kauf offen steht). `schemaVersion` ist der Name der höchsten angewendeten Migration. Die Liste steht als `EXPORT_TABELLEN` in `src/db/export-tabellen.ts` – Route und Skript lesen dieselbe; ein Test hält fest, dass **jede** Tabelle der Datenbank entweder exportiert oder ausdrücklich ausgenommen ist – eine Tabelle aus einer künftigen Migration kann so nicht stillschweigend ungesichert mitfahren.
 
@@ -38,30 +38,7 @@ Das Datum der letzten erfolgreichen Sicherung steht in den Einstellungen; das Da
 
 ### 14.3 Wiederherstellung
 
-**Der Dump lässt sich nicht unverändert einspielen.** Das ist das Ergebnis der Probe vom 14.09.2026 und der Grund, warum dieser Abschnitt länger ist als der eine Befehl, der hier früher stand.
-
-**Der Befund.** `wrangler d1 execute --file=backup.sql` gegen eine frische Datenbank scheitert mit
-
-```
-no such table: main.release
-```
-
-`d1 export` schreibt die Tabellen in der Reihenfolge von `sqlite_master`. Migration 0003 hat `release` neu aufgebaut – `release_neu` anlegen, alte Tabelle droppen, umbenennen –, wodurch ihr Eintrag dort ans Ende rutschte. Im Dump entsteht `release` deshalb erst in Zeile 1515, während schon in Zeile 467 `INSERT INTO "physical_copy"` läuft und die Tabelle für die Fremdschlüsselprüfung braucht. **Neun Tabellen verweisen auf `release`.**
-
-Der Fehler steckte seit Stufe 3 im Backup und wäre ohne die Probe erst im Ernstfall aufgefallen. Jeder künftige Tabellen-Neuaufbau erzeugt ihn erneut – der Neuaufbau ist SQLites Standardweg für Constraint-Änderungen (siehe die Regel zu Views in `CLAUDE.md`).
-
-**Die Lösung** steht als `scripts/dump-ordnen.mjs` im Repository, nicht als Anleitung: Der Ernstfall ist der schlechteste Moment, sich eine Reihenfolge zusammenzusuchen. Zwei Teile:
-
-1. **Schema vor Daten.** Alle `CREATE TABLE` zuerst. Ein Fremdschlüssel auf eine noch nicht existierende Tabelle ist beim Anlegen erlaubt; SQLite löst ihn erst beim Zugriff auf.
-2. **Fremdschlüsselprüfung während des Imports aus**, danach `PRAGMA foreign_key_check` über den fertigen Bestand. Die `INSERT`-Anweisungen bleiben in Dump-Reihenfolge, also Kinder vor Eltern. Sie topologisch zu sortieren wäre die Alternative – sie müsste aber bei jedem Schemawandel nachgezogen werden, und geprüft würde am Ende dasselbe. Der Nachlauf prüft es in einem Schritt und über *alle* Beziehungen.
-
-Indizes und Views kommen zum Schluss: Sie stehen auf Tabellen, die dann existieren, und ein Index über leere Tabellen aufzubauen und anschliessend zu füllen ist der langsamere Weg.
-
-Der vollständige Ablauf mit Befehlen steht in der README. Er endet nicht beim Einspielen, sondern beim Vergleich: Zeilenzahlen aller Tabellen gegen die Produktion, `foreign_key_check` ohne Treffer, Views und Indizes vollzählig.
-
-**Probe durchgeführt am 14.09.2026.** Dump 910.717 Byte, 1.762 `INSERT`-Anweisungen, 17 Tabellen, 3.632 geschriebene Zeilen. Alle 17 Tabellen, 7 Views und 18 Indizes stimmen mit der Produktion überein; `PRAGMA foreign_key_check` meldet null Verletzungen. Einzige Abweichung: `app_setting` 6 gegen 4 – der Dump entstand um 09:24:57, der Backup-Vermerk schrieb `backup_letzter_erfolg_am` und `backup_letzter_commit` acht Sekunden später. Die Tabelle steht in der README.
-
-`scripts/dump-ordnen.mjs` ist durch `test/dump-ordnen.spec.ts` abgedeckt – einschliesslich der Fälle, an denen eine naive Zerlegung scheitert: Semikolon im Spieltitel, maskiertes Hochkomma (`'Assassin''s Creed'`), Semikolon im Kommentar.
+Steht in [14-3-wiederherstellung.md](14-3-wiederherstellung.md): warum der Dump erst geordnet werden muss, die Probe vom 19.12.2026, die Tagesgrenze und die Zugangsdaten.
 
 ### 14.4 CSV-Export
 
