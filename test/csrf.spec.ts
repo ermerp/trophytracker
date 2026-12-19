@@ -61,6 +61,14 @@ describe("Anfragen fremder Seiten", () => {
 		expect(await anzahl("physical_copy")).toBe(0);
 	});
 
+	// Ein Link mit `ping` schickt beim Anklicken einen POST dieses Typs; hono
+	// liess ihn bis 4.13.15 durch (GHSA-46wx-v44x-9hh2).
+	it("weist den Ping eines fremden Links ab, ohne einen Lauf anzulegen", async () => {
+		const kopf = { origin: FREMD, "sec-fetch-site": "cross-site", "content-type": "text/ping" };
+		expect((await rufe("POST", "/api/sync", kopf, "PING")).status).toBe(403);
+		expect(await anzahl("psn_sync_run")).toBe(0);
+	});
+
 	it("laesst ein GET durch", async () => {
 		expect((await rufe("GET", "/api/health", { origin: FREMD })).status).toBe(200);
 	});

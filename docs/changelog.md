@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 297 | 19.12.2026 | **Pakete aktualisiert** – hono 4.13.27 schließt eine Lücke im Schutz vor fremden Seiten (Ping eines Links, mit Test), dazu react-router, vite und vitest; `wrangler` und `workerd` bleiben vorerst, weil ihr neues SQLite andere Indizes wählt | [16.4](spec/16-4-offen-dezember.md) |
 | 296 | 19.12.2026 | **Finale Stufe 5, f5b bis f5d: Startseite auf GitHub** – README als Schaufenster mit neun Bildern aus einem Demo-Bestand, englische Fassung, Lizenz MIT; dazu Glocke, Karte „Wie ich dastehe" und markierter Trophäenfilter | [16.4](spec/16-4-finale-stufen.md), [13.2](spec/13-2-trophaeen-und-dashboard.md) |
 | 295 | 19.12.2026 | **Finale Stufe 5 begonnen, f5a: Anleitungen aus der README nach `docs/anleitung/`** – neun Dateien samt FAQ und Architektur; veraltete Angaben berichtigt (60 statt 72 Cron-Aufrufe, vier Service Tokens, Migrationen) | [16.4](spec/16-4-finale-stufen.md), [15.5](spec/15-4-kosten-und-teilen.md) |
 | 294 | 19.12.2026 | **Nachtrag f4c: Wiederherstellung in Tagesteilen** – `wiederherstellung-vorbereiten.mjs` schreibt so viele Dateien, dass jede unter 85 000 geschriebenen Zeilen bleibt (am 19.12.: 33 086 und 54 107); Teil 1 trägt jede Entscheidung des Nutzers | [14.3](spec/14-3-wiederherstellung.md), [16.4](spec/16-4-finale-stufen.md) |

@@ -159,20 +159,22 @@ gerade gilt.
 
 #### Offen, ausdrücklich
 
-- **Die relative Regel** („20 % unter dem 30-Tage-Median") ist **nicht entschieden** und bleibt ein
-  möglicher Nachtrag. Der Median über `price_snapshot` ist **nicht** der Median des Preises –
-  geschrieben wird nur bei Änderung, Tage mit Bewegung wiegen schwerer. **Gemessen am 06.11.2026** auf
-  den 125 Reihen der offenen Absichten (897 Punkte, im Median 5 je Reihe, erste Punkte 03.–24.10.),
-  zeitgewichtet als Treppe gegen den einfachen Median der Punkte:
+- **Die relative Regel** wird gebaut (Entscheidung des Nutzers vom 19.12.2026); **Schwelle und
+  Mindestersparnis sind noch offen**. Der Median ist der zeitgewichtete der letzten 30 Tage (Treppe):
+  Geschrieben wird nur bei Änderung, der einfache Median der Punkte wiegt Tage mit Bewegung schwerer
+  und fände bei 20 % nur 136 statt 165 Auslöser. **Gemessen am 19.12.2026**, lesend, auf 399 Reihen im Alarmkanal der 315
+  Releases mit offener Absicht und Preisreihe; gezählt ist nur, was das Allzeittief nicht meldet und
+  dessen voriger Preis noch über der Schwelle lag:
 
-  | Mindestalter der Reihe | Auslöser bei 20 %: Treppe / einfach | Nächte | höchstens je Nacht |
-  |---|---|---|---|
-  | 14 Tage | 52 / 54 | 16 | 13 |
-  | 21 Tage | 34 / 34 | 9 | 13 |
-  | 30 Tage | 14 / 16 | 3 | 12 |
+  | Schwelle, Ersparnis gegen den Median | Auslöser 04.11.–18.12. | gerechnet je Tag, wenn alle Reihen 30 Tage alt sind |
+  |---|---|---|
+  | 20 %, ohne | 68 | 6,2 |
+  | 20 %, ab 5 € | 31 | 2,8 |
+  | 25 %, ohne | 44 | 4,0 |
+  | 25 %, ab 5 € | 27 | 2,5 |
+  | 30 %, ab 5 € | 24 | 2,2 |
+  | zum Vergleich: Allzeittief | 17 | 1,6 |
 
-  **Die befürchtete Verzerrung ist auf diesem Stand klein**, die Treppe wäre kaum nötig. Rund ein
-  Drittel der Auslöser sagt nichts Neues (auch ein Tief von mindestens 10 %), und der Store trägt die
-  Spitze: 12 Auslöser in **einer** Nacht, ein Sale. Volle 30 Tage hat die Reihe erst seit dem 03.11.,
-  belastbar ist das noch nicht. **Neu messen, wenn die Reihen zwei volle Fenster haben (ab Anfang
-  Dezember 2026), dann entscheiden.** Das Mess-Skript liest Preisreihen und bleibt im Scratchpad.
+  Heute sind 102 der 399 Reihen scharf, bis zum 31.12. werden es 307 (Wunschlisten-Import vom 27.11.).
+  Die Spalte rechts ist eine Hochrechnung über Reihentage, keine Messung. Eine Messung vom 06.11. fand
+  12 Auslöser in einer Nacht (ein Store-Sale, Mindestalter 30 Tage); hier sind es höchstens 4 am Tag.
