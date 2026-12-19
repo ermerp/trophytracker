@@ -96,7 +96,7 @@ export function anweisungenZerlegen(sql) {
 }
 
 /** Erstes Schluesselwort einer Anweisung, ohne fuehrende Kommentare. */
-function art(anweisung) {
+export function art(anweisung) {
 	const ohneKommentare = anweisung
 		.replace(/\/\*[\s\S]*?\*\//g, " ")
 		.replace(/--[^\n]*/g, " ")
