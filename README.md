@@ -4,14 +4,16 @@
 
 <h1 align="center">Trophytracker</h1>
 
+<p align="center"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   Die eigene PlayStation-Sammlung an einem Ort: Spiele, Trophäen, Wunschliste und Preise.<br>
   Für PS3, PS4, PS5 und PS Vita, am Handy und im Browser.
 </p>
 
 <p align="center">
-  <img src="docs/bilder/sammlung-desktop.webp" width="74%" alt="Sammlung im Browser: Cover mit Plattform, Trophäenfortschritt und Status">
-  <img src="docs/bilder/sammlung-handy.webp" width="24%" alt="Dieselbe Sammlung auf dem Handy">
+  <img src="docs/bilder/sammlung-desktop.webp" width="72%" alt="Sammlung im Browser: Cover mit Plattform, Trophäenfortschritt und Status">
+  <img src="docs/bilder/sammlung-handy.webp" width="25%" alt="Dieselbe Sammlung auf dem Handy">
 </p>
 
 Welche Spiele stehen im Regal, welche habe ich nur digital, was fehlt noch zum Platin, und was kostet die Disc gerade gebraucht? Trophytracker beantwortet das in einer App. Die Trophäen kommen automatisch aus dem PlayStation Network, Discs erfasst die Kamera, und Preise werden täglich abgerufen.
@@ -23,8 +25,8 @@ Welche Spiele stehen im Regal, welche habe ich nur digital, was fehlt noch zum P
 Besitz als Disc oder Download, Fortschritt, Spielzeit, eigene Bewertung und die vollständige Trophäenliste mit Seltenheit. Versteckte Trophäen bleiben verdeckt, bis man sie aufdeckt.
 
 <p align="center">
-  <img src="docs/bilder/spieldetail-desktop.webp" width="74%" alt="Spieldetail von The Witcher 3 im Browser mit Trophäenliste und Verlauf">
-  <img src="docs/bilder/spieldetail-handy.webp" width="24%" alt="Dasselbe Spieldetail auf dem Handy">
+  <img src="docs/bilder/spieldetail-desktop.webp" width="72%" alt="Spieldetail von The Witcher 3 im Browser mit Trophäenliste und Verlauf">
+  <img src="docs/bilder/spieldetail-handy.webp" width="25%" alt="Dasselbe Spieldetail auf dem Handy">
 </p>
 
 ### Alles auf einen Blick
@@ -32,8 +34,8 @@ Besitz als Disc oder Download, Fortschritt, Spielzeit, eigene Bewertung und die 
 Trophäen-Level, Bestand je Plattform, letztes Platin, Trophäen je Jahr und was sich zuletzt getan hat. Nachts gleicht die App den Stand selbst mit dem PlayStation Network ab.
 
 <p align="center">
-  <img src="docs/bilder/dashboard-desktop.webp" width="74%" alt="Dashboard im Browser mit Level, Plattformen, Status und Neuigkeiten">
-  <img src="docs/bilder/dashboard-handy.webp" width="24%" alt="Dasselbe Dashboard auf dem Handy">
+  <img src="docs/bilder/dashboard-desktop.webp" width="72%" alt="Dashboard im Browser mit Level, Plattformen, Status und Neuigkeiten">
+  <img src="docs/bilder/dashboard-handy.webp" width="25%" alt="Dasselbe Dashboard auf dem Handy">
 </p>
 
 ### Scannen, wünschen, Preise verfolgen

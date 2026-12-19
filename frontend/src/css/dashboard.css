@@ -48,13 +48,16 @@
   color: var(--text-leise);
 }
 
-/* Die Marke sitzt auf dem Zeichen, nicht daneben: 44 px sind der Knopf, das
-   Zeichen darin ist 22 px – rechts oben bleibt genug Platz. */
+/* Zähler und Punkt sitzen im freien Rand des Knopfs, nicht auf dem Zeichen:
+   Der Knopf misst 44 px, die Glocke darin nur rund 16 – rechts bleiben 14 px.
+   Bis f5d lag der Zähler auf ihrer rechten und der Punkt auf ihrer linken
+   Schulter, und mit beiden war sie nicht mehr zu erkennen. */
 .punktzahl {
+  box-sizing: border-box;
   position: absolute;
-  top: 5px;
-  right: 4px;
-  min-width: 15px;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
   height: 15px;
   padding: 0 3px;
   border-radius: var(--r-rund);
@@ -79,17 +82,16 @@
   background: var(--preisalarm);
 }
 
-/* „Da ist noch mehr" – ohne eine zweite Zahl aufzumachen. Der Rand in der
-   Grundfarbe trennt ihn von der roten Glocke darunter. */
+/* „Da ist noch mehr" – ohne eine zweite Zahl aufzumachen. Er steht unter dem
+   Zähler, weil er für die Stufe darunter steht. */
 .nebenpunkt {
   position: absolute;
-  top: 9px;
-  left: 9px;
-  width: 9px;
-  height: 9px;
+  top: 21px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--warnung);
-  border: 2px solid var(--grund);
 }
 
 .nebenpunkt.kenntnis {
@@ -783,6 +785,41 @@ a.kasten:hover {
 
   .dzuletzt .deckel {
     width: 64px !important;
+  }
+
+  /* „Wie ich dastehe" ist so hoch wie die Nachbarn und füllt das auch (Stufe
+     f5d; vorher war das untere Drittel leer): Die Legende verteilt sich über
+     die Höhe, der Kreis wächst, soweit die Breite es hergibt. 156 px sind so
+     hoch wie die Legende mit sieben Zuständen – mehr zöge die Reihe auf. */
+  .b-dastehen {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dastehen {
+    flex-grow: 1;
+    justify-content: space-evenly;
+  }
+
+  .dastehen .kreis {
+    flex: 0 1 156px;
+    min-width: 116px;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .dastehen .kreis svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .dastehen .kreismitte .zahl {
+    font-size: 1.6rem;
+  }
+
+  .dastehen .legende {
+    align-self: stretch;
+    justify-content: space-evenly;
   }
 }
 

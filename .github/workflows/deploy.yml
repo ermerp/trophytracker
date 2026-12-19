@@ -11,6 +11,8 @@ on:
     paths-ignore:
       - "docs/**"
       - "README.md"
+      - "README.en.md"
+      - "LICENSE"
       - "CLAUDE.md"
       - ".claude/**"
   pull_request:
