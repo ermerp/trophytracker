@@ -1,0 +1,348 @@
+/**
+ * Alle Bilder der GitHub-Startseite neu erzeugen (Stufe f5b):
+ *
+ *   node scripts/demobilder.mjs
+ *
+ * Baut das Frontend, legt eine frische D1 in `.wrangler/demo` an, fuellt sie
+ * mit dem erfundenen Bestand aus `scripts/demodaten.mjs`, startet
+ * `wrangler dev` und Chrome und laesst `scripts/bilder.mjs` nach
+ * `docs/bilder/` fotografieren. Beide Prozesse enden mit dem Skript, auch bei
+ * einem Fehler oder Strg+C. Die gewohnte lokale D1 in `.wrangler/state`
+ * bleibt unberuehrt.
+ *
+ * Dieses Repository ist oeffentlich, deshalb haelt das Skript zwei Grenzen:
+ *
+ * - **Keine Geheimnisse.** `--env-file` zeigt auf eine leere Datei; damit
+ *   laedt wrangler die `.dev.vars` nicht. Ohne Zugangsdaten fragt der Worker
+ *   IGDB und eBay nie an, und ohne gueltigen PSN-Zugang auch Sony nicht.
+ *   Das Skript prueft das an `/api/igdb/status`, bevor es ein Bild macht.
+ * - **Kein fremder Dienst im Browser** ausser den Covern von IGDB und der
+ *   Schrift: Chrome loest andere Namen gar nicht erst auf.
+ *
+ * Der Fliesstext der App ist `system-ui` - auf einem Android-Geraet Roboto,
+ * auf einem Linux-Rechner irgendetwas. Damit die Bilder ueberall gleich
+ * aussehen, holt das Skript Roboto in seinen temporaeren Ordner und gibt
+ * Chrome eine eigene fontconfig; installiert wird nichts. Ob Chrome sie
+ * wirklich benutzt, wird auf jeder Seite nachgesehen (`schriftPruefen`).
+ *
+ * Chrome kommt aus dem Playwright-Cache, oder aus `CHROME=/pfad/chrome`.
+ * Nur unter Linux (fontconfig, Prozessgruppen).
+ */
+import { createHash } from "node:crypto";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const WURZEL = resolve(import.meta.dirname, "..");
+const DEMO = join(WURZEL, ".wrangler/demo");
+const ZIEL = join(WURZEL, "docs/bilder");
+const WRANGLER = join(WURZEL, "node_modules/.bin/wrangler");
+const DB = "trophytracker";
+const PORT = 8787;
+const CDP_PORT = 9222;
+const BASIS = `http://localhost:${PORT}`;
+
+/** Feste Fassung aus dem Google-Fonts-Bestand: variabel, alle Staerken in einer Datei. */
+const ROBOTO_URL = "https://raw.githubusercontent.com/google/fonts/1c627bfa375fc51cf86fabeca4f6e08a95f0aa5c/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf";
+const ROBOTO_SHA256 = "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134";
+
+// --- Die Bilder -------------------------------------------------------------
+
+/** Der Titel des Vorzeigespiels und des Preisbeispiels; die Ids kommen aus der Demo-D1. */
+const SPIEL = "The Witcher 3: Wild Hunt";
+const PREISSPIEL = "Metaphor: ReFantazio";
+
+const klick = (auswahl, text = "") =>
+	`(() => { const e = [...document.querySelectorAll(${JSON.stringify(auswahl)})].find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!e) return false; e.click(); return true })()`;
+
+const bilder = (id) => ({
+	desktop: [
+		["dashboard-desktop", "/start", null],
+		["sammlung-desktop", "/sammlung", null],
+		["spieldetail-desktop", `/spiel/${id(SPIEL)}`, [klick(".trophliste .knopfname")]],
+	],
+	handy: [
+		["dashboard-handy", "/start", null],
+		["sammlung-handy", "/sammlung", null],
+		["spieldetail-handy", `/spiel/${id(SPIEL)}`, null],
+		["preisverlauf-handy", `/spiel/${id(PREISSPIEL)}`, null],
+		["wunschliste-handy", "/wunschliste", null],
+		["luecken-handy", "/luecken", null],
+		["preisalarm-handy", "/start", [klick("button.ikone.preisalarm")]],
+		["scanner-handy", "/scannen?ean=4012345678901", null],
+	],
+});
+
+/**
+ * Wann ein Bild fertig ist. `fonts.check` allein genuegt nicht: Es sagt auch
+ * dann ja, wenn es die Schrift gar nicht gibt - sie muss geladen dastehen.
+ */
+const BEREIT = `(() => {
+	const schrift = document.fonts.check('600 1.2rem Saira') && [...document.fonts].some((f) => f.family.includes('Saira') && f.status === 'loaded');
+	const sichtbar = [...document.images].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight });
+	const laedt = /wird geladen/i.test(document.body.innerText);
+	return schrift && !laedt && document.body.innerText.length > 40 && sichtbar.every((b) => b.complete && b.naturalWidth > 0);
+})()`;
+
+// --- Prozesse ---------------------------------------------------------------
+
+const arbeit = mkdtempSync(join(tmpdir(), "demobilder-"));
+const kinder = [];
+/** Ohne die Umgebung des Aufrufers, soweit sie Zugangsdaten tragen koennte. */
+const umgebung = {
+	...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(IGDB|EBAY|NPSSO|CF_|CLOUDFLARE)/.test(k))),
+	WRANGLER_SEND_METRICS: "false",
+	NODE_NO_WARNINGS: "1",
+};
+
+const warte = (ms) => new Promise((f) => setTimeout(f, ms));
+
+/** Eigene Prozessgruppe: wrangler und Chrome haben Kinder, die mit enden muessen. */
+function starten(name, befehl, argumente, mehrUmgebung = {}) {
+	const logdatei = join(arbeit, `${name}.log`);
+	const log = openSync(logdatei, "w");
+	const kind = spawn(befehl, argumente, { cwd: WURZEL, env: { ...umgebung, ...mehrUmgebung }, detached: true, stdio: ["ignore", log, log] });
+	const eintrag = { name, kind, logdatei, aus: false };
+	kind.on("exit", () => (eintrag.aus = true));
+	kind.on("error", () => (eintrag.aus = true));
+	kinder.push(eintrag);
+	return eintrag;
+}
+
+/** Signal 0 fragt nur, ob es die Gruppe noch gibt. */
+function signal(pid, art) {
+	try {
+		process.kill(-pid, art);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function beenden() {
+	for (const { kind } of kinder) if (kind.pid) signal(kind.pid, "SIGTERM");
+	for (const { name, kind } of kinder) {
+		if (!kind.pid) continue;
+		for (let i = 0; i < 50 && signal(kind.pid, 0); i++) await warte(100);
+		if (signal(kind.pid, 0)) {
+			signal(kind.pid, "SIGKILL");
+			console.log(`${name} musste hart beendet werden.`);
+		}
+	}
+	kinder.length = 0;
+	rmSync(arbeit, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+async function erreichbar(url) {
+	try {
+		return (await fetch(url, { signal: AbortSignal.timeout(2000) })).ok;
+	} catch {
+		return false;
+	}
+}
+
+async function bisErreichbar(eintrag, url) {
+	for (let i = 0; i < 120; i++) {
+		if (eintrag.aus) break;
+		if (await erreichbar(url)) return;
+		await warte(500);
+	}
+	throw new Error(`${eintrag.name} antwortet nicht:\n${readFileSync(eintrag.logdatei, "utf8").slice(-2000)}`);
+}
+
+/** Belegt heisst: Dort laeuft etwas, das nicht von hier ist - es wird nicht angefasst. */
+async function portFrei(port) {
+	try {
+		await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) });
+	} catch (f) {
+		if (f.cause?.code === "ECONNREFUSED") return;
+	}
+	throw new Error(`Port ${port} ist belegt. Läuft noch ein wrangler dev oder Chrome? Bitte zuerst beenden.`);
+}
+
+function chromePfad() {
+	if (process.env.CHROME) return process.env.CHROME;
+	const cache = join(homedir(), ".cache/ms-playwright");
+	let ordner = [];
+	try {
+		ordner = readdirSync(cache).filter((n) => /^chromium-\d+$/.test(n));
+	} catch {
+		// Kein Cache - die Meldung unten sagt, was zu tun ist.
+	}
+	const neuester = ordner.sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1]))[0];
+	if (!neuester) throw new Error("Kein Chrome gefunden. CHROME=/pfad/zu/chrome setzen oder `npx playwright install chromium`.");
+	return join(cache, neuester, "chrome-linux64/chrome");
+}
+
+const laufen = (befehl, argumente, mehr = {}) =>
+	execFileSync(befehl, argumente, { cwd: WURZEL, env: umgebung, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], ...mehr });
+
+/** Asynchron, damit Strg+C waehrend der Aufnahme ankommt. */
+const aufnehmen = (breite, seiten) =>
+	new Promise((fertig, scheitern) => {
+		const kind = spawn(process.execPath, [join(WURZEL, "scripts/bilder.mjs")], {
+			cwd: WURZEL,
+			stdio: "inherit",
+			env: {
+				...umgebung, CDP_PORT: String(CDP_PORT), BASIS, AUS: ZIEL, SEITEN: JSON.stringify(seiten), BREITEN: JSON.stringify([breite]),
+				SKALIERUNG: "2", FORMAT: "webp", GUETE: "80", OHNE_BREITE: "1", BEREIT, STRENG: "1",
+			},
+		});
+		kind.on("error", scheitern);
+		kind.on("exit", (code) => (code === 0 ? fertig() : scheitern(new Error(`bilder.mjs endete mit ${code}.`))));
+	});
+
+// --- Schrift ----------------------------------------------------------------
+
+/** Laedt Roboto und schreibt die fontconfig dazu; gibt deren Pfad zurueck. */
+async function robotoHolen() {
+	let datei;
+	try {
+		const antwort = await fetch(ROBOTO_URL, { signal: AbortSignal.timeout(30_000) });
+		if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+		datei = Buffer.from(await antwort.arrayBuffer());
+	} catch (f) {
+		throw new Error(`Roboto ließ sich nicht laden (${f.cause?.code ?? f.message}) – ohne sie stünde der Fließtext in einer Ersatzschrift.`);
+	}
+	if (createHash("sha256").update(datei).digest("hex") !== ROBOTO_SHA256) throw new Error("Roboto kam an, aber nicht in der erwarteten Fassung (Prüfsumme).");
+	const ordner = join(arbeit, "schrift");
+	mkdirSync(ordner);
+	writeFileSync(join(ordner, "Roboto.ttf"), datei);
+	const ersetzen = ["system-ui", "sans-serif"]
+		.map((n) => `<match target="pattern"><test name="family"><string>${n}</string></test><edit name="family" mode="prepend" binding="strong"><string>Roboto</string></edit></match>`)
+		.join("\n");
+	const konfig = join(ordner, "fonts.conf");
+	// Die Schriften des Rechners bleiben als Rueckfall fuer Zeichen, die Roboto nicht hat (Pfeile).
+	writeFileSync(
+		konfig,
+		`<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n<dir>${ordner}</dir><dir>/usr/share/fonts</dir>\n<cachedir>${ordner}/cache</cachedir>\n${ersetzen}\n</fontconfig>\n`,
+	);
+	return konfig;
+}
+
+/**
+ * Fragt Chrome je Textelement, mit welcher Schrift es gezeichnet hat. Erlaubt
+ * sind Saira und Roboto; eine andere nur fuer Zeichen ausserhalb der
+ * lateinischen Schrift. Kein Blick auf `document.fonts` - der kennt nur
+ * Webschriften.
+ */
+async function schriftPruefen(pfade) {
+	const seite = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === "page");
+	const ws = new WebSocket(seite.webSocketDebuggerUrl);
+	await new Promise((ja, nein) => ((ws.onopen = ja), (ws.onerror = () => nein(new Error("Chrome nimmt keine Verbindung an.")))));
+	const offen = new Map();
+	let nr = 0;
+	ws.onmessage = (e) => {
+		const n = JSON.parse(e.data);
+		offen.get(n.id)?.(n);
+		offen.delete(n.id);
+	};
+	const rufen = (method, params = {}) =>
+		new Promise((ja, nein) => {
+			offen.set(++nr, (n) => (n.error ? nein(new Error(`${method}: ${n.error.message}`)) : ja(n.result)));
+			ws.send(JSON.stringify({ id: nr, method, params }));
+		});
+	const summe = {};
+	try {
+		for (const m of ["Page.enable", "DOM.enable", "CSS.enable"]) await rufen(m);
+		for (const pfad of pfade) {
+			await rufen("Page.navigate", { url: `${BASIS}${pfad}` });
+			const ende = Date.now() + 20_000;
+			while ((await rufen("Runtime.evaluate", { expression: BEREIT, returnByValue: true })).result.value !== true) {
+				if (Date.now() > ende) throw new Error(`${pfad}: nach 20 s nicht bereit.`);
+				await warte(150);
+			}
+			const { root } = await rufen("DOM.getDocument", { depth: -1 });
+			const elemente = [];
+			const ganzerText = (k) => (k.nodeType === 3 ? k.nodeValue : (k.children ?? []).map(ganzerText).join(""));
+			// Chrome zaehlt Kindelemente mit: Verglichen wird mit dem ganzen Text, summiert nur das aeusserste Element.
+			const sammeln = (k, gezaehlt) => {
+				if (["SCRIPT", "STYLE", "HEAD", "NOSCRIPT"].includes(k.nodeName)) return;
+				const eigener = (k.children ?? []).some((x) => x.nodeType === 3 && x.nodeValue.trim());
+				if (eigener) elemente.push([k.nodeId, ganzerText(k), !gezaehlt]);
+				(k.children ?? []).forEach((x) => sammeln(x, gezaehlt || eigener));
+			};
+			sammeln(root, false);
+			let roboto = 0;
+			for (const [nodeId, text, zaehlen] of elemente) {
+				const { fonts } = await rufen("CSS.getPlatformFontsForNode", { nodeId });
+				for (const f of fonts) {
+					if (zaehlen) summe[f.familyName] = (summe[f.familyName] ?? 0) + f.glyphCount;
+					if (f.familyName === "Roboto") roboto += f.glyphCount;
+					else if (!(f.isCustomFont && f.familyName.startsWith("Saira")) && f.glyphCount > [...text].filter((z) => z > "\u024f").length) {
+						throw new Error(`${pfad}: "${text.trim().slice(0, 40)}" steht in ${f.familyName} statt in Roboto oder Saira.`);
+					}
+				}
+			}
+			if (roboto === 0) throw new Error(`${pfad}: Kein einziges Zeichen steht in Roboto.`);
+		}
+	} finally {
+		ws.close();
+	}
+	console.log(`Schrift geprüft, Zeichen je Schrift: ${Object.entries(summe).map(([n, z]) => `${n} ${z}`).join(", ")}.`);
+}
+
+// --- Ablauf -----------------------------------------------------------------
+
+async function lauf() {
+	await portFrei(PORT);
+	await portFrei(CDP_PORT);
+	const chrome = chromePfad();
+	const fontconfig = await robotoHolen();
+
+	console.log("Frontend bauen …");
+	laufen("npm", ["run", "build"]);
+
+	console.log("Demo-D1 anlegen …");
+	rmSync(DEMO, { recursive: true, force: true });
+	const lokal = ["--local", "--persist-to", DEMO];
+	laufen(WRANGLER, ["d1", "migrations", "apply", DB, ...lokal]);
+	const sql = join(arbeit, "demodaten.sql");
+	writeFileSync(sql, laufen(process.execPath, [join(WURZEL, "scripts/demodaten.mjs")]));
+	laufen(WRANGLER, ["d1", "execute", DB, ...lokal, `--file=${sql}`]);
+	const spiele = JSON.parse(laufen(WRANGLER, ["d1", "execute", DB, ...lokal, "--json", "--command", "SELECT id, title FROM game"]))[0].results;
+	const id = (titel) => {
+		const s = spiele.find((x) => x.title === titel);
+		if (!s) throw new Error(`"${titel}" fehlt im Demo-Bestand.`);
+		return s.id;
+	};
+
+	console.log("wrangler dev und Chrome starten …");
+	const leer = join(arbeit, "leer.env");
+	writeFileSync(leer, "");
+	const worker = starten("wrangler", WRANGLER, ["dev", "--port", String(PORT), "--persist-to", DEMO, "--env-file", leer, "--show-interactive-dev-session=false"]);
+	await bisErreichbar(worker, `${BASIS}/api/health`);
+	const igdb = await (await fetch(`${BASIS}/api/igdb/status`)).json();
+	if (igdb.zugangsdaten !== false) throw new Error("Der Worker hat Zugangsdaten geladen – so wird kein Bild gemacht.");
+
+	const browser = starten("chrome", chrome, [
+		"--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(arbeit, "profil")}`,
+		"--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--disable-background-networking", "--lang=de",
+		"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE images.igdb.com, EXCLUDE fonts.googleapis.com, EXCLUDE fonts.gstatic.com",
+		"about:blank",
+	], { FONTCONFIG_FILE: fontconfig });
+	await bisErreichbar(browser, `http://127.0.0.1:${CDP_PORT}/json/version`);
+
+	mkdirSync(ZIEL, { recursive: true });
+	const { desktop, handy } = bilder(id);
+	await schriftPruefen([...new Set([...desktop, ...handy].map(([, pfad]) => pfad))]);
+	await aufnehmen([1280, 900], desktop);
+	await aufnehmen([390, 844], handy);
+
+	const groessen = [...desktop, ...handy].map(([name]) => statSync(join(ZIEL, `${name}.webp`)).size);
+	console.log(`${groessen.length} Bilder, zusammen ${Math.round(groessen.reduce((a, b) => a + b, 0) / 1024)} KB.`);
+}
+
+for (const art of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+	process.on(art, () => void beenden().then(() => process.exit(130)));
+}
+try {
+	await lauf();
+} catch (fehler) {
+	// Bei execFileSync steht die Ursache in stderr, nicht in der Meldung.
+	console.error(fehler.stderr ? `${fehler.message}\n${fehler.stderr}` : fehler.message);
+	process.exitCode = 1;
+} finally {
+	await beenden();
+}
