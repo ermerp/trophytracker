@@ -23,7 +23,7 @@
  * in `Env` nicht.
  *
  * Kommt ein Secret dazu, kommt es hier dazu - zusammen mit
- * `npx wrangler secret put`, `.dev.vars.example` und dem README.
+ * `npx wrangler secret put`, `.dev.vars.example` und docs/anleitung/einrichtung.md.
  */
 type WorkerGeheimnisse = {
 	/**

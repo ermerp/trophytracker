@@ -102,8 +102,17 @@ f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 di
 
 #### 5. Außendarstellung auf GitHub
 
-Die README ist heute ein **Betriebshandbuch von 995 Zeilen** (18.12.2026); wer das Projekt zum ersten Mal sieht, findet darin nicht, was es ist. Sie wird geteilt: README als Schaufenster, der Betrieb nach `docs/`. Dazu Unterkapitel für FAQ, Einrichtung und Architektur.
+**Begonnen am 19.12.2026.** Die Seite ist eine Visitenkarte (Vorgabe des Nutzers vom 19.12.2026): Wer sie zum ersten Mal sieht, auch ein Arbeitgeber, soll erkennen, **was die Anwendung kann**. Technik steht kurz dahinter, Anleitungen liegen einen Klick entfernt.
 
-**Bildschirmfotos sind eine Datenschutzfrage.** Das Repository ist öffentlich, echte Bilder zeigen die Sammlung des Nutzers. Dafür gibt es `scripts/testdaten.mjs` mit erfundenen Zeilen – genau daraus entstehen die Bilder. Dieselbe Regel wie beim Datenbank-Dump.
+| Teil | Inhalt | Stand |
+|---|---|---|
+| f5a | Anleitungen aus der README (978 Zeilen) nach [`docs/anleitung/`](../anleitung/README.md), dazu FAQ und Architektur | gebaut am 19.12.2026 |
+| f5b | Demo-Bestand und ein Skript, das alle Bilder neu erzeugt | offen |
+| f5c | Startseite mit Bildern, höchstens rund 120 Zeilen; der Nutzer sieht den Entwurf auf dem Branch, Merge erst nach seinem Ja | offen |
+| f5d | Beschreibung, Schlagwörter, Vorschaubild, Lizenz MIT; zuletzt eine englische Fassung der Startseite | offen |
 
-**Die Spezifikation ist das Interessanteste am Projekt** – fast 3 000 Zeilen Entscheidungen *mit Begründung*, verworfene Quellen samt Messung, Entwürfe, die an Zahlen gescheitert sind. Sie gehört ins Schaufenster, nicht in den Keller. Für die KI-Seite bleibt **CLAUDE.md die eine Quelle**; sie wird im README verlinkt, nicht dupliziert – zwei Dateien, die dasselbe sagen wollen, laufen auseinander.
+**Bildschirmfotos sind eine Datenschutzfrage.** Das Repository ist öffentlich, echte Bilder zeigen die Sammlung des Nutzers. Der Demo-Bestand nimmt deshalb echte Spiele mit ihren IGDB-Covern (Entscheidung des Nutzers vom 19.12.2026; der Hinweis auf das Urheberrecht der Publisher lag vor), aber Besitz, Trophäen, Spielzeit und Preise sind **erfunden**, auch auf dem Dashboard. Cover mit sichtbarem PlayStation-Logo werden nicht gewählt (Abschnitt 13).
+
+**Fertig ist die Stufe, wenn** die Startseite auf Handy und Desktop gut aussieht, alle Links stimmen und kein Bild echte Daten oder PlayStation-Marken zeigt.
+
+**Die Spezifikation ist das Interessanteste am Projekt** – rund 7 200 Zeilen Entscheidungen *mit Begründung*, verworfene Quellen samt Messung, Entwürfe, die an Zahlen gescheitert sind. Sie gehört ins Schaufenster, nicht in den Keller. Dass mit Claude Code gebaut wurde und Spezifikation, Entscheidungen und Abnahme beim Nutzer lagen, steht offen auf der Startseite. Für die KI-Seite bleibt **CLAUDE.md die eine Quelle**; sie wird im README verlinkt, nicht dupliziert – zwei Dateien, die dasselbe sagen wollen, laufen auseinander.

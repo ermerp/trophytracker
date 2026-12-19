@@ -546,3 +546,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 19.12.2026 | Plan der finalen Stufe 4 bestätigt, samt Nachtrag: **Ohne `NPSSO_KEY` fällt nur PSN aus** | [7.1](spec/07-1-psn-trophaeen.md), [16.4](spec/16-4-finale-stufen.md) |
 | 19.12.2026 | Wiederherstellung über der Schreibgrenze: **in Tagesteilen einspielen**, kein Bezahlplan | [14.3](spec/14-3-wiederherstellung.md) |
 | 19.12.2026 | **Tagesteile einmal echt bei Cloudflare einspielen** (20. und 21.12., Wegwerf-D1 mit echten Daten, danach löschen); Reihenfolge: Stufe 5, danach die relative Regel des Preisalarms | [14.3](spec/14-3-wiederherstellung.md), [16.4](spec/16-4-finale-stufen.md) |
+| 19.12.2026 | Außendarstellung: **Funktionen vor Technik, Anleitungen nicht auf der Startseite**, deutsch mit englischer Fassung am Schluss, KI-Anteil offen genannt, **Lizenz MIT** | [16.4](spec/16-4-finale-stufen.md) |
+| 19.12.2026 | Bilder für GitHub: **echte Cover, erfundene Daten** | [16.4](spec/16-4-finale-stufen.md) |
