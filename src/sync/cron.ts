@@ -1,6 +1,7 @@
 import type { Repositories } from "../db";
 import type { CronLage } from "../db/cron-lage";
 import type { CronFakt, SyncLauf } from "../db/sync";
+import { CryptoError } from "../domain/crypto";
 import { tagDavor } from "../domain/betrieb";
 import { CRON_PSN, CRON_WARTUNG, cronFenster } from "../domain/cron-fenster";
 import { heuteIso } from "../domain/igdb";
@@ -417,7 +418,8 @@ async function cronArbeit(
 						if (level) return { ...basis, getan: "level", level: level.level };
 					}
 				} catch (fehler) {
-					return { ...basis, getan: "nichts", meldung: "Der PSN-Abruf ist fehlgeschlagen." };
+					const meldung = fehler instanceof CryptoError ? fehler.message : "Der PSN-Abruf ist fehlgeschlagen.";
+					return { ...basis, getan: "nichts", meldung };
 				}
 				break;
 			}

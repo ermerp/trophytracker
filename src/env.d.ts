@@ -7,9 +7,9 @@
  * Gruenden:
  *
  * 1. Sie ist wahr. Produktiv sind das Cloudflare Secrets, die Wrangler nie
- *    sieht; jeder Lesepfad im Code prueft deshalb auf Abwesenheit
- *    (`if (!c.env.NPSSO_KEY)` in src/index.ts, `zugangAus` in src/igdb und
- *    src/ebay nehmen die Felder schon als optional). Ein erzeugtes
+ *    sieht; jeder Lesepfad im Code rechnet deshalb mit Abwesenheit
+ *    (`schluessel` in src/domain/crypto.ts, `createScheduled` in
+ *    src/index.ts, `zugangAus` in src/igdb und src/ebay). Ein erzeugtes
  *    `NPSSO_KEY: string` behauptete das Gegenteil und liesse einen Zugriff
  *    ohne Pruefung durchgehen.
  * 2. Sie ist ortsunabhaengig. Wrangler las die Namen aus `.dev.vars`, die in
@@ -26,7 +26,10 @@
  * `npx wrangler secret put`, `.dev.vars.example` und dem README.
  */
 type WorkerGeheimnisse = {
-	/** Schluessel, mit dem die Repositories NPSSO und Refresh-Token in D1 verschluesseln. */
+	/**
+	 * Schluessel, mit dem die Repositories NPSSO und Token in D1 verschluesseln.
+	 * Fehlt er, faellt nur die PSN-Anbindung aus, nie die uebrige Anwendung.
+	 */
 	NPSSO_KEY?: string;
 	IGDB_CLIENT_ID?: string;
 	IGDB_CLIENT_SECRET?: string;

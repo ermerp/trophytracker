@@ -35,8 +35,11 @@ import { WishlistImportRepository } from "./wunschliste";
  * Route-Handler rufen niemals env.DB.prepare() auf, sondern gehen ueber ein
  * Repository. Das haelt einen spaeteren Wechsel zu Turso, Postgres oder
  * lokalem SQLite auf src/db/ begrenzt.
+ *
+ * `npssoKey` darf fehlen: Dann scheitern nur die Methoden, die den PSN-Zugang
+ * ver- oder entschluesseln, alles andere laeuft.
  */
-export function createRepositories(db: D1Database, npssoKey: string) {
+export function createRepositories(db: D1Database, npssoKey: string | undefined) {
 	// Das Protokoll (8.5) kommt zuerst: Jedes schreibende Repository haengt
 	// seine Ereignisse in denselben Batch wie die Aenderung.
 	const events = new EventRepository(db);

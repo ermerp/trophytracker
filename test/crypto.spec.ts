@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, it, expect } from "vitest";
-import { CryptoError, entschluesseln, verschluesseln } from "../src/domain/crypto";
+import { CryptoError, SchluesselError, entschluesseln, verschluesseln } from "../src/domain/crypto";
 import { Geheimnis } from "../src/domain/secret";
 
 const KEY = env.NPSSO_KEY;
@@ -41,16 +41,23 @@ describe("Verschluesselung", () => {
 		await expect(entschluesseln(kaputt, KEY)).rejects.toThrow(CryptoError);
 	});
 
-	it("weist einen Schluessel falscher Laenge zurueck", async () => {
-		await expect(verschluesseln(new Geheimnis("x"), btoa("zu kurz"))).rejects.toThrow(
-			/32 Byte/,
+	it.each([
+		["fehlt", undefined],
+		["leer", ""],
+		["falsche Laenge", btoa("zu kurz")],
+		["kein Base64", "%%%"],
+	])("weist einen unbrauchbaren Schluessel zurueck, ohne etwas ueber ihn zu sagen: %s", async (_, key) => {
+		const fehler = await verschluesseln(new Geheimnis("x"), key).catch((f: unknown) => f);
+		expect(fehler).toBeInstanceOf(SchluesselError);
+		expect((fehler as Error).message).toBe(
+			"Am Worker fehlt das Secret NPSSO_KEY oder es ist ungültig – ohne gültigen Schlüssel ist kein PSN-Abruf möglich.",
 		);
 	});
 
 	it("verraet in der Fehlermeldung nicht, was schiefging", async () => {
 		const daten = await verschluesseln(new Geheimnis("npsso-abc"), KEY);
 		await expect(entschluesseln(daten, ANDERER_KEY)).rejects.toThrow(
-			/^Entschlüsselung fehlgeschlagen\.$/,
+			/^Der gespeicherte PSN-Zugang lässt sich nicht entschlüsseln – bitte das NPSSO neu eintragen\.$/,
 		);
 	});
 });

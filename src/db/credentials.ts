@@ -1,4 +1,4 @@
-import { entschluesseln, verschluesseln } from "../domain/crypto";
+import { entschluesseln, schluessel, verschluesseln } from "../domain/crypto";
 import { Geheimnis } from "../domain/secret";
 import { eins, einzeln, ersteZeile, type Baustein } from "./baustein";
 
@@ -65,8 +65,14 @@ export const ACCESS_RESTZEIT_MS = 10 * 60_000;
 export class CredentialsRepository {
 	constructor(
 		private readonly db: D1Database,
-		private readonly key: string,
+		/** Fehlt das Secret, scheitert nur, was ver- oder entschluesselt (SchluesselError). */
+		private readonly key: string | undefined,
 	) {}
+
+	/** Wirft SchluesselError, wenn mit dem Schluessel nichts zu speichern waere. Ohne D1. */
+	async schluesselPruefen(): Promise<void> {
+		await schluessel(this.key);
+	}
 
 	private zeile(): Promise<Zeile | null> {
 		return this.db.prepare("SELECT * FROM psn_credentials WHERE id = 1").first<Zeile>();

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { SyncLauf } from "../db/sync";
+import { CryptoError } from "../domain/crypto";
 import { npssoAusText } from "../domain/npsso";
 import { Geheimnis } from "../domain/secret";
 import { PsnAuthError } from "../psn/client";
@@ -13,6 +14,8 @@ import {
 	levelStand,
 	SCHLUESSEL_KNOPF,
 	trophaeenPortion,
+	type LevelStand,
+	type PortionErgebnis,
 } from "../sync/trophaeen";
 import type { AppEnv } from "../types";
 import { liesJson } from "./validierung";
@@ -53,6 +56,10 @@ export const psnRoutes = new Hono<AppEnv>()
 
 		const npsso = new Geheimnis(erkannt.wert);
 		const psn = c.var.psn;
+
+		// Ohne brauchbaren Schluessel liesse sich nichts speichern - dann wird
+		// Sony gar nicht erst gefragt. Die 503 macht `onError` unten.
+		await c.var.repos.credentials.schluesselPruefen();
 
 		// Erst pruefen, dann speichern: Ein ungueltiges NPSSO soll den
 		// hinterlegten Wert nicht ueberschreiben.
@@ -153,20 +160,33 @@ export const psnRoutes = new Hono<AppEnv>()
 		 */
 		if (vorher.offen === 0) {
 			const sitzung = psnSitzung(c.var.repos, c.var.psn);
-			const level = await levelSchritt(c.var.repos, sitzung.psn, sitzung.token, heute);
+			let level: LevelStand | null = null;
+			let zugangsfehler: string | undefined;
+			try {
+				level = await levelSchritt(c.var.repos, sitzung.psn, sitzung.token, heute);
+			} catch (fehler) {
+				zugangsfehler = zugangsMeldung(fehler);
+			}
+			// Die Jahre rechnen aus dem Bestand und brauchen keinen Zugang.
 			await jahreSchritt(c.var.repos, heute);
 			return c.json({
 				listen: 0,
 				trophaeen: 0,
 				...vorher,
-				meldung: level
-					? `Trophäen-Level ${level.level} geholt.`
-					: "Alles vollständig – Level ist schon von heute.",
+				meldung:
+					zugangsfehler ??
+					(level ? `Trophäen-Level ${level.level} geholt.` : "Alles vollständig – Level ist schon von heute."),
 			});
 		}
 
 		const sitzung = psnSitzung(c.var.repos, c.var.psn);
-		const ergebnis = await trophaeenPortion(c.var.repos, sitzung.psn, await sitzung.token());
+		let ergebnis: PortionErgebnis;
+		try {
+			ergebnis = await trophaeenPortion(c.var.repos, sitzung.psn, await sitzung.token());
+		} catch (fehler) {
+			// Wie ein Abbruch mitten in der Portion: mit Meldung und aufgeschrieben.
+			ergebnis = { listen: 0, trophaeen: 0, offen: vorher.offen, gesamt: vorher.gesamt, meldung: zugangsMeldung(fehler) };
+		}
 		// Ist der Bestand damit vollstaendig, stimmen die Jahre nicht mehr.
 		if (ergebnis.offen === 0) await jahreSchritt(c.var.repos, heute);
 
@@ -235,6 +255,21 @@ export const psnRoutes = new Hono<AppEnv>()
 			})),
 		});
 	});
+
+/**
+ * Was beim Ver- oder Entschluesseln des Zugangs scheitert, kommt aus jeder
+ * Route hier mit seinem festen Satz heraus statt als nackte 500 - alles andere
+ * geht unveraendert weiter.
+ */
+psnRoutes.onError((fehler, c) => {
+	return c.json({ fehler: zugangsMeldung(fehler) }, 503);
+});
+
+/** Der Satz zu einem CryptoError; jeder andere Fehler fliegt weiter. */
+function zugangsMeldung(fehler: unknown): string {
+	if (fehler instanceof CryptoError) return fehler.message;
+	throw fehler;
+}
 
 function laufAntwort(lauf: SyncLauf | null) {
 	if (!lauf) return null;
