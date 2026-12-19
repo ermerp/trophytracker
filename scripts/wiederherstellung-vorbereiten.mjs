@@ -40,6 +40,7 @@ console.log(`Gelesen:     ${quelle} (${roh.length} Byte)`);
 console.log(`Anweisungen: ${zahlen.anweisungen}`);
 console.log(`  PRAGMA:            ${zahlen.pragmas}`);
 console.log(`  CREATE TABLE:      ${zahlen.tabellen}`);
+console.log(`  DELETE:            ${zahlen.loeschungen}`);
 console.log(`  INSERT:            ${zahlen.datenzeilen}`);
 console.log(`  Indizes und Views: ${zahlen.indizesUndViews}`);
 console.log(`Geschrieben: ${ziel} (${sql.length} Byte)`);
