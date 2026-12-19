@@ -95,11 +95,13 @@ quetscht Händler und Markt platt, sobald der Store weit darüber liegt – es g
 Diagramm je Kanal**; und am Desktop braucht die Fläche mehr Höhe (120 statt 84 px), sonst läuft
 die Treppe als flacher Strich durch die Breite.
 
-**Offen, ausdrücklich:** Die Verdichtung **beim Schreiben** wird **im Januar 2027 neu
-aufgerufen** – dann liegen rund zehnmal so viele Punkte vor, und erst dann greift überhaupt die
-Wochenstufe der Leseverdichtung. Vorschlag war „Tageswerte 90 Tage, danach ein Wert je Woche";
-zur zweiten Frage, welcher Wert je Woche überlebt (Minimum, Median, letzter), ist nichts
-entschieden. Kommt sie, gehört sie in ein **drittes Cron-Fenster** – drei der fünf erlaubten
+**Die Verdichtung beim Schreiben wird gebaut** (Entscheidung des Nutzers vom 19.12.2026): Tageswerte
+90 Tage, danach je Woche. Die ältesten Punkte mit Kanal sind vom 03.10.2026, zu tun gibt es also erst
+ab dem 01.01.2027. **Offen: welcher Wert je Woche überlebt.** Gemessen am 19.12.2026 an 4 964 Punkten
+in 611 Reihen (offene Absichten): Bleibt nur der letzte, sind es 2 007 Punkte, aber **148 Reihen
+verlören ihr Allzeittief**, aus dem der Alarm rechnet; mit dem letzten **und** dem tiefsten sind es
+2 841 (43 % weniger). Vorschlag: beide. Der ganze Verlauf hat 11 910 Punkte (3 950 im Oktober, 4 263
+im November, 3 697 bis zum 18.12.). Sie gehört in ein **drittes Cron-Fenster** – drei der fünf erlaubten
 Einträge sind frei.
 
 #### 20g – Preisalarm (**gebaut am 30.10.2026, deployt am 03.11.2026**)
