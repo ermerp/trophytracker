@@ -98,20 +98,20 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 **Gebaut:** f4a – `DELETE` bleibt beim Ordnen des Dumps an seinem Platz ([14.3](14-3-wiederherstellung.md)); f4b – ohne `NPSSO_KEY` fällt nur PSN aus, vorher antwortete jede API-Route mit 500 ([7.1](07-1-psn-trophaeen.md)).
 
-f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 die Schreibgrenze überschritte ([14.3](14-3-wiederherstellung.md)). Die Teile sind in eine entfernte D1 noch nicht eingespielt, vereinbart für den 20. und 21.12.2026. Als Nächstes folgt Stufe 5, danach die relative Regel des Preisalarms ([16.2](16-2-preisalarm.md)).
+f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 die Schreibgrenze überschritte ([14.3](14-3-wiederherstellung.md)). Die Teile sind in eine entfernte D1 noch nicht eingespielt, vereinbart für den 20. und 21.12.2026. Stufe 5 ist abgeschlossen (unten); als Nächstes folgt die relative Regel des Preisalarms ([16.2](16-2-preisalarm.md)).
 
 #### 5. Außendarstellung auf GitHub
 
-**Gebaut am 19.12.2026.** Die Seite ist eine Visitenkarte (Vorgabe des Nutzers vom 19.12.2026): Wer sie zum ersten Mal sieht, auch ein Arbeitgeber, soll erkennen, **was die Anwendung kann**. Technik steht kurz dahinter, Anleitungen liegen einen Klick entfernt.
+**Abgeschlossen und vom Nutzer abgenommen am 19.12.2026** (Merges `bede39c`, `396e2c6`). Die Seite ist eine Visitenkarte (Vorgabe des Nutzers vom 19.12.2026): Wer sie zum ersten Mal sieht, auch ein Arbeitgeber, soll erkennen, **was die Anwendung kann**. Technik steht kurz dahinter, Anleitungen liegen einen Klick entfernt.
 
 | Teil | Inhalt | Stand |
 |---|---|---|
 | f5a | Anleitungen aus der README (978 Zeilen) nach [`docs/anleitung/`](../anleitung/README.md), dazu FAQ und Architektur | gebaut am 19.12.2026 |
 | f5b | Demo-Bestand (`scripts/demodaten.mjs`) und `scripts/demobilder.mjs`, das alle neun Bilder neu erzeugt | gebaut am 19.12.2026 |
-| f5c | [Startseite](../../README.md) mit Bildern, englische Fassung `README.en.md`, Lizenz MIT | gebaut am 19.12.2026, vom Nutzer abgenommen |
+| f5c | [Startseite](../../README.md) mit Bildern, englische Fassung `README.en.md`, Lizenz MIT | gebaut am 19.12.2026 |
 | f5d | vier kleine Korrekturen an der App, die auf den Bildern auffielen: Glocke frei vom Zähler, Karte „Wie ich dastehe" gefüllt (13.2), gewählter Trophäenfilter markiert, ein Anführungszeichen; Beschreibung und Schlagwörter hat der Nutzer eingetragen | gebaut am 19.12.2026 |
 
-**Offen:** ein Vorschaubild für geteilte Links (nur in den Repository-Einstellungen hochzuladen); rund 125 weitere sichtbare Texte mit geradem Schlusszeichen. Löst ein günstigeres Marktangebot den Preisalarm aus, zeigt die Liste trotzdem den Händlerpreis (Vorrang nach [7.3](07-3-ebay.md)) – nur mit erfundenen Daten gesehen, mit der relativen Regel prüfen ([16.2](16-2-preisalarm.md)).
+**Offen, freiwillig:** ein Vorschaubild für geteilte Links (nur in den Repository-Einstellungen hochzuladen); alte Branches auf GitHub aufräumen (70, nur nach Freigabe); rund 125 weitere sichtbare Texte mit geradem Schlusszeichen. Löst ein günstigeres Marktangebot den Preisalarm aus, zeigt die Liste trotzdem den Händlerpreis (Vorrang nach [7.3](07-3-ebay.md)) – nur mit erfundenen Daten gesehen, mit der relativen Regel prüfen ([16.2](16-2-preisalarm.md)). **Verworfen:** selbst erzeugte Cover (der Nutzer wollte echte), eine öffentliche Demo (verbrauchte das Tageskontingent des Kontos mit), Glocke und Lücken als Bilder (Spezialfälle).
 
 **Bilder:** Desktop und Handy stehen nebeneinander (72 % und 25 %, dann gleich hoch) und tragen einen hellen Rahmen, weil die App im dunklen GitHub sonst verschwimmt. Auswahl vom Nutzer (19.12.2026): Sammlung, Spieldetail, Dashboard, Scanner, Wunschliste, Preisverlauf. Das Kamerabild im Scanner ist ein Ausschnitt aus einem echten Scan des Nutzers; Namen, Texte und Symbole der Trophäen von The Witcher 3 sind die echten Angaben zum Spiel, ohne Spielstand.
 
