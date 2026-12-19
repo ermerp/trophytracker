@@ -11,7 +11,29 @@ import { Geheimnis } from "./secret";
 
 export type Verschluesselt = { chiffre: string; iv: string };
 
-export class CryptoError extends Error {}
+/**
+ * Der gespeicherte Zugang laesst sich nicht oeffnen: anderer Schluessel oder
+ * beschaedigter Chiffretext - bewusst nicht unterscheidbar.
+ *
+ * Beide Saetze hier sind fest und gehen woertlich an Oberflaeche und Verlauf
+ * (src/sync/run.ts, src/sync/besitz.ts, src/sync/cron.ts, src/api/psn.ts).
+ * Deshalb nie etwas ueber Schluessel oder Inhalt hineinschreiben, auch keine
+ * Laenge.
+ */
+export class CryptoError extends Error {
+	constructor(
+		meldung = "Der gespeicherte PSN-Zugang lässt sich nicht entschlüsseln – bitte das NPSSO neu eintragen.",
+	) {
+		super(meldung);
+	}
+}
+
+/** Das Secret NPSSO_KEY fehlt oder taugt nicht - ein neues NPSSO hilft dann nicht. */
+export class SchluesselError extends CryptoError {
+	constructor() {
+		super("Am Worker fehlt das Secret NPSSO_KEY oder es ist ungültig – ohne gültigen Schlüssel ist kein PSN-Abruf möglich.");
+	}
+}
 
 function base64ZuBytes(b64: string): Uint8Array {
 	const roh = atob(b64);
@@ -26,16 +48,16 @@ function bytesZuBase64(bytes: Uint8Array): string {
 	return btoa(s);
 }
 
-async function schluessel(base64Key: string): Promise<CryptoKey> {
+/** Wirft SchluesselError, wenn der Schluessel fehlt oder unbrauchbar ist. */
+export async function schluessel(base64Key: string | undefined): Promise<CryptoKey> {
+	if (!base64Key) throw new SchluesselError();
 	let roh: Uint8Array;
 	try {
 		roh = base64ZuBytes(base64Key);
 	} catch {
-		throw new CryptoError("NPSSO_KEY ist kein gültiges Base64.");
+		throw new SchluesselError();
 	}
-	if (roh.length !== 32) {
-		throw new CryptoError(`NPSSO_KEY muss 32 Byte lang sein, war ${roh.length}.`);
-	}
+	if (roh.length !== 32) throw new SchluesselError();
 	return crypto.subtle.importKey("raw", roh, { name: "AES-GCM" }, false, [
 		"encrypt",
 		"decrypt",
@@ -44,7 +66,7 @@ async function schluessel(base64Key: string): Promise<CryptoKey> {
 
 export async function verschluesseln(
 	klartext: Geheimnis,
-	base64Key: string,
+	base64Key: string | undefined,
 ): Promise<Verschluesselt> {
 	const key = await schluessel(base64Key);
 	const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -56,7 +78,7 @@ export async function verschluesseln(
 
 export async function entschluesseln(
 	daten: Verschluesselt,
-	base64Key: string,
+	base64Key: string | undefined,
 ): Promise<Geheimnis> {
 	const key = await schluessel(base64Key);
 	let klar: ArrayBuffer;
@@ -69,7 +91,7 @@ export async function entschluesseln(
 	} catch {
 		// Bewusst ohne Details: ein falscher Schluessel und ein manipulierter
 		// Chiffretext sollen nicht unterscheidbar sein.
-		throw new CryptoError("Entschlüsselung fehlgeschlagen.");
+		throw new CryptoError();
 	}
 	return new Geheimnis(new TextDecoder().decode(klar));
 }

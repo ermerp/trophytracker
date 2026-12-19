@@ -2,6 +2,7 @@ import type { Repositories } from "../db";
 import { einreihungSumme, type Einreihung } from "../db/review";
 import type { ZugangsZeile } from "../db/credentials";
 import type { SyncAusloeser, SyncLauf } from "../db/sync";
+import { CryptoError } from "../domain/crypto";
 import { normalisiereSeite } from "../domain/normalize";
 import { Geheimnis } from "../domain/secret";
 import {
@@ -289,6 +290,16 @@ export async function syncSchritt(
 			return { status: "fehler", phase: lauf.phase, offset, seitenGeholt, titlesSeen: null, weiter: false, meldung };
 		}
 
+		// Ein Zugang, der sich nicht entschluesseln laesst, oder ein fehlender
+		// Schluessel: Auch das heilt kein zweiter Anlauf. Aber 'fehler', nicht
+		// 'abgelaufen' - Sony hat nichts abgelehnt, und 'abgelaufen' stempelte
+		// `psn_zugang.gestorben_am`, eine Messung der Lebensdauer.
+		if (fehler instanceof CryptoError) {
+			await repos.sync.fehlschlagen(lauf.id, meldung);
+			await repos.credentials.statusSetzen("fehler");
+			return { status: "fehler", phase: lauf.phase, offset, seitenGeholt, titlesSeen: null, weiter: false, meldung };
+		}
+
 		// Alles andere - ein 503, ein Ratenlimit, ein Netzfehler - bekommt
 		// weitere Anlaeufe (Stufe 18e). Der Lauf bleibt 'laufend' und damit
 		// fortsetzbar; `weiter: false` beendet nur DIESEN Aufruf, damit eine
@@ -325,11 +336,17 @@ export async function syncSchritt(
  * enthaelt also nichts von Sony. Vorher stand in der Historie einheitlich
  * "Der Abruf ist fehlgeschlagen.", und am Morgen des 27.09.2026 war damit
  * nicht zu unterscheiden, ob PSN gedrosselt, geantwortet oder die Form
- * geaendert hatte. `test/keine-lecks.spec.ts` haelt fest, dass nur diese
- * drei Typen durchkommen.
+ * geaendert hatte. `CryptoError` traegt nur die festen Saetze aus
+ * src/domain/crypto.ts. `test/keine-lecks.spec.ts` haelt fest, dass kein
+ * Fremdtext durchkommt.
  */
 function meldungFuer(fehler: unknown): string {
-	if (fehler instanceof PsnAuthError || fehler instanceof KeinNpssoError || fehler instanceof PsnAbrufError) {
+	if (
+		fehler instanceof PsnAuthError ||
+		fehler instanceof KeinNpssoError ||
+		fehler instanceof PsnAbrufError ||
+		fehler instanceof CryptoError
+	) {
 		return fehler.message;
 	}
 	return "Der Abruf ist fehlgeschlagen.";

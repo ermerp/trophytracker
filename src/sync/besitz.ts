@@ -2,6 +2,7 @@ import type { Repositories } from "../db";
 import type { GespielterTitel, OffenerKauf } from "../db/besitz";
 import { absteigendNachLetztemSpiel, dauerInSekunden, plattformAusKategorie, plattformDesProdukts, spitzeReichtWeiter } from "../domain/psn-besitz";
 import { titelSchluessel } from "../domain/titel";
+import { CryptoError } from "../domain/crypto";
 import { PsnAbrufError, PsnAuthError, type PsnClient } from "../psn/client";
 
 /**
@@ -428,6 +429,6 @@ export async function besitzSchritt(
  * scheiterte (7.7).
  */
 function meldungFuer(fehler: unknown): string {
-	if (fehler instanceof PsnAuthError || fehler instanceof PsnAbrufError) return fehler.message;
+	if (fehler instanceof PsnAuthError || fehler instanceof PsnAbrufError || fehler instanceof CryptoError) return fehler.message;
 	return "Der PSN-Abruf ist fehlgeschlagen.";
 }

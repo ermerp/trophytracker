@@ -66,11 +66,9 @@ export function createApp(
 	});
 
 	// Abhaengigkeiten je Anfrage bereitstellen. Route-Handler greifen ueber
-	// c.var zu und sehen D1 nie direkt.
+	// c.var zu und sehen D1 nie direkt. Fehlt NPSSO_KEY, laufen alle Routen;
+	// nur was den PSN-Zugang ver- oder entschluesselt, scheitert (src/api/psn.ts).
 	app.use("/api/*", async (c, next) => {
-		if (!c.env.NPSSO_KEY) {
-			return c.json({ fehler: "NPSSO_KEY ist nicht gesetzt." }, 500);
-		}
 		c.set("repos", createRepositories(c.env.DB, c.env.NPSSO_KEY));
 		c.set("psn", psnFactory());
 		c.set("igdb", igdbFactory(c.env));
@@ -128,8 +126,7 @@ export function createApp(
 /**
  * Ein IGDB-Client je Worker-Instanz. Fehlen die Zugangsdaten, entsteht ein
  * Client ohne Zugang - die IGDB-Routen antworten dann mit 503, alles
- * andere laeuft weiter. Anders als bei NPSSO_KEY bricht die Middleware
- * nicht ab: IGDB ist Komfort, nicht Grundlage.
+ * andere laeuft weiter.
  */
 function igdbJeInstanz(): (env: Env) => IgdbClient {
 	let client: IgdbClient | null = null;
@@ -155,24 +152,27 @@ function ebayJeInstanz(): (env: Env) => EbayClient {
 /**
  * Der Cron-Einstieg (Stufe 18, Abschnitt 10.1). Wie createApp mit
  * austauschbaren Clients, damit Tests keine externe Schnittstelle rufen.
- * Ohne NPSSO_KEY passiert nichts - die Repositories entschluesseln damit,
- * und ein Cron ohne Schluessel soll nicht jede Nacht eine Ausnahme werfen.
+ * Ohne NPSSO_KEY faellt nur der PSN-Teil aus: Das PSN-Fenster wird
+ * uebersprungen, statt jede Nacht an einer Fehlerzeile zu enden; die Wartung
+ * braucht den Schluessel nicht und laeuft.
  */
 export function createScheduled(
 	psnFactory: () => PsnClient = () => erstellePsnClient(),
 	igdbFactory: (env: Env) => IgdbClient = igdbJeInstanz(),
 ): ExportedHandlerScheduledHandler<Env> {
 	return async (event, env) => {
-		if (!env.NPSSO_KEY) {
-			console.log("cron: uebersprungen, NPSSO_KEY ist nicht gesetzt.");
-			return;
-		}
 		const repos = createRepositories(env.DB, env.NPSSO_KEY);
 		// Welcher der beiden Eintraege gerufen hat, steht im Ereignis
 		// (Stufe 18e): das PSN-Fenster oder das Wartungsfenster. Ein
 		// unbekannter Ausdruck - etwa nach einer Aenderung an
-		// wrangler.jsonc - macht alles, statt still die Haelfte zu lassen.
-		const bereich = bereichFuerAusdruck(event.cron);
+		// wrangler.jsonc - macht alles, statt still die Haelfte zu lassen;
+		// ohne NPSSO_KEY bleibt davon die Wartung.
+		let bereich = bereichFuerAusdruck(event.cron);
+		if (!env.NPSSO_KEY && bereich !== "wartung") {
+			console.log("cron: PSN uebersprungen, NPSSO_KEY ist nicht gesetzt.");
+			if (bereich === "psn") return;
+			bereich = "wartung";
+		}
 		const heute = heuteIso();
 		let lage: CronLage | undefined;
 		try {
