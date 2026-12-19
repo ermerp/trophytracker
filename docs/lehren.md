@@ -1261,3 +1261,7 @@ und misst die Scrollhöhe nach dem Öffnen nach einem Neuladen.
 ## Die Startseite nur hell und bei 500 px angesehen
 
 **19.12.2026.** Den Entwurf der GitHub-Startseite habe ich in Desktopbreite und bei 500 px geprüft, beides hell, und als fertig vorgelegt. Der Nutzer fand sofort zwei Fehler: Auf seinem Handy (360 px) waren die drei Bilder der Tabelle verschieden groß, weil GitHub die Spalten nach der Textlänge verteilt, und im Dark Mode verschwammen Browser- und Handybild. Bei 500 px war der erste Fehler im eigenen Bild schon zu sehen. **Regel** (CLAUDE.md, „Oberfläche wird angesehen"): Die drei Breiten gelten auch für Seiten außerhalb der Anwendung, und was auf fremdem Grund steht, wird hell und dunkel angesehen.
+
+## „89 % D1" war die Schreibgrenze, nicht die Lesegrenze
+
+**19.12.2026.** Der Nutzer erinnerte daran, dass D1 bei 89 % steht. Ich nahm die gelesenen Zeilen an, fand dafür nur 2,71 von 5 Mio. und riet trotz des Widerspruchs, einen Sicherheits-Fix erst am nächsten Tag auszuliefern. Es waren die **geschriebenen**: Die Wiederherstellungsprobe vom selben Tag hatte 87 194 von 100 000 gebraucht, das stand in 14.3, und der Nutzer musste selbst darauf verweisen. Ein Deploy ohne Migration schreibt fast nichts. **Regel** (CLAUDE.md, „aus der Sache selbst"): D1 hat zwei Tageskontingente, für das ganze Konto – vor einem Rat wird geklärt, welches gemeint ist, und was der nächste Schritt davon braucht. Passt die gemessene Zahl nicht zur genannten, ist zuerst die Annahme falsch.

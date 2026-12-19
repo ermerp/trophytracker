@@ -159,8 +159,8 @@ gerade gilt.
 
 #### Offen, ausdrücklich
 
-- **Die relative Regel** wird gebaut (Entscheidung des Nutzers vom 19.12.2026); **Schwelle und
-  Mindestersparnis sind noch offen**. Der Median ist der zeitgewichtete der letzten 30 Tage (Treppe):
+- **Die relative Regel** wird gebaut als Nachtrag 20g-b: **25 % unter dem Median und
+  mindestens 5 €** (Entscheidungen des Nutzers vom 19.12.2026). Der Median ist der zeitgewichtete der letzten 30 Tage (Treppe):
   Geschrieben wird nur bei Änderung, der einfache Median der Punkte wiegt Tage mit Bewegung schwerer
   und fände bei 20 % nur 136 statt 165 Auslöser. **Gemessen am 19.12.2026**, lesend, auf 399 Reihen im Alarmkanal der 315
   Releases mit offener Absicht und Preisreihe; gezählt ist nur, was das Allzeittief nicht meldet und
@@ -178,3 +178,19 @@ gerade gilt.
   Heute sind 102 der 399 Reihen scharf, bis zum 31.12. werden es 307 (Wunschlisten-Import vom 27.11.).
   Die Spalte rechts ist eine Hochrechnung über Reihentage, keine Messung. Eine Messung vom 06.11. fand
   12 Auslöser in einer Nacht (ein Store-Sale, Mindestalter 30 Tage); hier sind es höchstens 4 am Tag.
+
+#### Plan 20g-b – relative Regel (vom Nutzer freigegeben am 19.12.2026, noch nicht gebaut)
+
+- **Auslöser** in `alarmPruefen`, dritte Art `median`, je Reihe: mindestens 30 Tage alt und 3 Punkte (wie das
+  Allzeittief), Preis ≤ 75 % des zeitgewichteten 30-Tage-Medians und mindestens 5 € darunter. Er meldet nur
+  beim Unterschreiten: Lag schon der vorige Preis unter der Schwelle, schweigt er. Bei gleichem Preis trägt
+  das Tief, dann der Median, dann die Grenze. Entfallen, Wiederkommen, Haken und Verwerfen bleiben wie heute.
+- **Migration:** `preis_alarm` neu aufbauen, weil der CHECK auf `art` nur `tief` und `grenze` erlaubt (22 Zeilen
+  am 19.12., Zeilenzahl vorher und nachher im Deploy-Log, erwartet Gleichheit). Abwärtskompatibel.
+- **Keine neue Abfrage:** Die Lage liest die Punkte der Reihen schon.
+- **Oberfläche:** Glocke „32 % unter dem üblichen Preis von … €"; das Feld „Preisalarm unter" zeigt den höchsten
+  Preis, bei dem eine der Regeln meldet, und nennt sie. Prüfen, ob die Liste neben der Meldung den teureren
+  Händlerpreis zeigt ([16.4](16-4-finale-stufen.md)).
+- **Vor dem Deploy:** das Nachspielen mit dem echten Code und die vollständige Liste für den Nutzer. Mit dem
+  Mess-Skript: 27 Meldungen an 22 Releases vom 04.11. bis 18.12. (Händler 6, Markt 15, Store 6), höchstens 4 am Tag;
+  6 Reihen liegen heute schon darunter und melden nicht.
