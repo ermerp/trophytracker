@@ -146,3 +146,33 @@ Ausgewertet am 18.12.2026 um 14:32 UTC.
   Stunde **17.12. 16 UTC mit 368 298 Zeilen**, belegt an der Telemetry: 201 Aufrufe, zehnmal die Startseite, dazu
   Planlisten, Lücken und Spieldetails. In dieselbe Stunde fällt der Deploy von f2m (16:45); seine Zählabfragen machen in
   der Stichprobe rund 14 % aus, Plattformtabelle, Backlog-Kandidaten und Lücken zusammen rund 59 %. Kein Import.
+
+#### Nacht zum 19.12.2026
+
+60 Cron-Aufrufe, alle ok, 10 Standorte, drei Leerlauf-Aufrufe über 10 ms (alle DEN). Keine Kaufliste. Erste Nacht mit
+dem Refactoring f bis p. Ausgewertet am 19.12.2026 um 07:50 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Kaufliste | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|---|
+| 19.12. | 11 (6–19), 6 / 3 (n = 11) | 17 (OTP), `spitze`, 25 Spiele | – | 5 / 4 | 18 743 / 28 696 |
+
+- **Arbeitende Aufrufe (n = 18): Median 11, P90 19, vier über 15** – Budget in allen drei Werten verfehlt, nach zwei
+  Nächten ohne Aufruf über 15. Über 15: Sync 00:05 und 00:30 (je 19, DEN), 00:35 (16, ORD), Spielzeit 00:55 (17, OTP, mit
+  Anmeldung). Über 10 außerdem: Sync 00:00 (11 AMS, mit Anmeldung), 00:10 (12 OTP), 00:40 (11 AMS), Level 01:00 (13 AMS;
+  18.12. AMS 7), `jahre` 03:00 (11 HKG), `igdb_auffrischen` 03:20 (11 EWR, 49 Spiele).
+- **DEN wieder auffällig:** Sync zweimal 19 (16.12.: 17–21, 17. und 18.12.: 5–12), Leerlauf 13, 11, 11, 10 und 4; das P99
+  liegt im PSN-Leerlauf damit über 10. Der Wartungs-Leerlauf blieb bei 1–8. **Ob das Refactoring etwas beiträgt, ist nicht
+  getrennt:** Sync in AMS 8–11 und in HKG 8–10 liegt im Rahmen der Vornächte. Bewertung nach dem Wochenlauf vom 20.12.
+- **PSN-Zeitgrenzen von 10 s (Refactoring p): keine hat ausgelöst.** `error_message` leer, 0 Fehlversuche, kein Fehler im
+  Cron-Verlauf.
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. `igdb_auffrischen` 9 + 49 + 49 + 50 Spiele (4–11 ms).
+- **Anmeldung:** zwei `refresh` (00:00, 00:55), kein Rückfall. **Sony hat die Frist neu gesetzt:** auf **29.12. 00:55 UTC**
+  (bisher 26.12.), zehn Tage ab der Anmeldung um 00:55, wie am 16.12.
+- **Preisläufe vom 18.12.:** Gebrauchtpreise 18:07 (10:32 min) und 19:47 (23 s), Store 18:23 (6:04 min) und 20:05 (30 s) –
+  **Verspätung 4 h 18 bis 4 h 50**, wie am Vortag. Alle erfolgreich und vollständig (527 und 389 geprüft, 0 offen), vor den
+  Cron-Fenstern.
+- **`rows_read_24h` am 19.12. um 07:50 UTC 2 075 331** (18.12.: 546 834), `rows_written_24h` 5 517. Die Zeilen stammen vom
+  18.12., dem Tag mit fünf Deploys: **15 UTC 1 159 170** (269 Aufrufe, darunter 94 × `GET /api/games`, 40 × `GET /api/gaps`,
+  16 × Lücke verwerfen; dazu zwei Deploys), 17 UTC 480 843 (172 Aufrufe, zwei Deploys) und 18 UTC 250 733 (ein Deploy,
+  Preisläufe). Um 15 UTC verteilt sich die Stichprobe auf viele Abfragen, keine über 15 %; um 18 UTC macht
+  `COUNT(*) FROM trophy` (Füllstand in den Einstellungen, rund 18 500 Zeilen je Abruf) 64 % aus. Kein Import.
