@@ -27,7 +27,7 @@ Die Ausgabe liest du ganz, ohne `tail` oder `grep`.
 - **Vergleich mit Vornächten nur am selben Standort** (`coloCode`). Die Vornächte stehen in der neuesten `docs/spec/16-2-naechte-*.md`.
 - **`rows_read_24h`** gegen den Vortag. Wächst die Zahl ohne Import oder Deploy, benennst du die Ursache stündlich aus `d1AnalyticsAdaptiveGroups` (im Skript enthalten). „Wird schon passen“ ist keine Ursache.
 - **Preisläufe** (Block im Skript): Start, Dauer, Ergebnis, Verspätung gegen den Plan. Startet ein Lauf nach Mitternacht, zählen seine Zeilen im PSN-Fenster mit.
-- **Anmeldung:** `refresh` oder `zugang_abgelaufen`? Die Frist des Refresh-Tokens steht in der Erinnerung „Projektstand“.
+- **Anmeldung:** `refresh` oder `zugang_abgelaufen`? Die Frist des Refresh-Tokens liest du nach (`SELECT refresh_expires_at FROM psn_credentials`, nur diese Spalte) und vergleichst sie mit der Erinnerung „Projektstand“: Sony setzt sie ohne Ankündigung neu.
 - Was in der Erinnerung „Projektstand“ als Beobachtung für diese Nacht steht, prüfst du ausdrücklich, mit Ja oder Nein und der Zahl dazu.
 
 ## 4. Eintragen
