@@ -38,18 +38,15 @@ Trophäen-Level, Bestand je Plattform, letztes Platin, Trophäen je Jahr und was
 
 ### Scannen, wünschen, Preise verfolgen
 
-<table>
-  <tr>
-    <td width="33%"><img src="docs/bilder/scanner-handy.webp" alt="Barcode einer Spielhülle wird gescannt, die App erkennt The Witcher 3"></td>
-    <td width="33%"><img src="docs/bilder/wunschliste-handy.webp" alt="Wunschliste mit Gebraucht- und Store-Preisen"></td>
-    <td width="33%"><img src="docs/bilder/preisverlauf-handy.webp" alt="Preisverlauf eines Spiels über mehrere Wochen"></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Hülle scannen.</b> Barcode vor die Kamera halten, Spiel bestätigen, fertig. Unbekannte Codes sucht die App online.</td>
-    <td valign="top"><b>Wünsche im Blick.</b> Gebrauchtpreis der Disc und Preis im Store nebeneinander, Rabatte inklusive.</td>
-    <td valign="top"><b>Preise verfolgen.</b> Verlauf je Spiel und ein Alarm bei Allzeittief oder unter der eigenen Grenze.</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/bilder/scanner-handy.webp" width="32%" alt="Barcode einer Spielhülle wird gescannt, die App erkennt The Witcher 3">
+  <img src="docs/bilder/wunschliste-handy.webp" width="32%" alt="Wunschliste mit Gebraucht- und Store-Preisen">
+  <img src="docs/bilder/preisverlauf-handy.webp" width="32%" alt="Preisverlauf eines Spiels über mehrere Wochen">
+</p>
+
+- **Hülle scannen:** Barcode vor die Kamera halten, Spiel bestätigen, fertig. Unbekannte Codes sucht die App online.
+- **Wünsche im Blick:** Gebrauchtpreis der Disc und Preis im Store nebeneinander, Rabatte inklusive.
+- **Preise verfolgen:** Verlauf je Spiel und ein Alarm bei Allzeittief oder unter der eigenen Grenze.
 
 ### Und außerdem
 
