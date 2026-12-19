@@ -179,7 +179,7 @@ gerade gilt.
   Die Spalte rechts ist eine Hochrechnung über Reihentage, keine Messung. Eine Messung vom 06.11. fand
   12 Auslöser in einer Nacht (ein Store-Sale, Mindestalter 30 Tage); hier sind es höchstens 4 am Tag.
 
-#### Plan 20g-b – relative Regel (19.12.2026, noch nicht freigegeben)
+#### Plan 20g-b – relative Regel (vom Nutzer freigegeben am 19.12.2026, noch nicht gebaut)
 
 - **Auslöser** in `alarmPruefen`, dritte Art `median`, je Reihe: mindestens 30 Tage alt und 3 Punkte (wie das
   Allzeittief), Preis ≤ 75 % des zeitgewichteten 30-Tage-Medians und mindestens 5 € darunter. Er meldet nur

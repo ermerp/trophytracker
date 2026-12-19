@@ -32,7 +32,7 @@ curl -s -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secr
 ```
 
 - Die Werte des Tokens nie ausgeben, auch nicht gekürzt. Ein 302 auf die Login-Seite heißt: Die Access-Richtlinie hängt nicht mehr an der Anwendung.
-- **Asset-Hash:** `curl … "$B/" | grep -o 'assets/index-[^"]*\.js'` gegen `frontend/dist/index.html` des gebauten Commits. Er beweist nur, dass die Fassung ankommt, nicht dass sie wirkt. Ändert der Merge kein Frontend, bleibt er gleich (f1n, 07.12.2026) – dann belegt erst eine Route mit neuem Verhalten oder die Telemetry die Fassung.
+- **Asset-Hash:** `curl … "$B/" | grep -o 'assets/index-[^"]*\.js'` gegen `frontend/dist/index.html` des gebauten Commits. Er beweist nur, dass die Fassung ankommt, nicht dass sie wirkt. Ändert der Merge kein Frontend, bleibt er gleich (f1n, 07.12.2026) – dann belegt erst eine Route mit neuem Verhalten oder die Telemetry die Fassung. **Umgekehrt kann der Name abweichen, obwohl der Inhalt gleich ist** (19.12.2026, Build in der Action gegen lokal): dann die Datei laden und Byte für Byte vergleichen (`cmp`) oder den Namen im Log des Deploy-Laufs nachsehen.
 - Nur GET. Ein Prüfaufruf, der schreibt, ist nur erlaubt, wenn er seine Testzeile selbst wieder löscht. Auch ein GET kann schreiben, also vorher in den Code sehen.
 - Keine Nutzerdaten in Dateien im Repository. Titel nennst du dem Nutzer im Chat, wo nötig.
 
