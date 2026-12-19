@@ -97,10 +97,10 @@ die Treppe als flacher Strich durch die Breite.
 
 **Die Verdichtung beim Schreiben wird gebaut** (Entscheidung des Nutzers vom 19.12.2026): Tageswerte
 90 Tage, danach je Woche. Die ältesten Punkte mit Kanal sind vom 03.10.2026, zu tun gibt es also erst
-ab dem 01.01.2027. **Offen: welcher Wert je Woche überlebt.** Gemessen am 19.12.2026 an 4 964 Punkten
+ab dem 01.01.2027. **Je Woche bleiben der letzte und der tiefste Preis** (Entscheidung vom selben Tag). Gemessen am 19.12.2026 an 4 964 Punkten
 in 611 Reihen (offene Absichten): Bleibt nur der letzte, sind es 2 007 Punkte, aber **148 Reihen
 verlören ihr Allzeittief**, aus dem der Alarm rechnet; mit dem letzten **und** dem tiefsten sind es
-2 841 (43 % weniger). Vorschlag: beide. Der ganze Verlauf hat 11 910 Punkte (3 950 im Oktober, 4 263
+2 841 (43 % weniger). Der ganze Verlauf hat 11 910 Punkte (3 950 im Oktober, 4 263
 im November, 3 697 bis zum 18.12.). Sie gehört in ein **drittes Cron-Fenster** – drei der fünf erlaubten
 Einträge sind frei.
 

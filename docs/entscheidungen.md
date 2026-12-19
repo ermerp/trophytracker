@@ -551,3 +551,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 19.12.2026 | Startseite **abgenommen**: Bildauswahl, echte Trophäensymbole, eigenes Kamerabild im Scanner, heller Rahmen; Schlagwörter **ohne Technik** | [16.4](spec/16-4-finale-stufen.md) |
 | 19.12.2026 | **Die relative Regel des Preisalarms und die Verdichtung des Preisverlaufs beim Schreiben werden noch umgesetzt**, nicht gestrichen | [16.2](spec/16-2-preisalarm.md) |
 | 19.12.2026 | **Zum Abschluss werden alle gemergten Branches gelöscht**, lokal und auf GitHub, außer etwas muss unbedingt bleiben | [16.4](spec/16-4-finale-stufen.md) |
+| 19.12.2026 | **Relative Regel des Preisalarms: 25 % unter dem 30-Tage-Median und mindestens 5 € Ersparnis** | [16.2](spec/16-2-preisalarm.md) |
+| 19.12.2026 | **Verdichtung des Preisverlaufs: je Woche bleiben der letzte und der tiefste Preis** | [16.2](spec/16-2-offene-stufen.md) |
