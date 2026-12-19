@@ -218,7 +218,7 @@ export function IgdbKarte({ status, a }: { status: IgdbStatus | null; a: IgdbAkt
             </p>
           ) : (
             <p className="still zugangsatz">
-              Die Secrets <code>IGDB_CLIENT_ID</code> und <code>IGDB_CLIENT_SECRET</code> fehlen – siehe README. Ohne sie
+              Die Secrets <code>IGDB_CLIENT_ID</code> und <code>IGDB_CLIENT_SECRET</code> fehlen – siehe Anleitung „Anbindungen". Ohne sie
               bleiben Cover und Wertungen „unbekannt"; die übrige Anwendung läuft.
             </p>
           )}

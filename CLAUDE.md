@@ -174,7 +174,7 @@ Kein `env.DB.prepare()` direkt in Route-Handlern – alle Zugriffe laufen über 
   - [`docs/changelog.md`](docs/changelog.md) – **eine Zeile je Stufe oder Nachtrag**, kein Fließtext in einem Dateikopf.
   - [`docs/lehren.md`](docs/lehren.md) – Vorfälle mit Datum und Zahlen, aus denen eine Regel entstanden ist. Die Regel steht hier und verweist dorthin.
   - [`docs/entscheidungen.md`](docs/entscheidungen.md) – Entscheidungen des Nutzers: Datum, Entscheidung, Abschnitt.
-  - `README.md` – nur ändern, wenn sich **Einrichtung, Betrieb oder Funktionsumfang** ändern.
+  - `README.md` (das Schaufenster: was die Anwendung kann) und [`docs/anleitung/`](docs/anleitung/README.md) (Einrichtung, Betrieb, Bedienung) – nur ändern, wenn sich **Einrichtung, Betrieb oder Funktionsumfang** ändern.
 
   **Jede Tatsache steht an genau einer Stelle**, andere Stellen verweisen. Abschnittsnummern sind im Code verankert (322 Verweise): aufteilen ja, umnumerieren nein.
 - **Nutzerdaten ändert nur der Nutzer, in der Anwendung.** Ergebnisse einer Messung oder eines Skripts werden nie über die API oder `d1 execute --remote` eingetragen – auch nicht nach Freigabe im Chat. Fehlt der Weg in der Oberfläche, wird er gebaut. **Auch ein GET kann schreiben:** vor dem Prüfen in den Code sehen und mit Wegwerf-Daten arbeiten, nie mit echten. Gemessen wird in einem **eigenen Worker ohne Produktionsbindungen und Secrets** (bei Bedarf mit einer Wegwerf-D1), nie in einer Fassung des Produktions-Workers – auch nicht als Vorschau-Version; danach wird beides gelöscht und das bestätigt. Erlaubt bleibt der Prüfaufruf nach dem Deploy, der seine Testzeile selbst wieder löscht.
@@ -211,7 +211,7 @@ Gilt für `/wrapup` vor dessen allgemeinen Schritten. **Nur echte Abweichungen, 
 
 - **Stand der Stufe, offene Punkte, verworfene Ansätze mit Grund** → ihr Abschnitt in `docs/spec/`, ersetzt statt ergänzt (16.2 für Offenes, offene Entscheidungen bleiben offen markiert); hat sich die Spezifikation geändert, eine Zeile in `docs/changelog.md`.
 - **Entscheidungen des Nutzers** → `docs/entscheidungen.md`. **Wo der Nutzer korrigieren musste** → der Vorfall in `docs/lehren.md`.
-- **CLAUDE.md** nur, wenn eine Regel fehlte oder unklar war: die bestehende Regel schärfen, keinen Absatz und kein Beispiel anhängen, kein Datum, keine Zahlen aus dem Vorfall. README nur bei Einrichtung, Betrieb oder Funktionsumfang.
+- **CLAUDE.md** nur, wenn eine Regel fehlte oder unklar war: die bestehende Regel schärfen, keinen Absatz und kein Beispiel anhängen, kein Datum, keine Zahlen aus dem Vorfall. README und `docs/anleitung/` nur bei Einrichtung, Betrieb oder Funktionsumfang.
 - **Wo die Session steht und anstehende Beobachtungen** → die Erinnerung „Projektstand" und ihre Zeile in `MEMORY.md`, mit Datum – nur, was in wenigen Tagen erledigt ist, und Erledigtes wird aus der Erinnerung gestrichen; Dauerhaftes gehört nach 16.2.
 - **Ohne Zwischenhalt bis zum Merge:** Der Wrap-up schreibt, committet, mergt und pusht selbständig (Branch-Regel oben) und meldet sich erst, wenn alles erledigt ist – danach bleibt dem Nutzer nur `/clear`. Was sich an einer Regel, einer Entscheidung oder am Plan geändert hat, steht im Abschlussbericht als knapper Diff mit dem Merge-Commit, damit `git revert -m 1` es zurücknimmt. Halbfertiger Code bleibt auf seinem Branch und wird nicht gemergt, ein Push auf `main` deployt. Keine Nutzerdaten in die Dokumentation – das Repository ist öffentlich.
 

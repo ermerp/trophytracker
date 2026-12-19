@@ -68,7 +68,7 @@ Schritt 1 ist der Grund, warum das eine Action ist und kein Klick im Dashboard. 
 
 Migrationen laufen **vor** dem Deployment, damit der neue Code nie auf ein altes Schema trifft. Umgekehrt gilt: Migrationen müssen abwärtskompatibel sein, weil der alte Worker in dem Moment noch läuft. Spalten hinzufügen ist unkritisch, Spalten umbenennen nicht – dafür braucht es zwei Deployments.
 
-**Einen Deploy zurücknehmen** (geprobt am 19.12.2026 an einem Wegwerf-Worker mit eigener D1 und dem echten Übergang von Migration 0053 auf 0054; Befehle in der README):
+**Einen Deploy zurücknehmen** (geprobt am 19.12.2026 an einem Wegwerf-Worker mit eigener D1 und dem echten Übergang von Migration 0053 auf 0054; Befehle in [betrieb.md](../anleitung/betrieb.md)):
 
 - **Migration gescheitert:** Jede Datei gelingt ganz oder gar nicht. Im Versuch blieb von drei Anweisungen vor dem Fehler nichts stehen, auch kein `ALTER TABLE`; frühere Dateien desselben Laufs bleiben, spätere laufen nicht. `d1_migrations` nennt nur die gelungenen, und der Job bricht vor dem Deploy ab – der alte Worker läuft weiter. Nach der Korrektur **derselben** Datei setzt der nächste Deploy dort auf.
 - **Neue Fassung fehlerhaft:** `wrangler rollback <version-id>` stellt Worker und Assets in fünf Sekunden zurück; das Schema bleibt neu. Die alte Fassung lief damit lesend und schreibend. Das trägt, **weil** Migrationen abwärtskompatibel sind – nach einer, die etwas entfernt, nicht ohne Weiteres.
@@ -126,6 +126,6 @@ Folgen:
 - **Der Worker trägt keine eigene Token-Prüfung.** `/api/export/*`, `/api/backup/*` seit 20i `/api/sync/markt/{lage,ergebnisse,ausgang}` und seit 20j `/api/sync/store/{lage,concepts,ergebnisse,ausgang}` sind gewöhnliche Routen; Access steht davor.
 - Ein abgelaufenes Service Token äussert sich als `302` auf die Login-Seite, nicht als `401`. Die Action prüft deshalb zusätzlich den Inhalt der Antwort, nicht nur den Status – eine HTML-Loginseite ist kein JSON.
 
-**Falls Access nicht eingerichtet wird**, bleibt das Bearer-Token die Mindestanforderung – aber dann gehört ein Hinweis in die README, dass die Anwendung öffentlich erreichbar ist und ihre Sicherheit an einem einzigen Geheimnis hängt.
+**Falls Access nicht eingerichtet wird**, bleibt das Bearer-Token die Mindestanforderung – aber dann gehört ein Hinweis in die [Einrichtung](../anleitung/einrichtung.md), dass die Anwendung öffentlich erreichbar ist und ihre Sicherheit an einem einzigen Geheimnis hängt.
 
 Kosten und Teilen stehen in [15-4-kosten-und-teilen.md](15-4-kosten-und-teilen.md).

@@ -85,8 +85,8 @@ npx wrangler d1 execute trophytracker-restore --remote --command "PRAGMA foreign
 Der letzte Befehl muss **leer** bleiben: Der Import laeuft mit
 abgeschalteter Fremdschluesselpruefung, erst er belegt den Bestand.
 
-Der vollstaendige Ablauf mit Zeilenzahl-Vergleich steht in der README
-des Haupt-Repositories unter "Wiederherstellung".
+Der vollstaendige Ablauf mit Zeilenzahl-Vergleich steht im
+Haupt-Repository in docs/anleitung/sicherung.md.
 ENDE
 
 git config user.name "trophytracker-backup"

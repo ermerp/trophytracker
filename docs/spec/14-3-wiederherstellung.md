@@ -10,7 +10,7 @@
 2. **Fremdschlüsselprüfung erst am Ende des Imports**, danach `PRAGMA foreign_key_check` über den fertigen Bestand. Die `INSERT`-Anweisungen topologisch zu sortieren müsste bei jedem Schemawandel nachgezogen werden und prüfte am Ende dasselbe. Wirksam ist dabei das `defer_foreign_keys` aus dem Dump: `foreign_keys=OFF` beachtet die lokale D1 nicht (19.12.2026, für die entfernte nicht gemessen), eine Zeile ohne Elternzeile lässt den Import deshalb scheitern.
 3. **Indizes und Views zum Schluss**, weil ein Index über gefüllte Tabellen schneller entsteht als einer, der bei jeder Zeile mitwächst.
 
-`test/dump-ordnen.spec.ts` deckt die Zerlegung ab, samt Semikolon im Spieltitel, maskiertem Hochkomma und Semikolon im Kommentar. **Der Ablauf mit Befehlen steht in der README**; er endet beim Vergleich, nicht beim Einspielen.
+`test/dump-ordnen.spec.ts` deckt die Zerlegung ab, samt Semikolon im Spieltitel, maskiertem Hochkomma und Semikolon im Kommentar. **Der Ablauf mit Befehlen steht in [sicherung.md](../anleitung/sicherung.md)**; er endet beim Vergleich, nicht beim Einspielen.
 
 #### Probe vom 19.12.2026
 
@@ -53,7 +53,7 @@ Was bis zum letzten Teil falsch ist (aus dem Code gelesen, nicht beobachtet):
 | Trophäenlisten, Feed, Preisverlauf, „Preisalarm unter" | leer oder unvollständig | sofort |
 | Trophäen je Jahr | laufendes Jahr zu niedrig, bei halb gefülltem `trophy` alle Jahre | nach der nächsten Wartungsnacht |
 | Nachfüllen der Einzeltrophäen | ruht, die Stempel stehen in Teil 1 | – |
-| **Preisläufe** | zusätzliche Punkte, verpasstes oder falsches Allzeittief | **nein** – deshalb die Actions abschalten (README) |
+| **Preisläufe** | zusätzliche Punkte, verpasstes oder falsches Allzeittief | **nein** – deshalb die Actions abschalten ([Ablauf](../anleitung/sicherung.md)) |
 
 Eine zweite Grenze ist beobachtet, aber nicht nahe: D1 nimmt Anweisungen bis 100 KB; die längste im Dump hat 77 802 Byte.
 

@@ -8,7 +8,7 @@
  * Dump geordnet werden muss, steht in scripts/dump-ordnen.mjs, warum und wie er
  * geteilt wird, in scripts/dump-teilen.mjs.
  *
- * Der vollstaendige Ablauf steht in der README unter "Wiederherstellung" -
+ * Der vollstaendige Ablauf steht in docs/anleitung/sicherung.md -
  * einschliesslich des PRAGMA foreign_key_check danach, das hier bewusst
  * NICHT mit erledigt wird: Es gehoert an die fertige Datenbank, nicht an die
  * Datei.

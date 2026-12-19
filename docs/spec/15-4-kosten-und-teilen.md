@@ -36,4 +36,4 @@ ist das nicht nötig.
 
 Das Repo ist ohne deine Daten vollständig nachvollziehbar: Schema, Migrations, Matching-Logik und die Anbindungen sind der interessante Teil, die Sammlung ist es nicht. Wer das Projekt nachbauen will, legt eine eigene D1-Datenbank an und trägt sein eigenes NPSSO ein.
 
-Sinnvoll für die README: Setup-Anleitung, Liste der benötigten Secrets, der Wiederherstellungsablauf aus 14.3 und ein ausdrücklicher Hinweis darauf, dass die PSN-Anbindung inoffiziell ist.
+Die README zeigt, was die Anwendung kann, und weist darauf hin, dass die PSN-Anbindung inoffiziell ist. Einrichtung, Secrets, Betrieb und Wiederherstellung stehen in [`docs/anleitung/`](../anleitung/README.md).
