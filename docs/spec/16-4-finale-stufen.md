@@ -98,7 +98,7 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 **Gebaut:** f4a – `DELETE` bleibt beim Ordnen des Dumps an seinem Platz ([14.3](14-3-wiederherstellung.md)); f4b – ohne `NPSSO_KEY` fällt nur PSN aus, vorher antwortete jede API-Route mit 500 ([7.1](07-1-psn-trophaeen.md)).
 
-**Offen:** Um den 08.01.2027 passt der Dump nicht mehr an einem Tag in die Schreibgrenze ([14.3](14-3-wiederherstellung.md)) – Entscheidung des Nutzers.
+f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 die Schreibgrenze überschritte ([14.3](14-3-wiederherstellung.md)). Die Teile sind in eine entfernte D1 noch nicht eingespielt.
 
 #### 5. Außendarstellung auf GitHub
 
