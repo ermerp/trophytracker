@@ -55,6 +55,24 @@ Rohantworten in der Produktion enthalten die vollständige Spielhistorie, und
 dieses Repository ist öffentlich. Das Skript beginnt mit `DELETE` über alle
 Fachtabellen und gehört deshalb niemals an `--remote`.
 
+**Demo-Bestand und Bilder für die Startseite:**
+
+```bash
+node scripts/demobilder.mjs
+```
+
+Das baut das Frontend, legt in `.wrangler/demo` eine eigene D1 mit dem Bestand
+aus `scripts/demodaten.mjs` an und schreibt alle Bilder neu nach
+`docs/bilder/`. Die Spiele, ihre Cover und die Trophäenliste des Vorzeigespiels
+sind echt, Besitz, Spielstand, Preise und eigene Bewertungen erfunden.
+`wrangler dev` und Chrome startet und beendet das Skript selbst, die Ports 8787
+und 9222 müssen dafür frei sein. Es braucht keine Zugangsdaten, aber Netz für
+Cover, Trophäensymbole und Schrift. Im Scannerbild liegt ein echtes Kamerabild
+(`scripts/demo/scanner-kamera.webp`) im Rahmen, weil Chrome ohne Fenster keine
+Kamera hat; dafür entfernt das Skript zuletzt die Disc des Vorzeigespiels aus
+der Demo-D1. Wer nur durch den Demo-Bestand klicken will, ruft danach `npx wrangler dev --persist-to
+.wrangler/demo --env-file /dev/null` auf.
+
 **Scanner lokal testen:** Kamerazugriff braucht einen sicheren Kontext –
 `http://localhost:5173` und `http://localhost:8787` sind einer, eine Adresse im
 LAN vom Handy aus nicht. Am Laptop läuft der Scanner also unter `npm run dev`

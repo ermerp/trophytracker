@@ -34,6 +34,15 @@
  * Liste von JS-Ausdruecken, die der Reihe nach im Browser laufen; gibt einer
  * `false` zurueck, steht es als Warnung im Protokoll, statt still ein
  * falsches Bild zu erzeugen.
+ *
+ * Weitere Umgebungswerte, alle freiwillig - ohne sie entstehen wie immer
+ * PNG in einfacher Aufloesung (`scripts/demobilder.mjs` setzt sie alle):
+ *
+ *   SKALIERUNG=2         Geraetepixel je CSS-Pixel
+ *   FORMAT=webp GUETE=80 statt PNG; GUETE gilt fuer webp und jpeg
+ *   OHNE_BREITE=1        Dateiname ohne "-390"
+ *   BEREIT='<JS>'        Ausdruck, der vor den Schritten und vor dem Bild wahr sein muss
+ *   STRENG=1             Schritt ohne Treffer oder nie bereit: Abbruch statt Warnung
  */
 import { writeFileSync } from "node:fs";
 
@@ -53,6 +62,12 @@ const BREITEN = process.env.BREITEN
 			[390, 844],
 			[1280, 900],
 		];
+
+const SKALIERUNG = Number(process.env.SKALIERUNG ?? 1);
+const FORMAT = process.env.FORMAT ?? "png";
+const GUETE = process.env.GUETE ? { quality: Number(process.env.GUETE) } : {};
+const BEREIT = process.env.BEREIT ?? null;
+const BEREIT_HOECHSTENS_MS = 20_000;
 
 /** Wie lange nach dem Laden und nach jedem Handgriff gewartet wird. */
 const LADEN_MS = 1800;
@@ -91,6 +106,21 @@ const rufen = (methode, params = {}) => {
 	});
 };
 
+function bemaengeln(text) {
+	if (process.env.STRENG) throw new Error(text);
+	console.error(`  ! ${text}`);
+}
+
+/** Wartet, bis BEREIT wahr ist - Schrift und Cover kommen aus dem Netz, eine feste Pause raet nur. */
+async function bereit(wo) {
+	if (!BEREIT) return;
+	for (const ende = Date.now() + BEREIT_HOECHSTENS_MS; Date.now() < ende; await warte(150)) {
+		const r = await rufen("Runtime.evaluate", { expression: BEREIT, returnByValue: true });
+		if (r.result?.value === true) return;
+	}
+	bemaengeln(`${wo}: nach ${BEREIT_HOECHSTENS_MS / 1000} s nicht bereit`);
+}
+
 await rufen("Page.enable");
 await rufen("Runtime.enable");
 
@@ -99,22 +129,24 @@ for (const [name, pfad, schritte] of seiten) {
 		await rufen("Emulation.setDeviceMetricsOverride", {
 			width: breite,
 			height: hoehe,
-			deviceScaleFactor: 1,
+			deviceScaleFactor: SKALIERUNG,
 			mobile: breite < 800,
 		});
 		await rufen("Page.navigate", { url: `${BASIS}${pfad}` });
 		await warte(LADEN_MS);
+		await bereit(`${name}/${breite}`);
 
 		for (const schritt of schritte ?? []) {
 			const r = await rufen("Runtime.evaluate", { expression: schritt, returnByValue: true });
 			if (r.exceptionDetails || r.result?.value === false) {
-				console.error(`  ! ${name}/${breite}: Schritt ohne Treffer - ${schritt.slice(0, 60)}…`);
+				bemaengeln(`${name}/${breite}: Schritt ohne Treffer - ${schritt.slice(0, 60)}…`);
 			}
 			await warte(SCHRITT_MS);
 		}
 
-		const bild = await rufen("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
-		const datei = `${AUS}/${name}-${breite}.png`;
+		await bereit(`${name}/${breite}`);
+		const bild = await rufen("Page.captureScreenshot", { format: FORMAT, ...GUETE, captureBeyondViewport: false });
+		const datei = `${AUS}/${name}${process.env.OHNE_BREITE ? "" : `-${breite}`}.${FORMAT}`;
 		writeFileSync(datei, Buffer.from(bild.data, "base64"));
 		console.log(datei);
 	}
