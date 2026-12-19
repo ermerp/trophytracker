@@ -545,3 +545,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 18.12.2026 | Zweite Runde der fremden KI: **Auswertung sicher wiederholen und Zeitgrenzen für PSN bauen**, die übrigen Vorschläge nicht; **Stufe 4 um drei Fragen erweitern** (Zugangsdaten, Abbruch in den Migrationen, Deploy zurücknehmen) | [16.4](spec/16-4-finale-stufen.md) |
 | 19.12.2026 | Plan der finalen Stufe 4 bestätigt, samt Nachtrag: **Ohne `NPSSO_KEY` fällt nur PSN aus** | [7.1](spec/07-1-psn-trophaeen.md), [16.4](spec/16-4-finale-stufen.md) |
 | 19.12.2026 | Wiederherstellung über der Schreibgrenze: **in Tagesteilen einspielen**, kein Bezahlplan | [14.3](spec/14-3-wiederherstellung.md) |
+| 19.12.2026 | **Tagesteile einmal echt bei Cloudflare einspielen** (20. und 21.12., Wegwerf-D1 mit echten Daten, danach löschen); Reihenfolge: Stufe 5, danach die relative Regel des Preisalarms | [14.3](spec/14-3-wiederherstellung.md), [16.4](spec/16-4-finale-stufen.md) |

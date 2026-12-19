@@ -98,7 +98,7 @@ In `test/` waren 102 Fehler aus acht Ursachen zu räumen, keiner mit `any` oder 
 
 **Gebaut:** f4a – `DELETE` bleibt beim Ordnen des Dumps an seinem Platz ([14.3](14-3-wiederherstellung.md)); f4b – ohne `NPSSO_KEY` fällt nur PSN aus, vorher antwortete jede API-Route mit 500 ([7.1](07-1-psn-trophaeen.md)).
 
-f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 die Schreibgrenze überschritte ([14.3](14-3-wiederherstellung.md)). Die Teile sind in eine entfernte D1 noch nicht eingespielt.
+f4c – das Skript schreibt Tagesteile, weil der Dump sonst um den 08.01.2027 die Schreibgrenze überschritte ([14.3](14-3-wiederherstellung.md)). Die Teile sind in eine entfernte D1 noch nicht eingespielt, vereinbart für den 20. und 21.12.2026. Als Nächstes folgt Stufe 5, danach die relative Regel des Preisalarms ([16.2](16-2-preisalarm.md)).
 
 #### 5. Außendarstellung auf GitHub
 
