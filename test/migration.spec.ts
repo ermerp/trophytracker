@@ -270,3 +270,66 @@ describe("Migration 0045", () => {
 		await env.DB.prepare("DELETE FROM game").run();
 	});
 });
+
+describe("Migration 0055", () => {
+	const spalten = "id, release_id, kanal, art, reihe, preis_cents, vorher_cents, ebay_item_id, erstellt_am, aktualisiert_am, quittiert_am, entfallen_am, fassung_name";
+	const schema = async () =>
+		(
+			await env.DB.prepare("SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'preis_alarm' AND name NOT LIKE 'sqlite_%' ORDER BY name").all<{
+				type: string;
+				name: string;
+				sql: string;
+			}>()
+		).results;
+
+	// Die Tabelle wird auf den Stand von 0037 und 0046 zurueckgebaut, gefuellt
+	// und dann mit den Anweisungen der Datei migriert.
+	it("baut preis_alarm mit der Art 'median' neu auf und behaelt jede Zeile", async () => {
+		const queries = (nr: string) => env.TEST_MIGRATIONS.find((m) => m.name.startsWith(nr))!.queries;
+		const nachher = await schema();
+		const alt = [
+			...queries("0037").filter((q) => /preis_alarm/.test(q) && !/ALTER TABLE release/.test(q)),
+			...queries("0046").filter((q) => /ALTER TABLE preis_alarm/.test(q)),
+		];
+		expect(alt).toHaveLength(4);
+
+		await env.DB.batch(["plan_entry", "release", "game"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+		await env.DB.batch([env.DB.prepare("DROP TABLE preis_alarm"), ...alt.map((q) => env.DB.prepare(q))]);
+		await env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (1, 'x', 'x')").run();
+		await env.DB.prepare("INSERT INTO release (id, game_id, platform) VALUES (1, 1, 'PS4'), (2, 1, 'PS5')").run();
+		const zeile = env.DB.prepare(`INSERT INTO preis_alarm (${spalten}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+		const [a, b, c] = ["2026-11-03 18:00:00", "2026-11-04 18:00:00", "2026-11-05 18:00:00"];
+		await env.DB.batch([
+			zeile.bind(3, 1, "gebraucht", "tief", "markt", 800, 1000, "111", a, b, c, null, null), // quittiert
+			zeile.bind(7, 1, "gebraucht", "grenze", "haendler", 900, 1000, "222", a, b, null, c, null), // entfallen
+			zeile.bind(8, 1, "gebraucht", "tief", "markt", 700, 800, null, b, c, null, null, null), // offen
+			zeile.bind(12, 2, "store", "tief", "store", 5939, 7999, null, a, a, null, null, "Deluxe"), // offen, hoehere Fassung
+		]);
+		const lies = async () => (await env.DB.prepare(`SELECT ${spalten} FROM preis_alarm ORDER BY id`).all()).results;
+		const vorher = await lies();
+		expect(vorher).toHaveLength(4);
+		const median = () => zeile.bind(20, 2, "gebraucht", "median", "markt", 1699, 2499, null, a, a, null, null, null).run();
+		await expect(median()).rejects.toThrow(/CHECK/);
+
+		await env.DB.batch(queries("0055").map((q) => env.DB.prepare(q)));
+
+		expect(await lies()).toEqual(vorher);
+		expect(await schema()).toEqual(nachher);
+		expect(nachher.map((s) => s.name)).toEqual(["idx_preis_alarm_offen", "idx_preis_alarm_release", "preis_alarm"]);
+		await median();
+		// Der eindeutige Teilindex haelt: keine zweite offene, eine quittierte schon.
+		await expect(zeile.bind(21, 1, "gebraucht", "tief", "markt", 1, 2, null, a, a, null, null, null).run()).rejects.toThrow(/UNIQUE/);
+		await zeile.bind(21, 1, "gebraucht", "tief", "markt", 1, 2, null, a, a, c, null, null).run();
+		// Und die Loeschweitergabe: Mit dem Release gehen seine Meldungen.
+		await env.DB.prepare("DELETE FROM release WHERE id = 1").run();
+		expect((await lies()).map((z) => z.id)).toEqual([12, 20]);
+		await env.DB.batch(["preis_alarm", "release", "game"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+	});
+
+	it("keine View, kein Trigger und kein Fremdschluessel zeigt auf preis_alarm", async () => {
+		const { results } = await env.DB.prepare(
+			"SELECT name FROM sqlite_master WHERE sql LIKE '%preis_alarm%' AND tbl_name <> 'preis_alarm'",
+		).all();
+		expect(results).toEqual([]);
+	});
+});

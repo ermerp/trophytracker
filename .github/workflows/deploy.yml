@@ -160,12 +160,18 @@ jobs:
       #                        'ohne_id'-Release - mindestens 161, gemessen am 04.12.2026 (alle
       #                        'ohne_id'-Releases stammten aus dem Lauf). Die Gegenprobe vorher
       #                        ist die Sicherung: game steht in scripts/sicherung-pruefen.sh.
+      #   preis_alarm  (0055): Tabelle neu aufgebaut (CHECK auf art um 'median'), Zeilen umkopiert.
+      #                        ERWARTET WIRD DIE GLEICHHEIT von vorher und nachher, keine feste
+      #                        Zahl (22 am 19.12.2026). "Vorher" ist die Zahl im Dump, die
+      #                        scripts/sicherung-pruefen.sh gegen die Datenbank gehalten hat. Ein
+      #                        Preislauf zwischen Sicherung und Protokoll darf Zeilen ergaenzen.
       - name: Datenmigrationen protokollieren
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          alarme_vorher=$(grep -c 'INSERT INTO "preis_alarm"' backup.sql || true)
           npx wrangler d1 execute trophytracker --remote --json --command \
             "SELECT (SELECT COUNT(*) FROM trophy_progress WHERE release_id IS NOT NULL) AS zugeordnet,
                     (SELECT COUNT(*) FROM play_status) AS play_status,
@@ -207,8 +213,11 @@ jobs:
                     (SELECT COUNT(*) FROM market_offer_verworfen) AS verworfen,
                     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'unresolved_scan') AS offene_scans_tabelle,
                     (SELECT COUNT(*) FROM game WHERE store_concept_id IS NULL AND store_concept_am >= '2026-11-27 22:20:00' AND store_concept_am < '2026-11-27 22:21:00') AS concept_stempel_alt,
-                    (SELECT COUNT(DISTINCT g.id) FROM release r JOIN game g ON g.id = r.game_id WHERE r.store_befund = 'ohne_id' AND g.store_concept_am IS NULL) AS concept_neu_zu_fragen" \
-            | jq -r '.[0].results[0] |
+                    (SELECT COUNT(DISTINCT g.id) FROM release r JOIN game g ON g.id = r.game_id WHERE r.store_befund = 'ohne_id' AND g.store_concept_am IS NULL) AS concept_neu_zu_fragen,
+                    (SELECT COUNT(*) FROM preis_alarm) AS preisalarme,
+                    (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'preis_alarm' AND sql LIKE '%''median''%') AS alarm_art_neu,
+                    (SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'preis_alarm') AS alarm_indizes" \
+            | jq -r --arg alarme_vorher "$alarme_vorher" '.[0].results[0] |
                 "zugeordnete Listen: \(.zugeordnet)",
                 "play_status: \(.play_status) Zeilen, erwartet mindestens \(.ps_erwartet) (zugeordnete Listen mit Fortschritt)",
                 "review_queue: \(.review_queue) erstimport, erwartet \(.rq_erwartet) (zugeordnete Listen, nie durchgesehen, unter 100 %); dazu \(.rq_aenderungen) aus der Aenderungserkennung",
@@ -225,7 +234,8 @@ jobs:
                 "Angebotskennung: \(.mit_kennung) von \(.angebote_ebay) eBay-Zeilen mit Kennung (\(.kennungen) verschiedene) - ERWARTET GLEICHHEIT beider Zahlen, Migration 0033; Stand 11.10.2026: 372 und 357",
                 "Preisverlauf: \(.punkte_ohne_kennung) Punkte ohne Kennung - erwartet die Altzeilen (1 383 am 11.10.2026), kein Backfill moeglich; Sperrliste: \(.verworfen), erwartet 0",
                 "Offene Scans: Tabelle unresolved_scan \(if .offene_scans_tabelle == 0 then "entfernt" else "NOCH DA" end) - erwartet entfernt (Migration 0044); vor dem DROP 1 Zeile, Stand 29.11.2026",
-                "Concept-Stempel: \(.concept_stempel_alt) vom 27.11.2026 ohne Id uebrig - ERWARTET 0 (Migration 0045); \(.concept_neu_zu_fragen) Spiele an ohne_id-Releases werden neu gefragt, am 04.12.2026 gemessen 161"'
+                "Concept-Stempel: \(.concept_stempel_alt) vom 27.11.2026 ohne Id uebrig - ERWARTET 0 (Migration 0045); \(.concept_neu_zu_fragen) Spiele an ohne_id-Releases werden neu gefragt, am 04.12.2026 gemessen 161",
+                "Preisalarme: \($alarme_vorher) vorher, \(.preisalarme) nachher - ERWARTET GLEICHHEIT (Migration 0055), Stand 19.12.2026: 22; Art median \(if .alarm_art_neu == 1 then "erlaubt" else "NICHT ERLAUBT" end), \(.alarm_indizes) Indizes, erwartet 2"'
 
       - name: Worker und Assets deployen
         uses: cloudflare/wrangler-action@v4

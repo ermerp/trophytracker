@@ -33,7 +33,10 @@ echo "Dump: $(wc -c < "$dump") Byte, $(grep -c 'INSERT INTO' "$dump" || true) IN
 # Tabelle samt ihrer letzten Zeile, und eine Datenmigration prueft vorher die
 # Sicherung. Danach gibt es sie nicht mehr; sie faellt dann unter "nicht in
 # der Datenbank" unten und wird uebersprungen.
-tabellen="trophy_progress trophy trophy_group game release physical_copy digital_entitlement play_status review_queue plan_entry app_setting psn_zugang unresolved_scan"
+# preis_alarm kam mit Nachtrag 20g-b dazu: Migration 0055 baut die Tabelle neu
+# auf und kopiert ihre Zeilen um. Die Zahl im Dump ist zugleich das "vorher"
+# im Protokoll des Deploy-Jobs.
+tabellen="trophy_progress trophy trophy_group game release physical_copy digital_entitlement play_status review_queue plan_entry app_setting psn_zugang unresolved_scan preis_alarm"
 
 # NUR pruefen, was es in der Datenbank schon gibt.
 #
