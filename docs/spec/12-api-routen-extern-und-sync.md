@@ -32,7 +32,7 @@ GET    /api/export/:liste.csv         sammlung|wunsch|todo|backlog|kauf|luecken|
 GET    /api/export/backup.json        Vollsicherung: die 19 Fachtabellen, ohne Rohantworten und Zugangsdaten (14.2)
 GET    /api/backup/status             { letzterErfolgAm, letzterCommit, tageSeit }
 GET    /api/betrieb/warnungen         { warnungen[]: art, stufe (rot|kenntnis), text, ziel?, zielText? } – ein D1-Aufruf (Stufe 18m; `zugangsende` entfällt seit 18m-c, 16.2)
-GET    /api/preisalarme               { alarme[]: id, releaseId, gameId, titel, plattform, kanal, art (tief|grenze), reihe, preisCents, vorherCents, aktualisiertAm } – offene Meldungen mit offener Absicht (Stufe 20g, 16.2)
+GET    /api/preisalarme               { alarme[]: id, releaseId, gameId, titel, plattform, kanal, art (tief|median|grenze), reihe, preisCents, vorherCents, aktualisiertAm } – offene Meldungen mit offener Absicht (Stufe 20g, 16.2)
 POST   /api/preisalarme/:id/quittieren  der Haken an der Meldung; 404, wenn sie nicht mehr offen ist (20g)
 POST   /api/preisalarme/:id/zuruecknehmen  nimmt den Haken zurück; 409, wenn es zu Release und Kanal eine neuere offene gibt
 POST   /api/backup/vermerk            Body: { zeitpunkt (ISO), commit? } – die Backup-Action meldet ihren Lauf
@@ -118,7 +118,7 @@ GET    /api/feed                      Dashboard-Feed aus ZWEI Quellen (Stufe 19b
                                       kein Blättern. Trophäenzeilen erst, wenn die Erstbefüllung durch ist
 GET    /api/releases/:id/trophaeen    die Trophäen EINES Release mit ihren Gruppen (Stufe 19b);
                                       je Release, nicht je Spiel – zwei Fassungen haben zwei Listen
-GET    /api/releases/:id/preise       der Preisverlauf EINES Release fürs Diagramm (Stufe 20f): { bis, punkte[], reihen[] } – `reihen` vor dem Verdichten (f2l, 6)
+GET    /api/releases/:id/preise       der Preisverlauf EINES Release fürs Diagramm (Stufe 20f): { bis, punkte[], reihen[], gemeldetCents } – `reihen` vor dem Verdichten (f2l, 6)
                                       mit reihe (haendler|markt|store), stand, preisCents und quelle. Die EINZIGE
                                       lesende Route auf price_snapshot. Verdichtet beim Lesen (Tag bis 90 Tage,
                                       davor Woche), ohne die Punkte verworfener Angebote (20h); `bis` ist der

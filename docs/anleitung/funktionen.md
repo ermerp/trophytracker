@@ -37,7 +37,7 @@ Was die Anwendung kann, je Zeile mit dem Abschnitt der Spezifikation, der es bes
 | Spielzeit und digitaler Besitz | Aus PSN ergänzt, nie importiert; `kauf` schlägt `plus`, PS+ ist eine Momentaufnahme | [7.7](../spec/07-7-psn-weitere-daten.md), [PS+](../spec/07-7-ps-plus-gegen-kauf.md) |
 | Einzeltrophäen | Jede Trophäe mit Seltenheit, Stufe und Fortschrittszähler; Liste je Release, Level und Jahre im Dashboard | [7.7](../spec/07-7-einzeltrophaeen.md) |
 | Dashboard | Kennzahlen je Plattform, Trophäen je Stufe, Feed aus zwei Quellen; Betriebswarnungen rot, „zur Kenntnis" und Zählendes an der Glocke | [13](../spec/13-1-ansichten.md) |
-| Preisalarm | Die Glocke meldet ein Allzeittief oder einen Preis unter der eigenen Grenze, je Release mit offener Absicht; Kanal nach Disc-Fassung, quittiert über den Haken | [16.2](../spec/16-2-preisalarm.md) |
+| Preisalarm | Die Glocke meldet ein Allzeittief, einen Preis deutlich unter dem üblichen (25 % und mindestens 5 €) oder unter der eigenen Grenze, je Release mit offener Absicht; Kanal nach Disc-Fassung, quittiert über den Haken | [16.2](../spec/16-2-preisalarm.md) |
 | Spiel anlegen | Aus der Sammlung oder beim Scannen, mit IGDB-Suche oder ohne IGDB-Eintrag | [9.2](../spec/09-barcode.md) |
 | Scannen | Kamera (Handy, Webcam), EAN-13/UPC-A/EAN-8, zwei Lesungen zur Bestätigung (UPC-A drei); „Überspringen" speichert nichts | [9](../spec/09-barcode.md) |
 | EAN-Auflösung | `ean_mapping` → `market_offer` → **eBay live** → upcitemdb als Rückfall, alles im Moment des Scannens | [9.2](../spec/09-barcode.md) |

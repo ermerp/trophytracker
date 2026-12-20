@@ -48,7 +48,7 @@ Trophäen-Level, Bestand je Plattform, letztes Platin, Trophäen je Jahr und was
 
 - **Hülle scannen:** Barcode vor die Kamera halten, Spiel bestätigen, fertig. Unbekannte Codes sucht die App online.
 - **Wünsche im Blick:** Gebrauchtpreis der Disc und Preis im Store nebeneinander, Rabatte inklusive.
-- **Preise verfolgen:** Verlauf je Spiel und ein Alarm bei Allzeittief oder unter der eigenen Grenze.
+- **Preise verfolgen:** Verlauf je Spiel und ein Alarm bei Allzeittief, deutlich unter dem üblichen Preis oder unter der eigenen Grenze.
 
 ### Und außerdem
 

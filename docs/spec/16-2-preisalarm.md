@@ -24,13 +24,16 @@ Reichweite am 09.10.2026 über die 60 Releases mit offener Absicht: 48 mit `ja`,
 eigenen Kanal. Gebaut ist der Store-Zweig trotzdem von Anfang an – in der
 finalen Stufe 1 tragen 113 der 157 offenen Releases den Befund „eBay kennt kein Angebot".
 
-#### Zwei Auslöser, eine Meldung
+#### Drei Auslöser, eine Meldung
+
+Der dritte, **25 % und mindestens 5 € unter dem üblichen Preis** (Nachtrag 20g-b), steht samt Messung und
+offenen Punkten in [16-2-preisalarm-median.md](16-2-preisalarm-median.md).
 
 1. **Grenze** am Release, „Preisalarm unter … €". **Sie sitzt am Release, nicht an der Absicht**
    (Entscheidung vom 30.10.2026): Ein Wunsch auf der Kaufliste ist eine Kopie, der Wunsch bleibt
    offen – zwei Grenzen hätten keine Regel. Wirksam und sichtbar nur bei offener Absicht. Ohne eigene Grenze
    zeigt das Feld den **automatischen Wert** (Entscheidung vom 16.12.2026, f2l; vorher leer): den
-   höchsten Preis, bei dem das Allzeittief meldet. Er wird bei der Anzeige gerechnet (`automatik`,
+   höchsten Preis, bei dem eine der automatischen Regeln meldet. Er wird bei der Anzeige gerechnet (`automatik`,
    `frontend/src/spieldetail/preisautomatik.ts`, gegen `alarmPruefen` getestet) und **nie
    gespeichert**: Antippen und Verlassen schreibt nichts, Überschreiben setzt eine eigene Grenze, „auf
    automatisch" nimmt sie zurück. Haben Händler und Markt je eine Schwelle, steht die höhere im
@@ -117,7 +120,7 @@ tiefsten Preis des Kanals** (Entscheidung vom 06.11.2026, „wenn weg, dann weg"
   wieder scharf.
 - **Gleicher Preis, anderes Angebot:** Die Meldung bleibt und bekommt die Angebots-Id, denn das
   Verwerfen (20h) trifft sie darüber.
-- **Kommt der Preis wieder, meldet er neu** (Entscheidung vom 06.11.2026): Das Entfallen hat keine
+- **Kommt der Preis wieder, meldet er neu** (Entscheidung vom 06.11.2026; die relative Regel bremst hier): Das Entfallen hat keine
   Karenz, ein Angebot, das eBay in einem Lauf nicht liefert, nimmt die Meldung mit. Sieht ein späterer
   Lauf denselben oder einen tieferen Preis – eine Grenz-Meldung: wieder unter der Grenze –, entsteht
   eine neue mit Art und Vergleichswert der alten; der Auslöser allein sähe das nie, der Punkt steht
@@ -156,41 +159,3 @@ wird türkis**, sobald ein Preisalarm offen ist: Rangfolge Rot → Preis → Pos
 „Offene Posten": Titel mit Plattform, darunter Reihe, Preis und Grund, rechts der Haken. Das Feld
 „Preisalarm unter … €" steht in der Release-Karte unter den Preisen und sagt, für welchen Kanal es
 gerade gilt.
-
-#### Offen, ausdrücklich
-
-- **Die relative Regel** wird gebaut als Nachtrag 20g-b: **25 % unter dem Median und
-  mindestens 5 €** (Entscheidungen des Nutzers vom 19.12.2026). Der Median ist der zeitgewichtete der letzten 30 Tage (Treppe):
-  Geschrieben wird nur bei Änderung, der einfache Median der Punkte wiegt Tage mit Bewegung schwerer
-  und fände bei 20 % nur 136 statt 165 Auslöser. **Gemessen am 19.12.2026**, lesend, auf 399 Reihen im Alarmkanal der 315
-  Releases mit offener Absicht und Preisreihe; gezählt ist nur, was das Allzeittief nicht meldet und
-  dessen voriger Preis noch über der Schwelle lag:
-
-  | Schwelle, Ersparnis gegen den Median | Auslöser 04.11.–18.12. | gerechnet je Tag, wenn alle Reihen 30 Tage alt sind |
-  |---|---|---|
-  | 20 %, ohne | 68 | 6,2 |
-  | 20 %, ab 5 € | 31 | 2,8 |
-  | 25 %, ohne | 44 | 4,0 |
-  | 25 %, ab 5 € | 27 | 2,5 |
-  | 30 %, ab 5 € | 24 | 2,2 |
-  | zum Vergleich: Allzeittief | 17 | 1,6 |
-
-  Heute sind 102 der 399 Reihen scharf, bis zum 31.12. werden es 307 (Wunschlisten-Import vom 27.11.).
-  Die Spalte rechts ist eine Hochrechnung über Reihentage, keine Messung. Eine Messung vom 06.11. fand
-  12 Auslöser in einer Nacht (ein Store-Sale, Mindestalter 30 Tage); hier sind es höchstens 4 am Tag.
-
-#### Plan 20g-b – relative Regel (vom Nutzer freigegeben am 19.12.2026, noch nicht gebaut)
-
-- **Auslöser** in `alarmPruefen`, dritte Art `median`, je Reihe: mindestens 30 Tage alt und 3 Punkte (wie das
-  Allzeittief), Preis ≤ 75 % des zeitgewichteten 30-Tage-Medians und mindestens 5 € darunter. Er meldet nur
-  beim Unterschreiten: Lag schon der vorige Preis unter der Schwelle, schweigt er. Bei gleichem Preis trägt
-  das Tief, dann der Median, dann die Grenze. Entfallen, Wiederkommen, Haken und Verwerfen bleiben wie heute.
-- **Migration:** `preis_alarm` neu aufbauen, weil der CHECK auf `art` nur `tief` und `grenze` erlaubt (22 Zeilen
-  am 19.12., Zeilenzahl vorher und nachher im Deploy-Log, erwartet Gleichheit). Abwärtskompatibel.
-- **Keine neue Abfrage:** Die Lage liest die Punkte der Reihen schon.
-- **Oberfläche:** Glocke „32 % unter dem üblichen Preis von … €"; das Feld „Preisalarm unter" zeigt den höchsten
-  Preis, bei dem eine der Regeln meldet, und nennt sie. Prüfen, ob die Liste neben der Meldung den teureren
-  Händlerpreis zeigt ([16.4](16-4-finale-stufen.md)).
-- **Vor dem Deploy:** das Nachspielen mit dem echten Code und die vollständige Liste für den Nutzer. Mit dem
-  Mess-Skript: 27 Meldungen an 22 Releases vom 04.11. bis 18.12. (Händler 6, Markt 15, Store 6), höchstens 4 am Tag;
-  6 Reihen liegen heute schon darunter und melden nicht.

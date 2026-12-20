@@ -8,7 +8,7 @@ unten ausdrücklich als offen.
 
 **Reihenfolge** (Entscheidung des Nutzers vom 09.10.2026): **20h**, dann **20f**, dann
 **20g** – danach die finalen Stufen ([16.4](16-4-finale-stufen.md)).
-20h und 20f sind am 11.10.2026 abgenommen, 20g ist am 30.10.2026 gebaut; offen bleibt dort nur die relative Regel: am 19.12.2026 gemessen, entschieden und als Nachtrag **20g-b** geplant, **das ist der nächste Schritt** ([16-2-preisalarm.md](16-2-preisalarm.md)).
+20h und 20f sind am 11.10.2026 abgenommen, 20g ist am 30.10.2026 gebaut; die relative Regel folgte am 20.12.2026 als Nachtrag **20g-b** ([16-2-preisalarm-median.md](16-2-preisalarm-median.md)). **Nächster Schritt ist die Verdichtung des Preisverlaufs ab dem 01.01.2027** (unten).
 
 **Vor 20g eingeschoben** (16.10.2026): Stufe 18g und die Frage, ob der Free Tier die Automatik noch trägt ([16-2-cpu-und-betrieb.md](16-2-cpu-und-betrieb.md)), dazu die Betriebswarnungen (18m, gebaut am 18.10.2026).
 
@@ -106,8 +106,8 @@ Einträge sind frei.
 
 #### 20g – Preisalarm (**gebaut am 30.10.2026, deployt am 03.11.2026**)
 
-Steht in [16-2-preisalarm.md](16-2-preisalarm.md): Kanal, Auslöser, Schreibweg, Oberfläche und was
-offen bleibt.
+Steht in [16-2-preisalarm.md](16-2-preisalarm.md): Kanal, Auslöser, Schreibweg, Oberfläche; die relative
+Regel (20g-b) und was offen bleibt in [16-2-preisalarm-median.md](16-2-preisalarm-median.md).
 
 #### 18t – Käufe ohne Spiel (gebaut und deployt am 27.11.2026) und Stufe b
 

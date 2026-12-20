@@ -159,7 +159,7 @@ er ohne Verlust entfallen.
 
 **Verdichtet wird beim Lesen**, seit f2l im Code (`verdichten`, `src/domain/preisverlauf.ts`)
 statt in SQL: tageweise innerhalb von 90 Tagen, davor auf den Montag der Woche. Dieselbe eine
-Abfrage liefert so auch `reihen` – Tief, Beginn und Punktzahl je Reihe **vor** dem Verdichten, mit
+Abfrage liefert so auch `reihen` – Tief, Beginn, Punktzahl, üblicher und jüngster Preis je Reihe **vor** dem Verdichten, mit
 den Ausschlüssen des Auslösers –, aus denen der automatische Alarmwert entsteht ([16.2](16-2-preisalarm.md)).
 Gemessen am 11.10.2026 hatte die größte Reihe 7 Punkte, im Mittel 2,06 über 672 Reihen; die
 Wochenstufe greift erstmals im Januar 2027. Lesekosten: **964 Zeilen** (vor f2l 1 195, gemessen am
