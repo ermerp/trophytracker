@@ -50,7 +50,7 @@ Trophy level, games per platform, latest platinum, trophies per year and recent 
 
 - **Scan the case:** point the camera at the barcode, confirm the game, done. Unknown codes are looked up online.
 - **Keep an eye on your wishes:** the price of a used disc next to the store price, discounts included.
-- **Track prices:** a history for each game and an alert for all-time lows or prices below your own limit.
+- **Track prices:** a history for each game and an alert for all-time lows, prices well below the usual, or prices below your own limit.
 
 ### And more
 

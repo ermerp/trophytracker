@@ -1,6 +1,6 @@
 import type { AlarmArt, AlarmAusgang, AlarmKanal, AlarmLage, AlarmReihe, Punkt } from "../domain/preisalarm";
 import { GESEHEN_TAGE, istEntfallen } from "../domain/preisalarm";
-import { letzterStoreWechsel } from "./preise";
+import { letzterStoreWechsel, MELDUNG_VERWORFEN } from "./preise";
 
 /**
  * Preisalarm (Stufe 20g): die Lage vor dem Schreiben, die Meldungen hinter
@@ -29,7 +29,7 @@ export type OffenerAlarm = {
 	titel: string;
 	plattform: string;
 	kanal: AlarmKanal;
-	art: "tief" | "grenze";
+	art: AlarmArt;
 	reihe: AlarmReihe;
 	preisCents: number;
 	vorherCents: number;
@@ -87,9 +87,9 @@ export class PreisalarmRepository {
 				.bind(...ids),
 			this.db
 				.prepare(
-					"SELECT a.id, a.release_id, a.kanal, a.art, a.preis_cents, a.vorher_cents, a.ebay_item_id, " +
+					"SELECT a.id, a.release_id, a.kanal, a.art, a.preis_cents, a.vorher_cents, a.ebay_item_id, a.aktualisiert_am, " +
 						"a.quittiert_am IS NOT NULL AS quittiert, a.entfallen_am IS NOT NULL AS entfallen, " +
-						"EXISTS (SELECT 1 FROM market_offer_verworfen v WHERE v.release_id = a.release_id AND v.ebay_item_id = a.ebay_item_id) AS verworfen " +
+						`${MELDUNG_VERWORFEN} AS verworfen ` +
 						`FROM preis_alarm a WHERE a.release_id IN (${p}) ORDER BY a.id`,
 				)
 				.bind(...ids),
@@ -127,6 +127,7 @@ export class PreisalarmRepository {
 						grenzeAm: z.preis_grenze_am,
 						punkte: {},
 						offen: {},
+						gemeldet: {},
 						letzteGrenzeAm: z.letzte_grenze,
 						storeMitProdukt: false,
 					});
@@ -140,6 +141,7 @@ export class PreisalarmRepository {
 					preis_cents: number;
 					vorher_cents: number;
 					ebay_item_id: string | null;
+					aktualisiert_am: string;
 					quittiert: number;
 					entfallen: number;
 					verworfen: number;
@@ -149,6 +151,7 @@ export class PreisalarmRepository {
 					// Nach Id geordnet: Die juengste Meldung des Kanals gewinnt. Ist
 					// sie quittiert oder verworfen, kommt der alte Preis nicht wieder.
 					const meldung = { id: z.id, art: z.art, preisCents: z.preis_cents, vorherCents: z.vorher_cents };
+					if (z.verworfen === 0) (l.gemeldet[z.kanal] ??= []).push({ preisCents: z.preis_cents, am: z.aktualisiert_am });
 					const zurueck = z.entfallen === 1 && z.quittiert === 0 && z.verworfen === 0;
 					(l.entfallen ??= {})[z.kanal] = zurueck ? meldung : undefined;
 					if (z.entfallen === 0 && z.quittiert === 0) l.offen[z.kanal] = { ...meldung, ebayItemId: z.ebay_item_id };

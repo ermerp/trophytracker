@@ -554,3 +554,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 19.12.2026 | **Relative Regel des Preisalarms: 25 % unter dem 30-Tage-Median und mindestens 5 € Ersparnis**; Plan 20g-b freigegeben, gebaut wird in einer neuen Sitzung | [16.2](spec/16-2-preisalarm.md) |
 | 19.12.2026 | **Verdichtung des Preisverlaufs: je Woche bleiben der letzte und der tiefste Preis** | [16.2](spec/16-2-offene-stufen.md) |
 | 20.12.2026 | **Abweichung der Nachtläufe vom CPU-Budget hingenommen**: Solange Cloudflare keinen Lauf abbricht, wird nichts geändert – ersetzt die Bewertung vom 16.12. und die Bedingung zur Disc-Portion | [16.2](spec/16-2-bewertung-20-12.md) |
+| 20.12.2026 | **Relative Preisregel bekommt eine Bremse:** 30 Tage nach einer Meldung meldet sie nur, was tiefer liegt als der tiefste gemeldete Preis – Ausnahme von „keine Sperrfrist“ (11.10.) und „kommt der Preis wieder, meldet er neu“ (06.11.), nur für diese Regel | [16.2](spec/16-2-preisalarm-median.md) |
+| 20.12.2026 | **Prozentwert des Preisalarms in den Einstellungen, mit Vorschau: nur wenn nötig**, nach den echten Meldungen im Januar 2027 | [16.2](spec/16-2-preisalarm-median.md) |

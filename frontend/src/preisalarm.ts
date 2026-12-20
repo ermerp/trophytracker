@@ -14,11 +14,14 @@ export type Preisalarm = {
   titel: string
   plattform: string
   kanal: 'gebraucht' | 'store'
-  /** `tief`: Allzeittief seiner Reihe; `grenze`: unter der Grenze am Release. */
-  art: 'tief' | 'grenze'
+  /**
+   * `tief`: Allzeittief seiner Reihe; `median`: deutlich unter ihrem üblichen
+   * Preis (20g-b); `grenze`: unter der Grenze am Release.
+   */
+  art: 'tief' | 'grenze' | 'median'
   reihe: 'haendler' | 'markt' | 'store'
   preisCents: number
-  /** Das bisherige Tief (`tief`) oder die Grenze (`grenze`). */
+  /** Das bisherige Tief (`tief`), der übliche Preis (`median`) oder die Grenze (`grenze`). */
   vorherCents: number
   /** Name der höheren Store-Fassung, deren Preis gemeldet ist (20j-d) – sonst null. */
   fassungName: string | null
@@ -37,11 +40,13 @@ export function preisalarmText(
 ): string {
   const kurz = a.fassungName ? fassungKurzname(a.fassungName, a.titel ?? '') : ''
   const fassung = a.fassungName ? ` · ${kurz === '' ? a.fassungName : kurz}` : ''
-  const grund =
-    a.art === 'tief'
-      ? `Allzeittief, ${Math.round((1 - a.preisCents / a.vorherCents) * 100)} % unter ${euro(a.vorherCents)}`
-      : `unter deiner Grenze von ${euro(a.vorherCents)}`
-  return `${REIHE[a.reihe]} ${euro(a.preisCents)}${fassung} · ${grund}`
+  const prozent = Math.round((1 - a.preisCents / a.vorherCents) * 100)
+  const grund: Record<Preisalarm['art'], string> = {
+    tief: `Allzeittief, ${prozent} % unter ${euro(a.vorherCents)}`,
+    median: `${prozent} % unter dem üblichen Preis von ${euro(a.vorherCents)}`,
+    grenze: `unter deiner Grenze von ${euro(a.vorherCents)}`,
+  }
+  return `${REIHE[a.reihe]} ${euro(a.preisCents)}${fassung} · ${grund[a.art]}`
 }
 
 /**

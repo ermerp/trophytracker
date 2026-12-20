@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { anfrage, datumMitJahr, euro } from '../api'
 import { centsAlsEingabe } from '../preisalarm'
-import { automatik, beimVerlassen, type Automatik } from './preisautomatik'
-import { REIHENNAME, type Preisantwort } from './preisreihen'
+import { automatik, beimVerlassen, schwellenText, type Automatik } from './preisautomatik'
+import type { Preisantwort } from './preisreihen'
 import type { Release } from './typen'
 
 /**
  * „Preisalarm unter … €" (Stufe 20g) – die Grenze am Release, nur bei offenem
  * Wunsch oder Kauf (`preisalarm` kommt sonst als null).
  *
- * Ohne eigene Grenze steht im Feld der **automatische Wert**, 10 % unter dem
- * bisherigen Tief (Entscheidung des Nutzers vom 16.12.2026) – leiser gesetzt,
- * bei der Anzeige gerechnet, nie gespeichert (`preisautomatik.ts`). Eine eigene
- * Grenze ersetzt den Alarm bei einem neuen Tief nicht, beide bleiben.
+ * Ohne eigene Grenze steht im Feld der **automatische Wert**, der höchste
+ * Preis, bei dem ein neues Tief oder der Abstand zum üblichen Preis meldet
+ * (Entscheidungen des Nutzers vom 16. und 19.12.2026) – leiser gesetzt, bei der
+ * Anzeige gerechnet, nie gespeichert (`preisautomatik.ts`). Eine eigene Grenze
+ * ersetzt den automatischen Alarm nicht, beide bleiben.
  *
  * Gespeichert wird beim Verlassen des Feldes oder mit Enter, und nur, was der
  * Nutzer wirklich geändert hat; leer heißt wieder automatisch (`null`).
@@ -41,7 +42,7 @@ export function PreisGrenze({
   const eigen = alarm.grenzeCents
   // Ohne `reihen` (Antwort aus dem Offline-Cache von vor f2l) lieber kein Wert
   // als einer aus den verdichteten Punkten, der nicht stimmt.
-  const auto = verlauf?.reihen ? automatik(verlauf.reihen, alarm.kanal, verlauf.bis) : null
+  const auto = verlauf?.reihen ? automatik(verlauf.reihen, alarm.kanal, verlauf.bis, verlauf.gemeldetCents?.[alarm.kanal] ?? null) : null
   const gilt = eigen ?? auto?.cents ?? null
 
   const speichern = (cents: number | null) => {
@@ -109,7 +110,7 @@ export function PreisGrenze({
               ? `Dein Wert – liegt schon darunter (${euro(alarm.aktuellCents)}), der nächste Preislauf meldet.`
               : 'Dein Wert.'}{' '}
             Gilt für {kanal}.
-            {auto !== null && auto.cents !== null && ` Ein neues Tief meldet weiterhin auch, ab ${euro(auto.cents)}.`}
+            {auto !== null && auto.cents !== null && ` Der automatische Alarm meldet weiterhin auch, ab ${euro(auto.cents)}.`}
           </>
         )}
       </p>
@@ -135,11 +136,7 @@ export function PreisGrenze({
 
 /** Woher der automatische Wert kommt – oder ab wann es ihn gibt. */
 function automatikText(a: Automatik): string {
-  if (a.cents !== null) {
-    // Händler und Markt haben je ein eigenes Tief; im Feld steht das höhere.
-    const je = a.schwellen.length > 1 ? ` (${a.schwellen.map((s) => `${REIHENNAME[s.reihe]} ${euro(s.cents)}`).join(', ')})` : ''
-    return `Automatisch: 10 % unter dem bisherigen Tief${je}. Zum Ändern überschreiben.`
-  }
+  if (a.cents !== null) return `Automatisch: ${schwellenText(a.schwellen)}. Zum Ändern überschreiben.`
   if (a.abMs !== null) return `Automatisch frühestens ab ${datumMitJahr(new Date(a.abMs).toISOString())}, nach 30 Tagen Preisverlauf.`
   return a.wartet ? 'Automatisch erst nach der nächsten Preisänderung.' : 'Automatisch erst 30 Tage nach dem ersten Preis.'
 }

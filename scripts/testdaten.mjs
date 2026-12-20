@@ -431,6 +431,35 @@ s(
 		"FROM (SELECT release_id, ROW_NUMBER() OVER (ORDER BY release_id) AS n FROM plan_entry " +
 		"WHERE kind = 'wunsch' AND status = 'offen' AND release_id IS NOT NULL) WHERE n <= 4;",
 );
+// Dazu eine Meldung unter dem ueblichen Preis (Nachtrag 20g-b) an 9005, mit
+// der Reihe, aus der sie stammt: Das Tief von 21,99 liegt vor dem Sprung, der
+// uebliche Preis ist 34,99. Der Preis der Meldung ist der des Angebots oben.
+// 9006 und 9007 stehen noch ueber ihrer Schwelle: Dort nennt das Feld
+// "Preisalarm unter" den ueblichen Preis - an 9006 neben dem Tief des
+// Haendlers, der laengste Text, den das Feld kennt.
+for (const [id, reihe, punkte] of [
+	[9005, "markt", [[75, 2199], [60, 3499], [1, 2385]]],
+	[9006, "markt", [[75, 1599], [60, 2999], [1, 2482]]],
+	[9006, "haendler", [[75, 2699], [60, 2799], [4, 2789]]],
+	[9007, "markt", [[75, 1399], [60, 2799], [1, 2579]]],
+	// 9008 hat vor 20 Tagen schon gemeldet (unten): Ein neuer Preis muss tiefer
+	// liegen, und das Feld sagt es - hoeher als das Tief von 18,99 hergibt.
+	[9008, "markt", [[75, 1899], [60, 3499], [20, 1999], [18, 3499], [1, 2676]]],
+]) {
+	s(
+		"INSERT INTO price_snapshot (release_id, channel, kanal, source, condition, price_cents, currency, captured_at) VALUES " +
+			punkte.map(([tage, cents]) => `(${id}, 'gebraucht', '${reihe}', '${reihe === "markt" ? "ebay" : "rebuy"}', 'Gut', ${cents}, 'EUR', datetime('now', '-${tage} days'))`).join(", ") +
+			";",
+	);
+}
+s(
+	"INSERT INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, erstellt_am, aktualisiert_am) VALUES " +
+		"(9005, 'gebraucht', 'median', 'markt', 2385, 3499, datetime('now', '-1 days'), datetime('now', '-1 days'));",
+);
+s(
+	"INSERT INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, erstellt_am, aktualisiert_am, quittiert_am) VALUES " +
+		"(9008, 'gebraucht', 'median', 'markt', 1999, 3499, datetime('now', '-20 days'), datetime('now', '-20 days'), datetime('now', '-19 days'));",
+);
 for (const [grenze, versatz] of [[1000, 0], [99999, 1]]) {
 	s(
 		`UPDATE release SET preis_grenze_cents = ${grenze}, preis_grenze_am = datetime('now', '-3 days') WHERE id = ` +
