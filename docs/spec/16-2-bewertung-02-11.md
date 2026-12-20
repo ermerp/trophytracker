@@ -61,8 +61,8 @@ Die Entkopplung vom 25.10.2026 bleibt: Scheitert der JSON-Teil, wird der Dump tr
 
 **Entschieden am 02.11.2026: Die Portion bleibt bei 50.** Ein Aufruf macht eine feste Zahl von
 D1-Aufrufen (Seite holen, Kandidaten in einer Abfrage, Berechtigungen erkennen; eine Schleife nur über
-neue Käufe), eine kleinere Portion senkte die Kosten kaum und bräuchte mehr Aufrufe. **Weiter offen:** ob
-die Kaufliste wie Markt und Store in eine Action gehört.
+neue Käufe), eine kleinere Portion senkte die Kosten kaum und bräuchte mehr Aufrufe. Die
+Kaufliste bleibt im Worker ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)).
 
 #### Das Budget arbeitender Aufrufe
 
@@ -125,9 +125,8 @@ deren Leerlauf allein bis 17 ms liegt.
   Zeilen, davon rund 1 340 die Zählung, die vorher als eigener Aufruf lief. **Erster Produktionswert**
   (Nacht zum 28.11., nach dem Import außer der Reihe): 7 ms für 50 Spiele in LHR, 9 ms für 18 in DFW
   ([Nächte](16-2-naechte-4.md)) – n = 1 je Portion. **Mehrere volle Portionen kommen nicht mehr** (gezählt am 16.12.): 11 Spiele
-  in der Nacht zum 17.12. (9 ms, FRA, [Nächte](16-2-naechte-6.md)) und 49 am 28.12. Die Nachtläufe werden deshalb nach
-  dem Wochenlauf vom 20.12. neu bewertet (Entscheidung des Nutzers vom 16.12.). Liegt ein voller Aufruf über 10 ms, bekommt er eine eigene, kleinere Portion (heute 50, geteilt mit dem
-  Auffrischen; ein eigener Nachtrag, nicht zugleich). **Verworfen:** eine Vorabmessung im eigenen
+  in der Nacht zum 17.12. (9 ms, FRA, [Nächte](16-2-naechte-6.md)) und 49 am 28.12. Auch über 10 ms bleibt die Portion bei 50,
+  solange nichts abbricht ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)). **Verworfen:** eine Vorabmessung im eigenen
   Messworker mit nachgebauter IGDB-Antwort (Entscheidung des Nutzers vom 21.11.2026) – sie hätte nur
   das Verhältnis alt zu neu gezeigt, nicht den Produktionswert. **Offen, klein:** Die Messung der Disc-Auswahl in
   `test/lesekosten.spec.ts` (Stufe 14) misst eine Abschrift der SQL statt der Abfrage aus dem Code.
@@ -184,8 +183,8 @@ Aufrufe mehr je Nacht, also mehr CPU insgesamt, und das PSN-Fenster würde in Ka
 **Zurückgestellt, nicht vor dem 13.12.2026:** `ACCESS_RESTZEIT_MS` von zehn auf drei Minuten. Ein Token gilt
 eine Stunde; die Anmeldung wandert dann von der Spitze um 00:55 zum Aufruf um 01:00, je Nacht bleibt es bei
 derselben Zahl – und sie verschiebt den Sprung der Refresh-Frist (der Sprung auf den 07.12. kam aus der
-Erneuerung um 00:55), solange die Frist vom 13.12. beobachtet wird. **Offen, Entscheidung des Nutzers:** ob die
-Abweichung vom Budget durch den Standort (DEN) als bekannt gilt oder kleinere Portionen erzwingt.
+Erneuerung um 00:55), solange die Frist vom 13.12. beobachtet wird. **Beides geschlossen** am 20.12.2026, samt der
+Abweichung durch den Standort DEN ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)).
 **Offen, gefunden beim Bau von 18o-b:** Spitze und Volllauf der Spielzeit ordnen gespielte Titel zu, ohne ein
 Ereignis zu schreiben (`spielzeitSchreiben`); CLAUDE.md verlangt eines, 8.5 nennt den Fall nicht. Die lokale
 Zuordnung aus 18o-b protokolliert (Entscheidung des Nutzers vom 04.12.2026).

@@ -24,7 +24,8 @@
   Cross-Gen-Meldung, gleich ob der Vermerk neu ist (`src/sync/besitz.ts`). Geschrieben wurde nichts – kein Ereignis in der
   Nacht, weiter zwei Vermerke. Im Wochenlauf ist die Summe 2 damit der Normalfall, solange beide Käufe bestehen.
 - **Leerlauf:** PSN 1–7 ms (n = 7), Wartung 1–11 (n = 21); 11 ms um 03:35 in HKG, das P99 der Wartung damit über 10. DEN im
-  Leerlauf unauffällig (1, 2, 6 ms; 19.12.: bis 13), der offene Punkt „DEN-Abweichung" (16.2) bleibt.
+  Leerlauf unauffällig (1, 2, 6 ms; 19.12.: bis 13), der Punkt „DEN-Abweichung" ist geschlossen
+  ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)).
 - **Sync:** fertig 00:50, 432 Titel, 0 eingereiht, 0 Fehlversuche. Trophäen 9 (ORD), Level 9 (HKG), `jahre` 6,
   `igdb_auffrischen` 6 und 9 ms (LHR und NRT, 50 und 38 Spiele).
 - **Anmeldung:** drei `refresh` (00:00, 00:55, 01:45), kein Rückfall. Frist unverändert **29.12. 00:55 UTC**.

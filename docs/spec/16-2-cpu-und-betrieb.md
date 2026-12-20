@@ -5,9 +5,11 @@
 Teil von Abschnitt 16.2 (die übrigen offenen Teile: [16-2-offene-stufen.md](16-2-offene-stufen.md)),
 aufgeteilt am 17.10.2026, weil die Datei die Grenze von rund 15 KB überschritt.
 
-#### Offen: die CPU-Grenze
+#### Die CPU-Grenze
 
-Seit dem 10.10.2026 bricht die Laufzeit Cron-Aufrufe an der 10-ms-Grenze ab; kein Schritt bleibt
+**Stand 20.12.2026: Abweichung hingenommen, keine Änderung ohne Abbruch** ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)).
+
+Vom 10. bis 16.10.2026 brach die Laufzeit Cron-Aufrufe an der 10-ms-Grenze ab; kein Schritt blieb
 darunter, auch der Leerlauf nicht. **Gemessen ist seit Stufe 18h, wohin die CPU geht: in die
 D1-Aufrufe** (rund 0,7 ms je Abfrage des echten Codes, ein Batch kostet je Anweisung ein
 Zwanzigstel), nicht ins Rechnen ([10-1-cron-cpu.md](10-1-cron-cpu.md)).
@@ -67,7 +69,7 @@ sinnvollen Portion gegen dieses Budget:
   Woche, mit „nur digital?" und dem Aufräumen) statt 103 / 85, **8 / 7 Anweisungen** statt 130 / 112,
   gelesen 614 / 468 statt 494 / 372 Zeilen, geschrieben unverändert 182 / 0. **Kaufliste-Nacht zum
   25.10.2026:** 11–26 ms je Aufruf, Median 19 (n = 15) statt 35–108 – gut die Hälfte weniger, aber
-  über dem Budget; ob die Portion von 50 kleiner wird, ist offen ([16-2-bewertung-02-11.md](16-2-bewertung-02-11.md)). Seither steigt der Median bei gleicher Menge (735 Einträge) wieder: 9 (29.11.), 10 (06.12.), 12 ms (13.12., drei Aufrufe in HKG 13–17) – gehört in die Bewertung nach dem Wochenlauf vom 20.12. ([Nacht zum 13.12.](16-2-naechte-6.md)).
+  über dem Budget; die Portion bleibt bei 50 ([16-2-bewertung-02-11.md](16-2-bewertung-02-11.md)). Der Median seither bei gleicher Menge (735 Einträge): 9 (29.11.), 10 (06.12.), 12 ms (13.12., drei Aufrufe in HKG 13–17), 10 ms am 20.12.; bleibt so ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)).
 - **Store → GitHub Action nach dem Muster von 20i: Stufe 20j** (Entscheidungen des Nutzers vom
   20.10.2026; **gebaut und deployt am 22.10.2026**: Teil A 15:40 UTC, Probelauf 16:47 fehlerfrei,
   Teil B – Store aus dem Worker – gegen 16:55; [7.4](07-4-store-preise.md)). Die ersten

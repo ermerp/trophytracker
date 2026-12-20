@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 299 | 20.12.2026 | **Nachtläufe bewertet:** sieben Nächte, arbeitende Aufrufe Median 9, P90 15 ms, kein Cron-Abbruch seit dem 17.10.; Abweichung vom Budget hingenommen, keine Änderung ohne Abbruch; Nacht zum 20.12. ausgewertet | [16.2](spec/16-2-bewertung-20-12.md), [16.2](spec/16-2-naechte-7.md) |
 | 298 | 19.12.2026 | **Relative Preisregel gemessen und entschieden** (25 % unter dem 30-Tage-Median, mindestens 5 €), Plan 20g-b freigegeben; die Verdichtung behält je Woche den letzten und den tiefsten Preis, zu bauen ab 01.01.2027 | [16.2](spec/16-2-preisalarm.md), [16.2](spec/16-2-offene-stufen.md) |
 | 297 | 19.12.2026 | **Pakete aktualisiert** – hono 4.13.27 schließt eine Lücke im Schutz vor fremden Seiten (Ping eines Links, mit Test), dazu react-router, vite und vitest; `wrangler` und `workerd` bleiben vorerst, weil ihr neues SQLite andere Indizes wählt | [16.4](spec/16-4-offen-dezember.md) |
 | 296 | 19.12.2026 | **Finale Stufe 5, f5b bis f5d: Startseite auf GitHub** – README als Schaufenster mit neun Bildern aus einem Demo-Bestand, englische Fassung, Lizenz MIT; dazu Glocke, Karte „Wie ich dastehe" und markierter Trophäenfilter | [16.4](spec/16-4-finale-stufen.md), [13.2](spec/13-2-trophaeen-und-dashboard.md) |
