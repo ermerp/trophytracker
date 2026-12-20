@@ -553,3 +553,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 19.12.2026 | **Zum Abschluss werden alle gemergten Branches gelöscht**, lokal und auf GitHub, außer etwas muss unbedingt bleiben | [16.4](spec/16-4-finale-stufen.md) |
 | 19.12.2026 | **Relative Regel des Preisalarms: 25 % unter dem 30-Tage-Median und mindestens 5 € Ersparnis**; Plan 20g-b freigegeben, gebaut wird in einer neuen Sitzung | [16.2](spec/16-2-preisalarm.md) |
 | 19.12.2026 | **Verdichtung des Preisverlaufs: je Woche bleiben der letzte und der tiefste Preis** | [16.2](spec/16-2-offene-stufen.md) |
+| 20.12.2026 | **Abweichung der Nachtläufe vom CPU-Budget hingenommen**: Solange Cloudflare keinen Lauf abbricht, wird nichts geändert – ersetzt die Bewertung vom 16.12. und die Bedingung zur Disc-Portion | [16.2](spec/16-2-bewertung-20-12.md) |
