@@ -18,7 +18,10 @@
  *   Reihe und mit derselben Mindesthistorie: mindestens 25 % UND mindestens
  *   5 EUR unter dem ueblichen Preis, dem zeitgewichteten Median der letzten
  *   30 Tage. Nur beim Unterschreiten: Lag schon der juengste Preis der Reihe
- *   unter der Schwelle, schweigt er.
+ *   unter der Schwelle, schweigt er. Und er wiederholt sich nicht
+ *   (Entscheidung vom 20.12.2026): Gab es im Kanal in den letzten 30 Tagen
+ *   eine Meldung, entsteht eine neue nur zu einem Preis unter dem tiefsten
+ *   gemeldeten (`tiefsterGemeldeter`).
  * - **Grenze** am Release: meldet beim Unterschreiten und wird erst wieder
  *   scharf, wenn der Preis ueber die Grenze zurueckgeht - oder die Grenze neu
  *   gesetzt wird. Eine neue Grenze ueber dem aktuellen Preis meldet beim
@@ -31,7 +34,8 @@
  * liegt: Dann stimmt sie noch und zeigt den neuen Preis. Kommt der Preis nach
  * dem Entfallen wieder, meldet er neu (Entscheidung vom 06.11.2026) - das
  * Allzeittief saehe ihn sonst nie: Sein Punkt steht schon in der Reihe. Die
- * Median-Meldung folgt, entfaellt und kommt wieder wie das Allzeittief.
+ * Median-Meldung folgt und entfaellt wie das Allzeittief; wieder kommt sie nur
+ * an der Bremse vorbei, also tiefer als zuletzt gemeldet.
  */
 
 export type AlarmKanal = "gebraucht" | "store";
@@ -50,6 +54,8 @@ export const MINDEST_PUNKTE = 3;
 export const MEDIAN_TAGE = 30;
 /** So weit muss ein Preis mindestens unter dem Median liegen, neben den 25 % (20g-b). */
 export const MEDIAN_ABSTAND_CENTS = 500;
+/** So lange bremst eine Meldung jede neue Median-Meldung, die nicht tiefer liegt (20.12.2026). */
+export const BREMSE_TAGE = 30;
 
 /**
  * So lange steht ein Haken zum Zuruecknehmen im Spieldetail. 15 Tage, weil
@@ -76,6 +82,9 @@ export type Punkt = { preisCents: number; am: string };
 /** Eine Meldung, wie sie in der Lage steht. */
 export type OffeneMeldung = { id: number; art: AlarmArt; preisCents: number; vorherCents: number; ebayItemId: string | null };
 
+/** Was eine frueher gemeldete Zeile zur Bremse beitraegt: ihr Preis und ihr `aktualisiert_am`. */
+export type Gemeldet = { preisCents: number; am: string };
+
 /** Was ueber ein Release vor dem Schreiben bekannt ist. */
 export type AlarmLage = {
 	releaseId: number;
@@ -93,6 +102,11 @@ export type AlarmLage = {
 	 * war - nicht quittiert und nicht verworfen. Kommt der Preis wieder, gilt sie.
 	 */
 	entfallen?: Partial<Record<AlarmKanal, Omit<OffeneMeldung, "ebayItemId">>>;
+	/**
+	 * Alle Meldungen je Kanal, gleich welcher Art und ob offen, quittiert oder
+	 * entfallen - ohne die zu verworfenen Angeboten: Ihr Preis war nie einer.
+	 */
+	gemeldet: Partial<Record<AlarmKanal, Gemeldet[]>>;
 	/** Wann zuletzt eine Grenz-Meldung entstand (gleich welcher Zustand), oder null. */
 	letzteGrenzeAm: string | null;
 	/**
@@ -190,6 +204,17 @@ export function medianPreis(punkte: readonly Punkt[], jetzt: Date): number | nul
 const unterMedian = (preisCents: number, median: number): boolean =>
 	preisCents * 4 <= median * 3 && median - preisCents >= MEDIAN_ABSTAND_CENTS;
 
+/**
+ * Der tiefste Preis, der in den letzten BREMSE_TAGE Tagen gemeldet wurde, oder
+ * null: Nichts bremst. Eine neue Median-Meldung muss strikt darunter liegen.
+ * Das Alter zaehlt ab der letzten Aenderung der Meldung; genau 30 Tage alt
+ * bremst sie nicht mehr. Ausloeser und Anzeige (`/preise`) rechnen beide hiermit.
+ */
+export function tiefsterGemeldeter(meldungen: readonly Gemeldet[], jetzt: Date): number | null {
+	const frisch = meldungen.filter((m) => jetzt.getTime() - ms(m.am) < BREMSE_TAGE * 86_400_000);
+	return frisch.length === 0 ? null : Math.min(...frisch.map((m) => m.preisCents));
+}
+
 /** Wer bei gleichem Preis die Meldung traegt: was mehr sagt, zuerst. */
 const VORRANG: Record<AlarmArt, number> = { tief: 0, median: 1, grenze: 2 };
 
@@ -218,6 +243,11 @@ export function alarmPruefen(
 	if (alarmKanal(lage.disc, lage.kaufVerworfen, lage.hatGebrauchtreihe) !== kanal) {
 		return offen && aktuell.preisCents > offen.preisCents ? { entfaellt: offen.id } : null;
 	}
+
+	// Die Bremse gegen wiederholte Median-Meldungen. Sie gilt nur fuer NEUE:
+	// Ist eine offen, folgt diese dem Preis, und es entsteht keine zweite.
+	const gemeldet = offen ? null : tiefsterGemeldeter(lage.gemeldet[kanal] ?? [], jetzt);
+	const gebremst = (preisCents: number) => gemeldet !== null && preisCents >= gemeldet;
 
 	const kandidaten: Omit<AlarmSchreiben, "ersetzt" | "releaseId" | "kanal">[] = [];
 
@@ -252,7 +282,9 @@ export function alarmPruefen(
 		// denselben Median gehalten, mit beiden Bedingungen zusammen.
 		const median = medianPreis(bisher, jetzt);
 		if (median === null || !unterMedian(n.preisCents, median)) continue;
-		if (!unterMedian(juengsterPreis(bisher)!, median)) treffer("median", median);
+		// Gebremst faellt er hier weg, bevor der Vorrang entscheidet: Er darf
+		// weder Tief noch Grenze verdecken.
+		if (!unterMedian(juengsterPreis(bisher)!, median) && !gebremst(n.preisCents)) treffer("median", median);
 	}
 
 	// --- Grenze, ueber den tiefsten Preis des Kanals -----------------------
@@ -308,7 +340,7 @@ export function alarmPruefen(
 		if (wahl) return { ...wahl, releaseId: lage.releaseId, kanal, ersetzt: null };
 		// Der entfallene Preis ist wieder da.
 		const alt = lage.entfallen?.[kanal];
-		if (!alt) return null;
+		if (!alt || (alt.art === "median" && gebremst(aktuell.preisCents))) return null;
 		const wieder = alt.art === "grenze" ? grenze !== null && aktuell.preisCents < grenze : aktuell.preisCents <= alt.preisCents;
 		return wieder ? aufAktuell(alt.art, alt.art === "grenze" ? grenze! : alt.vorherCents, null) : null;
 	}

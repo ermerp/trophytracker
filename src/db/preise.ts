@@ -1,3 +1,4 @@
+import { tiefsterGemeldeter, type AlarmKanal } from "../domain/preisalarm";
 import { reihenLagen, verdichten, type PreisPunkt, type ReihenLage, type Rohpunkt } from "../domain/preisverlauf";
 
 /**
@@ -65,6 +66,20 @@ export const letzterStoreWechsel = (release: string): string =>
 	`(SELECT MAX(e.occurred_at) FROM game_event e WHERE e.release_id = ${release} AND ${STORE_WECHSEL})`;
 
 /**
+ * Gehoert eine Meldung (Alias `a` fuer `preis_alarm`) zu einem verworfenen
+ * Angebot (20h)? Dann war ihr Preis nie einer: Sie kommt nicht wieder und
+ * bremst keine neue. Ein Lookup ueber den Primaerschluessel der Sperrliste;
+ * die Preisalarm-Lage (src/db/preisalarm.ts) liest dieselbe Bedingung.
+ */
+export const MELDUNG_VERWORFEN =
+	"EXISTS (SELECT 1 FROM market_offer_verworfen v WHERE v.release_id = a.release_id AND v.ebay_item_id = a.ebay_item_id)";
+
+/** Die Meldungen eines Release, die eine neue Median-Meldung bremsen koennen - ueber idx_preis_alarm_release. */
+export const GEMELDET_SQL =
+	"SELECT a.kanal, a.preis_cents AS preisCents, a.aktualisiert_am AS am FROM preis_alarm a " +
+	`WHERE a.release_id = ? AND NOT ${MELDUNG_VERWORFEN}`;
+
+/**
  * Alle Punkte eines Release, UNVERDICHTET und mit den Ausschluessen der
  * Preisalarm-Lage (`lageAnweisungen`, src/db/preisalarm.ts): verworfene
  * Angebote und Store-Punkte vor dem letzten Zuordnungswechsel. Wer dort etwas
@@ -105,7 +120,9 @@ export class PreiseRepository {
 
 	/**
 	 * Der Verlauf eines Release: `punkte` verdichtet fuers Diagramm, `reihen`
-	 * aus allen Punkten fuer den automatischen Alarmwert. Eine Abfrage.
+	 * aus allen Punkten fuer den automatischen Alarmwert, dazu je Kanal der
+	 * tiefste Preis, unter dem eine neue Median-Meldung liegen muss. Zwei
+	 * Anweisungen in einem Batch.
 	 * `jetzt` ist die Uhr, die die Route mitschickt (`bis`).
 	 *
 	 * Gemessen am 11.10.2026 gegen die Produktion: 38 gelesene Zeilen fuer das
@@ -113,9 +130,22 @@ export class PreiseRepository {
 	 * PLAN` nimmt `idx_price_release (release_id=?)` und fuer die Sperrliste
 	 * den Primaerschluessel als COVERING INDEX.
 	 */
-	async verlauf(releaseId: number, jetzt: Date): Promise<{ punkte: PreisPunkt[]; reihen: ReihenLage[] }> {
-		const { results } = await this.db.prepare(ROHPUNKTE_SQL).bind(releaseId, releaseId).all<Rohpunkt>();
-		const roh = results ?? [];
-		return { punkte: verdichten(roh), reihen: reihenLagen(roh, jetzt) };
+	async verlauf(releaseId: number, jetzt: Date): Promise<{
+		punkte: PreisPunkt[];
+		reihen: ReihenLage[];
+		gemeldetCents: Record<AlarmKanal, number | null>;
+	}> {
+		const [punkte, meldungen] = await this.db.batch([
+			this.db.prepare(ROHPUNKTE_SQL).bind(releaseId, releaseId),
+			this.db.prepare(GEMELDET_SQL).bind(releaseId),
+		]);
+		const roh = (punkte?.results ?? []) as Rohpunkt[];
+		const gemeldet = (meldungen?.results ?? []) as Array<{ kanal: AlarmKanal; preisCents: number; am: string }>;
+		const tiefster = (kanal: AlarmKanal) => tiefsterGemeldeter(gemeldet.filter((m) => m.kanal === kanal), jetzt);
+		return {
+			punkte: verdichten(roh),
+			reihen: reihenLagen(roh, jetzt),
+			gemeldetCents: { gebraucht: tiefster("gebraucht"), store: tiefster("store") },
+		};
 	}
 }

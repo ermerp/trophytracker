@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { alarmKanal, alarmPruefen, medianPreis, type AlarmLage, type Punkt } from "../src/domain/preisalarm";
+import { alarmKanal, alarmPruefen, medianPreis, tiefsterGemeldeter, type AlarmLage, type Punkt } from "../src/domain/preisalarm";
 
 const JETZT = new Date("2026-11-05T21:00:00Z");
 
@@ -19,6 +19,7 @@ const lage = (teil: Partial<AlarmLage> = {}): AlarmLage => ({
 	grenzeAm: null,
 	punkte: {},
 	offen: {},
+	gemeldet: {},
 	letzteGrenzeAm: null,
 	...teil,
 });
@@ -444,11 +445,119 @@ describe("alarmPruefen - Median (Nachtrag 20g-b)", () => {
 			expect(alarmPruefen(offen, "gebraucht", [], JETZT)).toEqual({ entfaellt: 5 });
 		});
 
-		it("kommt der entfallene Preis wieder, meldet er neu - auch ohne Unterschreiten", () => {
-			const wieder = { ...danach, entfallen: { gebraucht: meldung } };
+		it("kommt der entfallene Preis nach der Bremse wieder, meldet er neu - auch ohne Unterschreiten", () => {
+			const wieder = { ...danach, entfallen: { gebraucht: meldung }, gemeldet: { gebraucht: reihe([30, 2900]) } };
 			expect(pruefe(wieder, 2900)).toMatchObject({ art: "median", preisCents: 2900, vorherCents: 4000, ersetzt: null });
 			expect(pruefe(wieder, 2901)).toBeNull();
 			expect(pruefe(danach, 2900)).toBeNull();
 		});
+	});
+});
+
+describe("alarmPruefen - Bremse gegen wiederholte Median-Meldungen (20.12.2026)", () => {
+	const markt = (preisCents: number) => [{ reihe: "markt" as const, preisCents, ebayItemId: "x" }];
+	const pruefe = (l: AlarmLage, cents: number) => alarmPruefen(l, "gebraucht", markt(cents), JETZT);
+	// Median 40,00, Schwelle 30,00; das alte Tief haelt das Allzeittief heraus.
+	// Der juengste Preis liegt darueber: Jeder Preis bis 30,00 unterschreitet.
+	const basis = { punkte: { markt: reihe([90, 1500], [80, 4000]) } };
+	const mit = (gemeldet: Punkt[], teil: Partial<AlarmLage> = {}) => lage({ ...basis, gemeldet: { gebraucht: gemeldet }, ...teil });
+
+	it("derselbe Preis meldet nicht noch einmal, ein Cent tiefer schon", () => {
+		expect(pruefe(lage(basis), 2500)).toMatchObject({ art: "median" }); // ohne Meldung davor
+		expect(pruefe(mit(reihe([5, 2500])), 2500)).toBeNull();
+		expect(pruefe(mit(reihe([5, 2500])), 2501)).toBeNull();
+		expect(pruefe(mit(reihe([5, 2500])), 2499)).toMatchObject({ art: "median", preisCents: 2499, vorherCents: 4000, ersetzt: null });
+	});
+
+	it("bremst bis 30 Tage nach der Meldung, genau dann nicht mehr", () => {
+		expect(pruefe(mit(reihe([29, 2500])), 2500)).toBeNull();
+		expect(pruefe(mit(reihe([30 - 1 / 86_400, 2500])), 2500)).toBeNull();
+		expect(pruefe(mit(reihe([30, 2500])), 2500)).toMatchObject({ art: "median" });
+	});
+
+	it("es zaehlt die tiefste der frischen Meldungen, nicht die juengste und keine alte", () => {
+		expect(tiefsterGemeldeter(reihe([40, 900], [20, 1714], [10, 1392], [5, 1500]), JETZT)).toBe(1392);
+		expect(tiefsterGemeldeter([], JETZT)).toBeNull();
+		const l = mit(reihe([40, 1600], [20, 1714], [10, 1692], [5, 1800]));
+		expect(pruefe(l, 1692)).toBeNull();
+		expect(pruefe(l, 1691)).toMatchObject({ art: "median" });
+	});
+
+	it("17,14 meldet, 13,92 meldet, 15,10 und 15,11 nicht", () => {
+		const p = { punkte: { markt: reihe([90, 1200], [80, 2400]) } };
+		expect(pruefe(lage(p), 1714)).toMatchObject({ art: "median" });
+		expect(pruefe(lage({ ...p, gemeldet: { gebraucht: reihe([12, 1714]) } }), 1392)).toMatchObject({ art: "median" });
+		const danach = lage({ ...p, gemeldet: { gebraucht: reihe([12, 1714], [8, 1392]) } });
+		expect(pruefe(danach, 1510)).toBeNull();
+		expect(pruefe(danach, 1511)).toBeNull();
+	});
+
+	it("eine Meldung des anderen Kanals bremst nicht", () => {
+		expect(pruefe(lage({ ...basis, gemeldet: { store: reihe([5, 2000]) } }), 2500)).toMatchObject({ art: "median" });
+	});
+
+	it("das Wiederkommen einer Median-Meldung bremst sie ebenso", () => {
+		// Der juengste Preis liegt schon unter der Schwelle: Nur das Wiederkommen koennte melden.
+		const wieder = (gemeldetVor: number) =>
+			lage({
+				punkte: { markt: reihe([90, 1500], [80, 4000], [3, 2900]) },
+				entfallen: { gebraucht: { id: 5, art: "median", preisCents: 2900, vorherCents: 4000 } },
+				gemeldet: { gebraucht: reihe([gemeldetVor, 2900]) },
+			});
+		expect(pruefe(wieder(3), 2900)).toBeNull();
+		expect(pruefe(wieder(3), 2899)).toMatchObject({ art: "median", preisCents: 2899, vorherCents: 4000 });
+		expect(pruefe(wieder(30), 2900)).toMatchObject({ art: "median", preisCents: 2900 });
+	});
+
+	it("das Wiederkommen eines Tiefs und einer Grenze bremst sie nicht", () => {
+		const tief = lage({
+			punkte: { markt: reihe([40, 1000], [20, 1000], [1, 800]) },
+			entfallen: { gebraucht: { id: 3, art: "tief", preisCents: 800, vorherCents: 1000 } },
+			gemeldet: { gebraucht: reihe([1, 800]) },
+		});
+		expect(pruefe(tief, 800)).toMatchObject({ art: "tief", preisCents: 800 });
+		const grenze = lage({
+			grenzeCents: 1500,
+			grenzeAm: "2026-10-01 10:00:00",
+			letzteGrenzeAm: "2026-10-30 10:00:00",
+			punkte: { markt: reihe([10, 1200]) },
+			entfallen: { gebraucht: { id: 4, art: "grenze", preisCents: 1200, vorherCents: 1500 } },
+			gemeldet: { gebraucht: reihe([1, 1200]) },
+		});
+		expect(pruefe(grenze, 1400)).toMatchObject({ art: "grenze", preisCents: 1400 });
+	});
+
+	it("bremst weder Allzeittief noch Grenze", () => {
+		const tief = lage({ punkte: { markt: reihe([40, 1000], [20, 950]) }, gemeldet: { gebraucht: reihe([5, 700]) } });
+		expect(pruefe(tief, 855)).toMatchObject({ art: "tief" });
+		const grenze = lage({ grenzeCents: 1000, grenzeAm: "2026-11-05 10:00:00", gemeldet: { gebraucht: reihe([5, 700]) } });
+		expect(pruefe(grenze, 795)).toMatchObject({ art: "grenze" });
+	});
+
+	it("ein gebremster Median verdeckt weder Grenze noch Tief", () => {
+		// Derselbe Preis: Ungebremst truege der Median vor der Grenze.
+		const grenze = { grenzeCents: 3500, grenzeAm: "2026-11-05 10:00:00" };
+		expect(pruefe(mit([], grenze), 2900)).toMatchObject({ art: "median" });
+		expect(pruefe(mit(reihe([5, 2000]), grenze), 2900)).toMatchObject({ art: "grenze", vorherCents: 3500 });
+		// Zwei Reihen: Der tiefere Preis waere der gebremste Median des Markts.
+		const zwei = lage({
+			punkte: { haendler: reihe([90, 3000], [80, 3100]), markt: reihe([90, 2000], [80, 4000]) },
+			gemeldet: { gebraucht: reihe([5, 2400]) },
+		});
+		const neu = [
+			{ reihe: "haendler" as const, preisCents: 2600, ebayItemId: null },
+			{ reihe: "markt" as const, preisCents: 2500, ebayItemId: null },
+		];
+		expect(alarmPruefen({ ...zwei, gemeldet: {} }, "gebraucht", neu, JETZT)).toMatchObject({ art: "median", reihe: "markt" });
+		expect(alarmPruefen(zwei, "gebraucht", neu, JETZT)).toMatchObject({ art: "tief", reihe: "haendler", preisCents: 2600 });
+	});
+
+	it("eine offene Meldung bremst nichts: Sie folgt weiter und traegt einen neuen Median", () => {
+		// 2500 ist der offene Preis, 2000 vor zehn Tagen gemeldet.
+		const offen = mit(reihe([10, 2000], [1, 2500]), {
+			offen: { gebraucht: { id: 9, art: "grenze", preisCents: 2500, vorherCents: 2600, ebayItemId: "x" } },
+		});
+		expect(pruefe(offen, 2400)).toMatchObject({ art: "median", preisCents: 2400, vorherCents: 4000, ersetzt: 9 });
+		expect(pruefe(offen, 2600)).toEqual({ entfaellt: 9 });
 	});
 });

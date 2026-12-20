@@ -167,6 +167,8 @@ export const releaseTrophaeenRoutes = new Hono<AppEnv>().get("/:id/trophaeen", a
  * `reihen` (f2l, 20g-b): Tief, Beginn, Punktzahl, ueblicher und juengster
  * Preis je Reihe VOR dem Verdichten - daraus rechnet das Feld "Preisalarm
  * unter" seinen automatischen Wert. Der uebliche Preis gilt bis `bis`.
+ * `gemeldetCents`: je Kanal der tiefste in 30 Tagen gemeldete Preis, unter
+ * dem eine neue Meldung zum ueblichen Preis liegen muss; null bremst nichts.
  */
 export const releasePreiseRoutes = new Hono<AppEnv>().get("/:id/preise", async (c) => {
 	const id = idAus(c.req.param("id"));

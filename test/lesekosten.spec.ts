@@ -38,7 +38,7 @@ import { fakeStore, fassungsSeite, htmlAntwort } from "./store-fake";
 /** Das UTC-Datum, mit dem die Staende als "heute" gelten. */
 const HEUTE_UTC = new Date().toISOString().slice(0, 10);
 import { EXPORT_ORDNUNG, EXPORT_TABELLEN } from "../src/db/export";
-import { ROHPUNKTE_SQL } from "../src/db/preise";
+import { GEMELDET_SQL, ROHPUNKTE_SQL } from "../src/db/preise";
 import { FAELLIG_IN_AUSWAHL } from "../src/db/markt";
 import {
 	LETZTE_TROPHAEE_SQL,
@@ -3008,6 +3008,10 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		});
 		const glocke = await route("/api/preisalarme");
 		const detail = await route("/api/games/6");
+		// Das Feld "Preisalarm unter": Verlauf und frueher Gemeldetes in einem Batch.
+		const preise = await route(`/api/releases/${releaseVon(6)}/preise`);
+		const gemeldet = await zeilenGelesen(GEMELDET_SQL, releaseVon(6));
+		const gemeldetLeer = await zeilenGelesen(GEMELDET_SQL, 4711);
 		const ohne = (r: Awaited<ReturnType<typeof route>>) => ({ ...r, antwort: undefined });
 		console.info({
 			preisalarmMarkt: ohne(mitAlarm),
@@ -3015,6 +3019,9 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			preisalarmStore: ohne(store),
 			preisalarmGlocke: ohne(glocke),
 			preisalarmDetail: ohne(detail),
+			preisalarmPreise: ohne(preise),
+			gemeldet,
+			gemeldetLeer,
 		});
 
 		expect(mitAlarm.antwort).toMatchObject({ geprueft: 5, preisalarme: 5 });
@@ -3037,6 +3044,9 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		expect(store.gelesen).toBeLessThan(2_000);
 		expect(glocke.gelesen).toBeLessThan(300);
 		expect(detail.gelesen).toBeLessThan(100);
+		expect(preise.aufrufe).toBe(1);
+		expect(gemeldet).toBeLessThan(30);
+		expect(gemeldetLeer).toBeLessThan(5);
 
 		await env.DB.batch([
 			env.DB.prepare("DELETE FROM plan_entry"),

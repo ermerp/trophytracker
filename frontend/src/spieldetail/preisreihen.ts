@@ -29,9 +29,15 @@ export type Reihenlage = {
 /**
  * Die Antwort von `GET /api/releases/:id/preise`; `bis` ist die Uhr des
  * Servers. `punkte` sind verdichtet, nur für das Diagramm. `reihen` fehlt in
- * einer Antwort von vor f2l (Offline-Cache).
+ * einer Antwort von vor f2l (Offline-Cache), `gemeldetCents` in einer von vor
+ * 20g-b: je Kanal der tiefste in 30 Tagen gemeldete Preis, null ohne Meldung.
  */
-export type Preisantwort = { bis: string; punkte: Preispunkt[]; reihen?: Reihenlage[] }
+export type Preisantwort = {
+  bis: string
+  punkte: Preispunkt[]
+  reihen?: Reihenlage[]
+  gemeldetCents?: Record<'gebraucht' | 'store', number | null>
+}
 
 export const PREISREIHEN: readonly Preisreihe[] = ['haendler', 'markt', 'store']
 export const REIHENNAME: Record<Preisreihe, string> = { haendler: 'Händler', markt: 'Markt', store: 'Store' }

@@ -16,7 +16,9 @@ import { REIHENNAME, zeit } from './preisreihen'
  * vorhandene –, und `preis * 10 <= tief * 9` in ganzen Cent; beim üblichen
  * Preis `preis * 4 <= median * 3` und `median - preis >= 500`. Der meldet nur
  * beim Unterschreiten: Liegt der jüngste Preis schon unter seiner Schwelle,
- * kann er nicht auslösen, und es bleibt das Tief.
+ * kann er nicht auslösen, und es bleibt das Tief. Und er wiederholt sich
+ * nicht: Was in 30 Tagen schon gemeldet wurde, muss er um mindestens einen
+ * Cent unterbieten (`tiefsterGemeldeter`, gerechnet im Worker).
  *
  * Gerechnet wird aus `reihen`, dem Stand VOR dem Verdichten: In den Punkten des
  * Diagramms fehlt ein Tief, dem am selben Tag ein höherer Preis folgte.
@@ -37,9 +39,14 @@ const REIHEN: Record<'gebraucht' | 'store', readonly Preisreihe[]> = {
 /**
  * Der höchste Preis, bei dem eine Reihe meldet, und die Regel dahinter:
  * `tief`, oder der übliche Preis – dort sagt `prozent`, ob die 25 % oder
- * (unter 20 €) die 5 € den Ausschlag geben.
+ * (unter 20 €) die 5 € den Ausschlag geben. `gemeldet`: Der übliche Preis
+ * meldete schon früher, aber nur ein Preis unter dem zuletzt gemeldeten zählt.
  */
-export type Schwelle = { reihe: Preisreihe; cents: number } & ({ regel: 'tief' } | { regel: 'median'; medianCents: number; prozent: boolean })
+export type Schwelle = { reihe: Preisreihe; cents: number } & (
+  | { regel: 'tief' }
+  | { regel: 'median'; medianCents: number; prozent: boolean }
+  | { regel: 'gemeldet'; gemeldetCents: number }
+)
 
 export type Automatik = {
   /** Je scharfer Reihe eine: die höhere der beiden Regeln. Darunter meldet die Reihe immer. */
@@ -52,22 +59,29 @@ export type Automatik = {
   wartet: boolean
 }
 
-function schwelleDer(lage: Reihenlage): Schwelle {
+function schwelleDer(lage: Reihenlage, gemeldet: number | null): Schwelle {
   const tief = Math.floor((lage.tiefCents * 9) / 10)
   const median = lage.medianCents ?? null
   if (median !== null && lage.juengsterCents !== undefined) {
     const viertel = Math.floor((median * 3) / 4)
-    const cents = Math.min(viertel, median - ABSTAND)
-    // Bei Gleichstand das Tief, wie in der Meldung.
-    if (cents > tief && lage.juengsterCents > cents) {
+    const schwelle = Math.min(viertel, median - ABSTAND)
+    const gebremst = gemeldet !== null && gemeldet <= schwelle
+    const cents = gebremst ? gemeldet - 1 : schwelle
+    // Das Unterschreiten misst an der Schwelle, nicht am gebremsten Wert. Bei
+    // Gleichstand das Tief, wie in der Meldung.
+    if (cents > tief && lage.juengsterCents > schwelle) {
+      if (gebremst) return { reihe: lage.reihe, cents, regel: 'gemeldet', gemeldetCents: gemeldet }
       return { reihe: lage.reihe, cents, regel: 'median', medianCents: median, prozent: viertel <= median - ABSTAND }
     }
   }
   return { reihe: lage.reihe, cents: tief, regel: 'tief' }
 }
 
-/** `bis` ist die Uhr des Servers, wie sie mit den Reihen kommt. */
-export function automatik(reihen: readonly Reihenlage[], kanal: 'gebraucht' | 'store', bis: string): Automatik {
+/**
+ * `bis` ist die Uhr des Servers, wie sie mit den Reihen kommt; `gemeldet` der
+ * tiefste in 30 Tagen gemeldete Preis dieses Kanals, null: keiner.
+ */
+export function automatik(reihen: readonly Reihenlage[], kanal: 'gebraucht' | 'store', bis: string, gemeldet: number | null): Automatik {
   const jetzt = zeit(bis)
   const schwellen: Automatik['schwellen'] = []
   let ab: number | null = null
@@ -77,7 +91,7 @@ export function automatik(reihen: readonly Reihenlage[], kanal: 'gebraucht' | 's
     const frei = zeit(lage.ersterAm) + ANLAUF_MS
     ab = ab === null ? frei : Math.min(ab, frei)
     if (jetzt < frei || lage.anzahl < PUNKTE_VORHER) continue
-    schwellen.push(schwelleDer(lage))
+    schwellen.push(schwelleDer(lage, gemeldet))
   }
   return {
     schwellen,
@@ -87,8 +101,11 @@ export function automatik(reihen: readonly Reihenlage[], kanal: 'gebraucht' | 's
   }
 }
 
-const regelText = (s: Schwelle): string =>
-  s.regel === 'tief' ? '10 % unter dem bisherigen Tief' : `${s.prozent ? '25 %' : '5 €'} unter dem üblichen Preis von ${euro(s.medianCents)}`
+function regelText(s: Schwelle): string {
+  if (s.regel === 'tief') return '10 % unter dem bisherigen Tief'
+  if (s.regel === 'gemeldet') return `tiefer als die zuletzt gemeldeten ${euro(s.gemeldetCents)}`
+  return `${s.prozent ? '25 %' : '5 €'} unter dem üblichen Preis von ${euro(s.medianCents)}`
+}
 
 /**
  * Welche Regel den Wert im Feld ergibt. Händler und Markt haben je eine eigene

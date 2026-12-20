@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { automatik as ausReihen, beimVerlassen, schwellenText } from "../frontend/src/spieldetail/preisautomatik";
-import { alarmPruefen, type AlarmLage } from "../src/domain/preisalarm";
+import { alarmPruefen, tiefsterGemeldeter, type AlarmLage, type Gemeldet } from "../src/domain/preisalarm";
 import { reihenLagen, type Rohpunkt } from "../src/domain/preisverlauf";
 
 /**
@@ -20,10 +20,13 @@ const p = (reihe: Reihe, tage: number, preisCents: number, plusMs = 0): Rohpunkt
 type Punkte = Rohpunkt[];
 
 /** Der Weg der Route: erst die Reihen des Worker, daraus der Wert. */
-const automatik = (punkte: Punkte, kanal: "gebraucht" | "store", bis: string) => ausReihen(reihenLagen(punkte, new Date(`${bis.replace(" ", "T")}Z`)), kanal, bis);
+const automatik = (punkte: Punkte, kanal: "gebraucht" | "store", bis: string, gemeldet: Gemeldet[] = []) => {
+	const jetzt = new Date(`${bis.replace(" ", "T")}Z`);
+	return ausReihen(reihenLagen(punkte, jetzt), kanal, bis, tiefsterGemeldeter(gemeldet, jetzt));
+};
 
 /** Meldet der echte Ausloeser bei diesem Preis in dieser Reihe - gleich nach welcher Regel? */
-function meldet(punkte: Punkte, kanal: "gebraucht" | "store", reihe: Reihe, preisCents: number): boolean {
+function meldet(punkte: Punkte, kanal: "gebraucht" | "store", reihe: Reihe, preisCents: number, gemeldet: Gemeldet[] = []): boolean {
 	const lage: AlarmLage = {
 		releaseId: 1,
 		disc: kanal === "gebraucht" ? "ja" : "nein",
@@ -33,6 +36,7 @@ function meldet(punkte: Punkte, kanal: "gebraucht" | "store", reihe: Reihe, prei
 		grenzeAm: null,
 		punkte: {},
 		offen: {},
+		gemeldet: { [kanal]: gemeldet },
 		letzteGrenzeAm: null,
 	};
 	for (const x of punkte) (lage.punkte[x.reihe] ??= []).push({ preisCents: x.preisCents, am: x.stand });
@@ -98,10 +102,10 @@ describe("automatik (f2l) gegen alarmPruefen", () => {
 
 describe("automatik mit dem ueblichen Preis (20g-b) gegen alarmPruefen", () => {
 	/** Die Schwelle einer einzelnen Markt-Reihe: Sie meldet, ein Cent mehr nicht. */
-	const geprueft = (punkte: Punkte) => {
-		const a = automatik(punkte, "gebraucht", JETZT);
-		expect(meldet(punkte, "gebraucht", "markt", a.cents!), `${a.cents} meldet`).toBe(true);
-		expect(meldet(punkte, "gebraucht", "markt", a.cents! + 1), `${a.cents! + 1} meldet nicht`).toBe(false);
+	const geprueft = (punkte: Punkte, gemeldet: Gemeldet[] = []) => {
+		const a = automatik(punkte, "gebraucht", JETZT, gemeldet);
+		expect(meldet(punkte, "gebraucht", "markt", a.cents!, gemeldet), `${a.cents} meldet`).toBe(true);
+		expect(meldet(punkte, "gebraucht", "markt", a.cents! + 1, gemeldet), `${a.cents! + 1} meldet nicht`).toBe(false);
 		return a.schwellen[0]!;
 	};
 
@@ -153,9 +157,29 @@ describe("automatik mit dem ueblichen Preis (20g-b) gegen alarmPruefen", () => {
 		}
 	});
 
+	it("die Bremse: hoechstens ein Cent unter dem zuletzt gemeldeten Preis", () => {
+		const punkte = [p("markt", 90, 1500), p("markt", 80, 4000)]; // Schwelle 30,00, Tief 13,50
+		const am = (tage: number, preisCents: number): Gemeldet => ({ preisCents, am: vor(tage) });
+		expect(geprueft(punkte, [am(5, 2500)])).toEqual({ reihe: "markt", cents: 2499, regel: "gemeldet", gemeldetCents: 2500 });
+		// Genau auf der Schwelle gemeldet bremst, darueber nicht.
+		expect(geprueft(punkte, [am(5, 3000)])).toMatchObject({ regel: "gemeldet", cents: 2999 });
+		expect(geprueft(punkte, [am(5, 3001)])).toMatchObject({ regel: "median", cents: 3000 });
+		// 30 Tage alt: geloest.
+		expect(geprueft(punkte, [am(30, 2500)])).toMatchObject({ regel: "median", cents: 3000 });
+		// Nicht ueber dem Wert des Tiefs: dann gilt das Tief.
+		expect(geprueft(punkte, [am(5, 1352)])).toMatchObject({ regel: "gemeldet", cents: 1351 });
+		expect(geprueft(punkte, [am(5, 1351)])).toMatchObject({ regel: "tief", cents: 1350 });
+		expect(geprueft(punkte, [am(5, 900)])).toMatchObject({ regel: "tief", cents: 1350 });
+	});
+
+	it("gebremst zaehlt der juengste Preis gegen die Schwelle, nicht gegen den gebremsten Wert", () => {
+		const punkte = [p("markt", 90, 1500), p("markt", 80, 4000), p("markt", 2, 2900)];
+		expect(geprueft(punkte, [{ preisCents: 2500, am: vor(5) }])).toMatchObject({ regel: "tief", cents: 1350 });
+	});
+
 	it("eine Antwort von vor 20g-b (Offline-Cache) ergibt das Tief", () => {
 		const alt = [{ reihe: "markt" as const, tiefCents: 1000, ersterAm: vor(90), anzahl: 3 }];
-		expect(ausReihen(alt, "gebraucht", JETZT).schwellen).toEqual([{ reihe: "markt", cents: 900, regel: "tief" }]);
+		expect(ausReihen(alt, "gebraucht", JETZT, null).schwellen).toEqual([{ reihe: "markt", cents: 900, regel: "tief" }]);
 	});
 });
 
@@ -168,6 +192,14 @@ describe("schwellenText (20g-b)", () => {
 		expect(text(tief("store", 900))).toBe("10 % unter dem bisherigen Tief");
 		expect(text(median("store", 1874, 2499))).toBe("25 % unter dem üblichen Preis von 24,99 €");
 		expect(text(median("store", 1000, 1500, false))).toBe("5 € unter dem üblichen Preis von 15,00 €");
+	});
+
+	it("nennt gebremst den zuletzt gemeldeten Preis", () => {
+		const gebremst = { reihe: "markt" as const, cents: 1391, regel: "gemeldet" as const, gemeldetCents: 1392 };
+		expect(text(gebremst)).toBe("tiefer als die zuletzt gemeldeten 13,92 €");
+		expect(text(tief("haendler", 1800), gebremst)).toBe(
+			"Händler 18,00 € (10 % unter dem bisherigen Tief), Markt 13,91 € (tiefer als die zuletzt gemeldeten 13,92 €)",
+		);
 	});
 
 	it("nennt bei zwei Reihen beide Werte, die Regel einmal, wenn es zweimal das Tief ist", () => {

@@ -442,6 +442,9 @@ for (const [id, reihe, punkte] of [
 	[9006, "markt", [[75, 1599], [60, 2999], [1, 2482]]],
 	[9006, "haendler", [[75, 2699], [60, 2799], [4, 2789]]],
 	[9007, "markt", [[75, 1399], [60, 2799], [1, 2579]]],
+	// 9008 hat vor 20 Tagen schon gemeldet (unten): Ein neuer Preis muss tiefer
+	// liegen, und das Feld sagt es - hoeher als das Tief von 18,99 hergibt.
+	[9008, "markt", [[75, 1899], [60, 3499], [20, 1999], [18, 3499], [1, 2676]]],
 ]) {
 	s(
 		"INSERT INTO price_snapshot (release_id, channel, kanal, source, condition, price_cents, currency, captured_at) VALUES " +
@@ -452,6 +455,10 @@ for (const [id, reihe, punkte] of [
 s(
 	"INSERT INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, erstellt_am, aktualisiert_am) VALUES " +
 		"(9005, 'gebraucht', 'median', 'markt', 2385, 3499, datetime('now', '-1 days'), datetime('now', '-1 days'));",
+);
+s(
+	"INSERT INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, erstellt_am, aktualisiert_am, quittiert_am) VALUES " +
+		"(9008, 'gebraucht', 'median', 'markt', 1999, 3499, datetime('now', '-20 days'), datetime('now', '-20 days'), datetime('now', '-19 days'));",
 );
 for (const [grenze, versatz] of [[1000, 0], [99999, 1]]) {
 	s(

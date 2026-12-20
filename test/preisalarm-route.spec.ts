@@ -109,11 +109,14 @@ describe("Preisalarm in der Markt-Route", () => {
 		]);
 		expect(await (await hole("/api/preisalarme")).json()).toMatchObject({ alarme: [{ art: "median", preisCents: 1699, vorherCents: 2499 }] });
 
-		// Weg und wieder da: Die Art kommt aus der entfallenen Zeile zurueck.
+		// Weg und wieder da: Die Bremse haelt denselben Preis zurueck, ein
+		// tieferer meldet neu - Art und Vergleichswert aus der entfallenen Zeile.
 		const leer = { releaseId: 1, rohangebote: 0, angebote: { haendler: { preis: null, beleg: null }, markt: { preis: null, beleg: null } } };
 		await sende("/api/sync/markt/ergebnisse", { ergebnisse: [leer] });
 		await sende("/api/sync/markt/ergebnisse", { ergebnisse: [ergebnis(1, 1699)] });
-		expect(await alarme()).toMatchObject([{ entfallen: 1 }, { art: "median", preis_cents: 1699, vorher_cents: 2499, entfallen: 0 }]);
+		expect(await alarme()).toMatchObject([{ entfallen: 1 }]);
+		await sende("/api/sync/markt/ergebnisse", { ergebnisse: [ergebnis(1, 1698)] });
+		expect(await alarme()).toMatchObject([{ entfallen: 1 }, { art: "median", preis_cents: 1698, vorher_cents: 2499, entfallen: 0 }]);
 	});
 
 	it("eine Meldung entfaellt, wenn der Lauf das Angebot nicht mehr findet", async () => {

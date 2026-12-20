@@ -42,7 +42,7 @@ export function PreisGrenze({
   const eigen = alarm.grenzeCents
   // Ohne `reihen` (Antwort aus dem Offline-Cache von vor f2l) lieber kein Wert
   // als einer aus den verdichteten Punkten, der nicht stimmt.
-  const auto = verlauf?.reihen ? automatik(verlauf.reihen, alarm.kanal, verlauf.bis) : null
+  const auto = verlauf?.reihen ? automatik(verlauf.reihen, alarm.kanal, verlauf.bis, verlauf.gemeldetCents?.[alarm.kanal] ?? null) : null
   const gilt = eigen ?? auto?.cents ?? null
 
   const speichern = (cents: number | null) => {

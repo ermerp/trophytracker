@@ -262,12 +262,12 @@ describe("`reihen` der Preisroute gegen die Lage des Preisalarms (f2l)", () => {
 	async function beide(kanal: AlarmKanal, reihe: AlarmReihe) {
 		await env.DB.prepare("UPDATE release SET physical_release_status = ?").bind(kanal === "gebraucht" ? "ja" : "nein").run();
 		const jetzt = new Date();
-		const { reihen } = await repos().preise.verlauf(1, jetzt);
+		const { reihen, gemeldetCents } = await repos().preise.verlauf(1, jetzt);
 		const l = repos().preisalarm.lageAnweisungen([1], kanal);
 		const lage = l.lesen(await env.DB.batch(l.anweisungen)).get(1)!;
 		let meldet: number | null = null;
 		for (let c = 1; c <= 3000; c++) if (alarmPruefen(lage, kanal, [{ reihe, preisCents: c, ebayItemId: null }], jetzt)) meldet = c;
-		return { anzeige: automatik(reihen, kanal, jetzt.toISOString().slice(0, 19).replace("T", " ")).cents, meldet, reihen };
+		return { anzeige: automatik(reihen, kanal, jetzt.toISOString().slice(0, 19).replace("T", " "), gemeldetCents[kanal]).cents, meldet, reihen, gemeldetCents, gemeldet: lage.gemeldet };
 	}
 
 	it("ein Tief, dem am selben Tag ein hoeherer Preis folgte, steht nicht im Diagramm, aber im Wert", async () => {
@@ -315,6 +315,39 @@ describe("`reihen` der Preisroute gegen die Lage des Preisalarms (f2l)", () => {
 		const b = await beide("gebraucht", "markt");
 		expect(b.reihen).toMatchObject([{ medianCents: 2500, juengsterCents: 2500 }]);
 		expect(b).toMatchObject({ anzeige: 1875, meldet: 1875 });
+	});
+
+	it("die Bremse: Lage und Anzeige lesen dieselben Meldungen, ohne verworfene, je Kanal", async () => {
+		await punkt(1, { kanal: "markt", preis: 1500, am: vor(60) });
+		await punkt(1, { kanal: "markt", preis: 2800, am: vor(50) });
+		const meldung = env.DB.prepare(
+			"INSERT INTO preis_alarm (release_id, kanal, art, reihe, preis_cents, vorher_cents, ebay_item_id, erstellt_am, aktualisiert_am, quittiert_am, entfallen_am) " +
+				"VALUES (1, ?, ?, ?, ?, 2800, ?, ?, ?, ?, ?)",
+		);
+		const alt = vor(45);
+		await env.DB.batch([
+			meldung.bind("gebraucht", "median", "markt", 1700, null, alt, vor(31), vor(31), null), // geloest
+			meldung.bind("gebraucht", "grenze", "markt", 2000, null, alt, vor(20), null, vor(19)), // entfallen, andere Art, frisch geaendert
+			meldung.bind("gebraucht", "median", "markt", 1900, "weg", alt, vor(10), null, vor(9)), // verworfenes Angebot
+			meldung.bind("store", "tief", "store", 1600, null, alt, vor(5), vor(4), null), // anderer Kanal
+			meldung.bind("gebraucht", "median", "markt", 2050, null, alt, vor(3), vor(2), null), // quittiert, nicht die tiefste
+		]);
+		expect((await beide("gebraucht", "markt")).gemeldetCents).toEqual({ gebraucht: 1900, store: 1600 });
+		await verwerfen(1, "weg", 1900);
+		const b = await beide("gebraucht", "markt");
+		expect(b.gemeldetCents).toEqual({ gebraucht: 2000, store: 1600 });
+		expect(b.gemeldet).toEqual({
+			gebraucht: [
+				{ preisCents: 1700, am: vor(31) },
+				{ preisCents: 2000, am: vor(20) },
+				{ preisCents: 2050, am: vor(3) },
+			],
+			store: [{ preisCents: 1600, am: vor(5) }],
+		});
+		expect(b).toMatchObject({ anzeige: 1999, meldet: 1999 });
+		// Nur die quittierte: Auch sie bremst.
+		await env.DB.prepare("DELETE FROM preis_alarm WHERE preis_cents <> 2050").run();
+		expect(await beide("gebraucht", "markt")).toMatchObject({ anzeige: 2049, meldet: 2049 });
 	});
 
 	it("Store-Punkte vor dem letzten Zuordnungswechsel zaehlen in keinem von beiden", async () => {
