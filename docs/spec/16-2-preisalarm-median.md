@@ -2,7 +2,8 @@
 
 ## 16. Umsetzungsreihenfolge – 20g-b relative Regel des Preisalarms
 
-**Gebaut am 20.12.2026** auf `stufe-20g-b-relative-preisregel`. Dritter Auslöser neben Allzeittief und Grenze,
+**Gebaut und deployt am 20.12.2026** auf `stufe-20g-b-relative-preisregel` (22 Meldungen vor und nach Migration 0055); eine
+echte Meldung der neuen Art steht noch aus. Dritter Auslöser neben Allzeittief und Grenze,
 Art `median`: ein Preis deutlich unter dem üblichen, auch wenn er kein neues Tief ist.
 
 #### Die Regel

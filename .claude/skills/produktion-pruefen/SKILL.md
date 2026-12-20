@@ -42,9 +42,15 @@ Direkt nach dem Deploy antworten noch Instanzen der alten Fassung. Ein abweichen
 
 ## 4. Bilder (bei jeder Gestaltungsänderung)
 
-- `scripts/bilder.mjs` über CDP. Die Access-Header hängst du **nur an die eigene Domain**: `Fetch.enable` mit Muster auf die workers.dev-Adresse, Header in `Fetch.continueRequest`. Nie `Network.setExtraHTTPHeaders`, sonst lädt Saira nicht, und die Bilder messen Ersatzbreiten.
+- `prodbilder.mjs` neben dieser Datei macht sie: drei Breiten, Access-Header **nur an die eigene Domain** (sonst lädt Saira nicht, und die Bilder messen Ersatzbreiten), alles außer GET gesperrt. `scripts/bilder.mjs` ist für `wrangler dev` mit erfundenen Zeilen.
+
+  ```bash
+  node .claude/skills/produktion-pruefen/prodbilder.mjs <scratchpad>/prod '[["spiel","/spiel/<id>",["(()=>{const b=document.querySelector(\".preiskopf\");if(b?.getAttribute(\"aria-expanded\")===\"false\")b.click();return !!b})()"]]]'
+  ```
+
+  Jeder Handgriff ist ein eigener Schritt. `GESPERRT POST …/hintergrund/suchen` im Spieldetail ist normal.
 - Vor jeder Aussage zur Breite: `document.fonts.check('600 1.2rem Saira')`.
-- Drei Breiten: 360×800, 390×844, 1280×900. Überstände misst du als Zahlen (`scrollWidth` gegen `clientWidth` der Seite und des betroffenen Blocks), nicht nach Augenmaß.
+- Den Überstand der Seite und die Schrift gibt das Skript aus; den des betroffenen Blocks misst du als Schritt dazu (`scrollWidth` gegen `clientWidth`), nicht nach Augenmaß.
 - Bilder aus der Produktion zeigen Nutzerdaten. Sie bleiben im Scratchpad oder in `C:\Users\phili\Downloads\<thema>` (`/mnt/c/Users/phili/Downloads/<thema>/`) und kommen nie ins Repository.
 
 ## 5. Berichten
