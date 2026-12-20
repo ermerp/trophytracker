@@ -99,6 +99,23 @@ describe("Preisalarm in der Markt-Route", () => {
 		expect(await alarme()).toMatchObject([{ preis_cents: 700, vorher_cents: 850 }]);
 	});
 
+	it("meldet einen Preis weit unter dem ueblichen, der kein Tief ist (20g-b), und die Glocke liest ihn", async () => {
+		await release(1);
+		await punkte(1, "markt", [[90, 1500], [80, 2499]]);
+		const a = await sende("/api/sync/markt/ergebnisse", { ergebnisse: [ergebnis(1, 1699)] });
+		expect(await a.json()).toMatchObject({ geprueft: 1, preisalarme: 1 });
+		expect(await alarme()).toEqual([
+			{ release_id: 1, kanal: "gebraucht", art: "median", reihe: "markt", preis_cents: 1699, vorher_cents: 2499, ebay_item_id: "1111699", quittiert: 0, entfallen: 0 },
+		]);
+		expect(await (await hole("/api/preisalarme")).json()).toMatchObject({ alarme: [{ art: "median", preisCents: 1699, vorherCents: 2499 }] });
+
+		// Weg und wieder da: Die Art kommt aus der entfallenen Zeile zurueck.
+		const leer = { releaseId: 1, rohangebote: 0, angebote: { haendler: { preis: null, beleg: null }, markt: { preis: null, beleg: null } } };
+		await sende("/api/sync/markt/ergebnisse", { ergebnisse: [leer] });
+		await sende("/api/sync/markt/ergebnisse", { ergebnisse: [ergebnis(1, 1699)] });
+		expect(await alarme()).toMatchObject([{ entfallen: 1 }, { art: "median", preis_cents: 1699, vorher_cents: 2499, entfallen: 0 }]);
+	});
+
 	it("eine Meldung entfaellt, wenn der Lauf das Angebot nicht mehr findet", async () => {
 		await release(1);
 		await punkte(1, "markt", [[40, 1000], [20, 1000]]);

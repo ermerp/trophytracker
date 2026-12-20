@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automatik as ausReihen, beimVerlassen } from "../frontend/src/spieldetail/preisautomatik";
+import { automatik as ausReihen, beimVerlassen, schwellenText } from "../frontend/src/spieldetail/preisautomatik";
 import { alarmPruefen, type AlarmLage } from "../src/domain/preisalarm";
 import { reihenLagen, type Rohpunkt } from "../src/domain/preisverlauf";
 
@@ -20,9 +20,9 @@ const p = (reihe: Reihe, tage: number, preisCents: number, plusMs = 0): Rohpunkt
 type Punkte = Rohpunkt[];
 
 /** Der Weg der Route: erst die Reihen des Worker, daraus der Wert. */
-const automatik = (punkte: Punkte, kanal: "gebraucht" | "store", bis: string) => ausReihen(reihenLagen(punkte), kanal, bis);
+const automatik = (punkte: Punkte, kanal: "gebraucht" | "store", bis: string) => ausReihen(reihenLagen(punkte, new Date(`${bis.replace(" ", "T")}Z`)), kanal, bis);
 
-/** Meldet der echte Ausloeser bei diesem Preis in dieser Reihe ein Allzeittief? */
+/** Meldet der echte Ausloeser bei diesem Preis in dieser Reihe - gleich nach welcher Regel? */
 function meldet(punkte: Punkte, kanal: "gebraucht" | "store", reihe: Reihe, preisCents: number): boolean {
 	const lage: AlarmLage = {
 		releaseId: 1,
@@ -75,8 +75,8 @@ describe("automatik (f2l) gegen alarmPruefen", () => {
 		const punkte = [p("haendler", 40, 2000), p("haendler", 10, 2100), p("markt", 40, 1000), p("markt", 10, 1200)];
 		const a = automatik(punkte, "gebraucht", JETZT);
 		expect(a.schwellen).toEqual([
-			{ reihe: "haendler", cents: 1800 },
-			{ reihe: "markt", cents: 900 },
+			{ reihe: "haendler", cents: 1800, regel: "tief" },
+			{ reihe: "markt", cents: 900, regel: "tief" },
 		]);
 		expect(a.cents).toBe(1800);
 		for (const s of a.schwellen) {
@@ -93,6 +93,88 @@ describe("automatik (f2l) gegen alarmPruefen", () => {
 
 	it("ohne Punkte gibt es weder Wert noch Datum", () => {
 		expect(automatik([], "gebraucht", JETZT)).toEqual({ schwellen: [], cents: null, abMs: null, wartet: false });
+	});
+});
+
+describe("automatik mit dem ueblichen Preis (20g-b) gegen alarmPruefen", () => {
+	/** Die Schwelle einer einzelnen Markt-Reihe: Sie meldet, ein Cent mehr nicht. */
+	const geprueft = (punkte: Punkte) => {
+		const a = automatik(punkte, "gebraucht", JETZT);
+		expect(meldet(punkte, "gebraucht", "markt", a.cents!), `${a.cents} meldet`).toBe(true);
+		expect(meldet(punkte, "gebraucht", "markt", a.cents! + 1), `${a.cents! + 1} meldet nicht`).toBe(false);
+		return a.schwellen[0]!;
+	};
+
+	it("die Schwelle meldet, ein Cent darueber nicht - ueber alle Rundungen und beide Bedingungen", () => {
+		for (const ab of [1500, 1990, 2990]) {
+			for (let median = ab; median < ab + 25; median++) {
+				const s = geprueft([p("markt", 90, 800), p("markt", 80, median)]);
+				expect(s).toMatchObject({ regel: "median", medianCents: median, prozent: median >= 1997 });
+			}
+		}
+	});
+
+	it("ein tiefer juengster Preis sperrt den Median: nur noch das Tief", () => {
+		expect(geprueft([p("markt", 90, 1500), p("markt", 80, 4000), p("markt", 2, 3001)])).toMatchObject({ regel: "median", cents: 3000 });
+		expect(geprueft([p("markt", 90, 1500), p("markt", 80, 4000), p("markt", 2, 3000)])).toMatchObject({ regel: "tief", cents: 1350 });
+	});
+
+	it("juengster Preis unter 75 %, aber ohne 5 EUR Abstand sperrt nicht", () => {
+		expect(geprueft([p("markt", 90, 1000), p("markt", 80, 1800), p("markt", 2, 1340)])).toMatchObject({ regel: "median", cents: 1300, prozent: false });
+	});
+
+	it("es gilt die hoehere der beiden Regeln, bei Gleichstand das Tief", () => {
+		expect(geprueft([p("markt", 90, 3900), p("markt", 80, 4000)])).toMatchObject({ regel: "tief", cents: 3510 });
+		// 10 % unter 30,00 und 25 % unter 36,00 sind beide 27,00.
+		expect(geprueft([p("markt", 90, 3000), p("markt", 80, 3600)])).toMatchObject({ regel: "tief", cents: 2700 });
+	});
+
+	it("ein ueblicher Preis unter 5 EUR ergibt keine Schwelle", () => {
+		expect(geprueft([p("markt", 90, 100), p("markt", 80, 450)])).toMatchObject({ regel: "tief", cents: 90 });
+	});
+
+	it("wiegt nach Zeit wie der Ausloeser", () => {
+		expect(geprueft([p("markt", 90, 1500), p("markt", 80, 4000), p("markt", 6, 3100), p("markt", 5, 3200), p("markt", 4, 3300)])).toMatchObject({
+			regel: "median",
+			medianCents: 4000,
+		});
+	});
+
+	it("Haendler und Markt behalten je ihre Regel", () => {
+		const punkte = [p("haendler", 90, 2000), p("haendler", 80, 2100), p("markt", 90, 800), p("markt", 80, 2400)];
+		const a = automatik(punkte, "gebraucht", JETZT);
+		expect(a.schwellen).toEqual([
+			{ reihe: "haendler", cents: 1800, regel: "tief" },
+			{ reihe: "markt", cents: 1800, regel: "median", medianCents: 2400, prozent: true },
+		]);
+		for (const s of a.schwellen) {
+			expect(meldet(punkte, "gebraucht", s.reihe, s.cents)).toBe(true);
+			expect(meldet(punkte, "gebraucht", s.reihe, s.cents + 1)).toBe(false);
+		}
+	});
+
+	it("eine Antwort von vor 20g-b (Offline-Cache) ergibt das Tief", () => {
+		const alt = [{ reihe: "markt" as const, tiefCents: 1000, ersterAm: vor(90), anzahl: 3 }];
+		expect(ausReihen(alt, "gebraucht", JETZT).schwellen).toEqual([{ reihe: "markt", cents: 900, regel: "tief" }]);
+	});
+});
+
+describe("schwellenText (20g-b)", () => {
+	const text = (...s: Parameters<typeof schwellenText>[0]) => schwellenText(s).replace(/\u00a0/g, " ");
+	const tief = (reihe: Reihe, cents: number) => ({ reihe, cents, regel: "tief" as const });
+	const median = (reihe: Reihe, cents: number, medianCents: number, prozent = true) => ({ reihe, cents, regel: "median" as const, medianCents, prozent });
+
+	it("nennt bei einer Reihe die Regel", () => {
+		expect(text(tief("store", 900))).toBe("10 % unter dem bisherigen Tief");
+		expect(text(median("store", 1874, 2499))).toBe("25 % unter dem üblichen Preis von 24,99 €");
+		expect(text(median("store", 1000, 1500, false))).toBe("5 € unter dem üblichen Preis von 15,00 €");
+	});
+
+	it("nennt bei zwei Reihen beide Werte, die Regel einmal, wenn es zweimal das Tief ist", () => {
+		expect(text(tief("haendler", 1800), tief("markt", 900))).toBe("10 % unter dem bisherigen Tief (Händler 18,00 €, Markt 9,00 €)");
+		expect(text(tief("haendler", 1800), median("markt", 1350, 1800))).toBe(
+			"Händler 18,00 € (10 % unter dem bisherigen Tief), Markt 13,50 € (25 % unter dem üblichen Preis von 18,00 €)",
+		);
 	});
 });
 

@@ -11,6 +11,12 @@ describe("preisalarmText", () => {
 		);
 	});
 
+	it("nennt beim Median den ueblichen Preis (20g-b)", () => {
+		expect(ohneNbsp(preisalarmText({ art: "median", reihe: "markt", preisCents: 1699, vorherCents: 2499 }))).toBe(
+			"Markt 16,99 € · 32 % unter dem üblichen Preis von 24,99 €",
+		);
+	});
+
 	it("nennt bei der Grenze die Grenze", () => {
 		expect(ohneNbsp(preisalarmText({ art: "grenze", reihe: "haendler", preisCents: 916, vorherCents: 1000 }))).toBe(
 			"Händler 9,16 € · unter deiner Grenze von 10,00 €",

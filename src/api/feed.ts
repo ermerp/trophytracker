@@ -164,15 +164,17 @@ export const releaseTrophaeenRoutes = new Hono<AppEnv>().get("/:id/trophaeen", a
  * laeuft bis heute, und eine falsch gestellte Uhr des Geraets zoege sie
  * sonst in die Zukunft.
  *
- * `reihen` (f2l): Tief, Beginn und Punktzahl je Reihe VOR dem Verdichten -
- * daraus rechnet das Feld "Preisalarm unter" seinen automatischen Wert.
+ * `reihen` (f2l, 20g-b): Tief, Beginn, Punktzahl, ueblicher und juengster
+ * Preis je Reihe VOR dem Verdichten - daraus rechnet das Feld "Preisalarm
+ * unter" seinen automatischen Wert. Der uebliche Preis gilt bis `bis`.
  */
 export const releasePreiseRoutes = new Hono<AppEnv>().get("/:id/preise", async (c) => {
 	const id = idAus(c.req.param("id"));
 	if (id === null) return c.json({ fehler: "Ungültige Id." }, 400);
 
+	const jetzt = new Date();
 	return c.json({
-		bis: new Date().toISOString().slice(0, 19).replace("T", " "),
-		...(await c.var.repos.preise.verlauf(id)),
+		bis: jetzt.toISOString().slice(0, 19).replace("T", " "),
+		...(await c.var.repos.preise.verlauf(id, jetzt)),
 	});
 });

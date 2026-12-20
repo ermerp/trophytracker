@@ -1,4 +1,4 @@
-import type { AlarmReihe } from "./preisalarm";
+import { juengsterPreis, medianPreis, type AlarmReihe, type Punkt } from "./preisalarm";
 
 /**
  * Vom Rohpunkt zum Preisverlauf des Spieldetails: verdichtet fuers Diagramm,
@@ -31,7 +31,16 @@ export type Rohpunkt = {
 export type PreisPunkt = Omit<Rohpunkt, "eimer" | "nurPreisgleich">;
 
 /** Was der Ausloeser (`alarmPruefen`) ueber eine Reihe weiss. */
-export type ReihenLage = { reihe: AlarmReihe; tiefCents: number; ersterAm: string; anzahl: number };
+export type ReihenLage = {
+	reihe: AlarmReihe;
+	tiefCents: number;
+	ersterAm: string;
+	anzahl: number;
+	/** Der uebliche Preis: zeitgewichteter Median der letzten 30 Tage (20g-b); null ohne Zeitspanne. */
+	medianCents: number | null;
+	/** Der Preis des juengsten Punkts - liegt er schon unter der Schwelle, schweigt der Median. */
+	juengsterCents: number;
+};
 
 /**
  * Das Diagramm ist eine Treppe (Entscheidung des Nutzers vom 11.10.2026):
@@ -48,20 +57,25 @@ export function verdichten(punkte: readonly Rohpunkt[]): PreisPunkt[] {
 }
 
 /**
- * Tief, Beginn und Zahl der Punkte je Reihe, aus ALLEN Punkten, die auch die
- * Lage des Ausloesers zaehlt (`lageAnweisungen`, src/db/preisalarm.ts).
+ * Tief, Beginn, Zahl der Punkte, ueblicher und juengster Preis je Reihe, aus
+ * ALLEN Punkten, die auch die Lage des Ausloesers zaehlt (`lageAnweisungen`,
+ * src/db/preisalarm.ts). `jetzt` ist die Uhr des Servers, bis zu der der
+ * letzte Preis gilt.
  */
-export function reihenLagen(punkte: readonly Rohpunkt[]): ReihenLage[] {
-	const lagen = new Map<AlarmReihe, ReihenLage>();
+export function reihenLagen(punkte: readonly Rohpunkt[], jetzt: Date): ReihenLage[] {
+	const reihen = new Map<AlarmReihe, Punkt[]>();
 	for (const p of punkte) {
-		const l = lagen.get(p.reihe);
-		if (!l) {
-			lagen.set(p.reihe, { reihe: p.reihe, tiefCents: p.preisCents, ersterAm: p.stand, anzahl: 1 });
-			continue;
-		}
-		l.anzahl++;
-		if (p.preisCents < l.tiefCents) l.tiefCents = p.preisCents;
-		if (p.stand < l.ersterAm) l.ersterAm = p.stand;
+		const punkt = { preisCents: p.preisCents, am: p.stand };
+		const schon = reihen.get(p.reihe);
+		if (schon) schon.push(punkt);
+		else reihen.set(p.reihe, [punkt]);
 	}
-	return [...lagen.values()];
+	return [...reihen].map(([reihe, eigene]) => ({
+		reihe,
+		tiefCents: Math.min(...eigene.map((p) => p.preisCents)),
+		ersterAm: eigene.reduce((a, b) => (b.am < a.am ? b : a)).am,
+		anzahl: eigene.length,
+		medianCents: medianPreis(eigene, jetzt),
+		juengsterCents: juengsterPreis(eigene)!,
+	}));
 }

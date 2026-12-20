@@ -106,15 +106,16 @@ export class PreiseRepository {
 	/**
 	 * Der Verlauf eines Release: `punkte` verdichtet fuers Diagramm, `reihen`
 	 * aus allen Punkten fuer den automatischen Alarmwert. Eine Abfrage.
+	 * `jetzt` ist die Uhr, die die Route mitschickt (`bis`).
 	 *
 	 * Gemessen am 11.10.2026 gegen die Produktion: 38 gelesene Zeilen fuer das
 	 * Release mit den meisten Punkten (12 Punkte in 3 Reihen). `EXPLAIN QUERY
 	 * PLAN` nimmt `idx_price_release (release_id=?)` und fuer die Sperrliste
 	 * den Primaerschluessel als COVERING INDEX.
 	 */
-	async verlauf(releaseId: number): Promise<{ punkte: PreisPunkt[]; reihen: ReihenLage[] }> {
+	async verlauf(releaseId: number, jetzt: Date): Promise<{ punkte: PreisPunkt[]; reihen: ReihenLage[] }> {
 		const { results } = await this.db.prepare(ROHPUNKTE_SQL).bind(releaseId, releaseId).all<Rohpunkt>();
 		const roh = results ?? [];
-		return { punkte: verdichten(roh), reihen: reihenLagen(roh) };
+		return { punkte: verdichten(roh), reihen: reihenLagen(roh, jetzt) };
 	}
 }

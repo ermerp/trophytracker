@@ -29,7 +29,7 @@ export type OffenerAlarm = {
 	titel: string;
 	plattform: string;
 	kanal: AlarmKanal;
-	art: "tief" | "grenze";
+	art: AlarmArt;
 	reihe: AlarmReihe;
 	preisCents: number;
 	vorherCents: number;

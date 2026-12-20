@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { alarmKanal, alarmPruefen, type AlarmLage, type Punkt } from "../src/domain/preisalarm";
+import { alarmKanal, alarmPruefen, medianPreis, type AlarmLage, type Punkt } from "../src/domain/preisalarm";
 
 const JETZT = new Date("2026-11-05T21:00:00Z");
 
@@ -267,5 +267,188 @@ describe("alarmPruefen - hoehere Store-Fassung (Nachtrag 20j-d)", () => {
 	it("faengt die Grenze nicht ab", () => {
 		const a = alarmPruefen(store({ storeMitProdukt: false, grenzeCents: 6000, grenzeAm: "2026-10-01 00:00:00" }), "store", deluxe, JETZT);
 		expect(a).toMatchObject({ art: "grenze", preisCents: 5939, vorherCents: 6000, fassungName: "Spiel Digital Deluxe Edition" });
+	});
+});
+
+describe("medianPreis - zeitgewichtet, als Treppe (Nachtrag 20g-b)", () => {
+	it("wiegt jeden Preis mit seiner Dauer, nicht mit der Zahl der Punkte", () => {
+		// 2000 gilt 20 von 30 Tagen; von den sechs Punkten im Fenster stehen fuenf auf 1000 bis 1400.
+		const p = reihe([30, 2000], [10, 1000], [8, 1100], [6, 1200], [4, 1300], [2, 1400]);
+		expect(medianPreis(p, JETZT)).toBe(2000);
+	});
+
+	it("der letzte Preis gilt bis jetzt", () => {
+		expect(medianPreis(reihe([30, 2000], [29, 2100], [28, 2200], [20, 900]), JETZT)).toBe(900);
+	});
+
+	it("ein Punkt vor dem Fenster zaehlt mit dem Teil, der hineinragt - und nur mit dem", () => {
+		// 2000 gilt seit 100 Tagen, ragt aber nur 16 bzw. 14 Tage ins Fenster.
+		expect(medianPreis(reihe([100, 2000], [14, 1000]), JETZT)).toBe(2000);
+		expect(medianPreis(reihe([100, 2000], [16, 1000]), JETZT)).toBe(1000);
+	});
+
+	it("ein Preis, der vor dem Fenster endete, zaehlt nicht", () => {
+		expect(medianPreis(reihe([200, 100], [31, 2000]), JETZT)).toBe(2000);
+	});
+
+	it("genau die Haelfte reicht: der tiefere der beiden Preise, kein Mittelwert", () => {
+		expect(medianPreis(reihe([30, 2000], [15, 1000]), JETZT)).toBe(1000);
+		expect(medianPreis(reihe([30, 1000], [15, 2000]), JETZT)).toBe(1000);
+	});
+
+	it("derselbe Preis an zwei Stellen zaehlt zusammen", () => {
+		// 1500 gilt 16 Tage in zwei Stuecken, keines allein waere die Mehrheit.
+		expect(medianPreis(reihe([30, 1500], [22, 900], [15, 2500], [8, 1500]), JETZT)).toBe(1500);
+	});
+
+	it("die Reihenfolge der Punkte ist egal", () => {
+		const p = reihe([100, 2000], [30, 1900], [10, 1000], [2, 1400]);
+		expect(medianPreis([p[2]!, p[0]!, p[3]!, p[1]!], JETZT)).toBe(medianPreis(p, JETZT));
+		expect(medianPreis([p[2]!, p[0]!, p[3]!, p[1]!], JETZT)).toBe(1900);
+	});
+
+	it("ohne Punkte gibt es keinen", () => {
+		expect(medianPreis([], JETZT)).toBeNull();
+	});
+});
+
+describe("alarmPruefen - Median (Nachtrag 20g-b)", () => {
+	const markt = (preisCents: number) => [{ reihe: "markt" as const, preisCents, ebayItemId: "x" }];
+	// Ein altes, tiefes Tief haelt das Allzeittief aus dem Spiel.
+	const ab = (median: number, tief: number, ...danach: Array<[number, number]>) =>
+		lage({ punkte: { markt: reihe([90, tief], [80, median], ...danach) } });
+	const pruefe = (l: AlarmLage, cents: number) => alarmPruefen(l, "gebraucht", markt(cents), JETZT);
+
+	it("meldet, was weit unter dem ueblichen Preis liegt, aber kein Tief ist", () => {
+		expect(pruefe(ab(2499, 1500), 1699)).toEqual({
+			art: "median",
+			reihe: "markt",
+			preisCents: 1699,
+			vorherCents: 2499,
+			ebayItemId: "x",
+			fassungName: null,
+			releaseId: 7,
+			kanal: "gebraucht",
+			ersetzt: null,
+		});
+	});
+
+	it("25 % ohne 5 EUR Abstand reichen nicht", () => {
+		expect(pruefe(ab(1600, 900), 1101)).toBeNull(); // 31 %, 4,99 EUR
+		expect(pruefe(ab(1600, 900), 1100)).toMatchObject({ art: "median" }); // genau 5 EUR
+	});
+
+	it("5 EUR ohne 25 % reichen nicht", () => {
+		expect(pruefe(ab(4000, 2000), 3001)).toBeNull(); // 9,99 EUR, knapp unter 25 %
+		expect(pruefe(ab(4000, 2000), 3000)).toMatchObject({ art: "median" }); // genau 25 %
+	});
+
+	it("vergleicht ganzzahlig: bei krummem Median entscheidet der Cent", () => {
+		// 75 % von 2999 sind 2249,25.
+		expect(pruefe(ab(2999, 1500), 2249)).toMatchObject({ art: "median" });
+		expect(pruefe(ab(2999, 1500), 2250)).toBeNull();
+	});
+
+	it("schweigt, wenn schon der juengste Preis unter der Schwelle lag", () => {
+		expect(pruefe(ab(4000, 2000, [3, 2900]), 2500)).toBeNull();
+		expect(pruefe(ab(4000, 2000, [3, 3000]), 2500)).toBeNull(); // genau darauf ist auch darunter
+		expect(pruefe(ab(4000, 2000, [3, 3001]), 2500)).toMatchObject({ art: "median", vorherCents: 4000 });
+	});
+
+	it("der juengste Preis zaehlt, nicht ein frueherer Ausflug unter die Schwelle", () => {
+		expect(pruefe(ab(4000, 2000, [5, 2900], [2, 3900]), 2900)).toMatchObject({ art: "median" });
+	});
+
+	it("Vorpreis unter 75 %, aber ohne 5 EUR Abstand: noch nicht unterschritten, also meldet er", () => {
+		// Median 18 EUR: 75 % sind 13,50, der Abstand verlangt 13,00.
+		expect(pruefe(ab(1800, 1200, [3, 1340]), 1300)).toMatchObject({ art: "median", vorherCents: 1800 });
+	});
+
+	it("rechnet mit dem zeitgewichteten Median, nicht mit dem der Punkte", () => {
+		// Einfacher Median der Punkte: 2600 - 2500 laege keine 25 % darunter.
+		const l = lage({ punkte: { markt: reihe([90, 2000], [80, 4000], [6, 2550], [5, 2600], [4, 2600], [3, 3500]) } });
+		expect(pruefe(l, 2500)).toMatchObject({ art: "median", vorherCents: 4000 });
+	});
+
+	it("der neue Preis gehoert nicht zum Median", () => {
+		// 16 Tage alt waere er allein die Mehrheit; gemessen wird gegen die Punkte davor.
+		expect(pruefe(ab(4000, 2000, [1, 3500]), 2900)).toMatchObject({ vorherCents: 4000 });
+	});
+
+	it("braucht 30 Tage und drei Punkte mit dem neuen, wie das Allzeittief", () => {
+		const mit = (...p: Array<[number, number]>) => lage({ punkte: { markt: reihe(...p) } });
+		// 2200 liegt nur 8 % unter dem Tief von 2400 - allein der Median koennte melden.
+		expect(pruefe(mit([30, 2400], [29, 4000]), 2200)).toMatchObject({ art: "median" });
+		expect(pruefe(mit([29, 2400], [28, 4000]), 2200)).toBeNull();
+		expect(pruefe(mit([60, 4000]), 2200)).toBeNull();
+	});
+
+	it("verrechnet Haendler und Markt nie", () => {
+		const l = lage({ punkte: { haendler: reihe([90, 2000], [80, 4000]), markt: reihe([90, 1500], [80, 2200]) } });
+		// 1800 liegt weit unter dem Haendler-Median, aber nur 18 % unter dem des Markts.
+		expect(pruefe(l, 1800)).toBeNull();
+		expect(alarmPruefen(l, "gebraucht", [{ reihe: "haendler", preisCents: 2900, ebayItemId: null }], JETZT)).toMatchObject({ art: "median", reihe: "haendler" });
+	});
+
+	it("bei gleichem Preis traegt das Tief vor dem Median", () => {
+		const l = lage({ punkte: { markt: reihe([90, 3000], [80, 4000]) } });
+		expect(pruefe(l, 2700)).toMatchObject({ art: "tief", vorherCents: 3000 });
+		// Auch ueber zwei Reihen, in beiden Reihenfolgen.
+		const zwei = lage({ punkte: { haendler: reihe([90, 2000], [80, 4000]), markt: reihe([90, 3000], [80, 3100]) } });
+		const h = { reihe: "haendler" as const, preisCents: 2700, ebayItemId: null };
+		const m = { reihe: "markt" as const, preisCents: 2700, ebayItemId: null };
+		expect(alarmPruefen(zwei, "gebraucht", [h, m], JETZT)).toMatchObject({ art: "tief", reihe: "markt" });
+		expect(alarmPruefen(zwei, "gebraucht", [m, h], JETZT)).toMatchObject({ art: "tief", reihe: "markt" });
+	});
+
+	it("bei gleichem Preis traegt der Median vor der Grenze", () => {
+		const l = { ...ab(4000, 2000), grenzeCents: 3500, grenzeAm: "2026-11-05 10:00:00" };
+		expect(pruefe(l, 2900)).toMatchObject({ art: "median", vorherCents: 4000 });
+	});
+
+	it("der tiefste Preis traegt, auch gegen ein Allzeittief", () => {
+		const l = lage({ punkte: { haendler: reihe([90, 3000], [80, 3100]), markt: reihe([90, 2000], [80, 4000]) } });
+		const a = alarmPruefen(
+			l,
+			"gebraucht",
+			[
+				{ reihe: "haendler", preisCents: 2600, ebayItemId: null },
+				{ reihe: "markt", preisCents: 2500, ebayItemId: null },
+			],
+			JETZT,
+		);
+		expect(a).toMatchObject({ art: "median", reihe: "markt", preisCents: 2500 });
+	});
+
+	it("faengt die hoehere Store-Fassung beim ersten Lauf ab, danach nicht", () => {
+		const store = (storeMitProdukt: boolean) =>
+			lage({ disc: "nein", hatGebrauchtreihe: false, storeMitProdukt, punkte: { store: reihe([90, 4000], [80, 7999]) } });
+		const deluxe = [{ reihe: "store" as const, preisCents: 5939, ebayItemId: null, fassung: { name: "Deluxe" } }];
+		expect(alarmPruefen(store(false), "store", deluxe, JETZT)).toBeNull();
+		expect(alarmPruefen(store(true), "store", deluxe, JETZT)).toMatchObject({ art: "median", vorherCents: 7999, fassungName: "Deluxe" });
+	});
+
+	describe("die Meldung lebt wie ein Allzeittief", () => {
+		// Nach der Meldung: 2900 steht in der Reihe, unter der Schwelle von 3000.
+		const danach = ab(4000, 2000, [1, 2900]);
+		const meldung = { id: 5, art: "median" as const, preisCents: 2900, vorherCents: 4000 };
+		const offen = { ...danach, offen: { gebraucht: { ...meldung, ebayItemId: "x" } } };
+
+		it("folgt einem tieferen Preis mit Art und Vergleichswert", () => {
+			expect(pruefe(offen, 2800)).toMatchObject({ art: "median", preisCents: 2800, vorherCents: 4000, ersetzt: 5 });
+			expect(pruefe(offen, 2900)).toBeNull();
+		});
+
+		it("entfaellt, wenn der Preis steigt - auch wenn er noch unter der Schwelle liegt", () => {
+			expect(pruefe(offen, 2950)).toEqual({ entfaellt: 5 });
+			expect(alarmPruefen(offen, "gebraucht", [], JETZT)).toEqual({ entfaellt: 5 });
+		});
+
+		it("kommt der entfallene Preis wieder, meldet er neu - auch ohne Unterschreiten", () => {
+			const wieder = { ...danach, entfallen: { gebraucht: meldung } };
+			expect(pruefe(wieder, 2900)).toMatchObject({ art: "median", preisCents: 2900, vorherCents: 4000, ersetzt: null });
+			expect(pruefe(wieder, 2901)).toBeNull();
+			expect(pruefe(danach, 2900)).toBeNull();
+		});
 	});
 });

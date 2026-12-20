@@ -17,7 +17,7 @@ import { alarmPruefen, type AlarmKanal, type AlarmReihe } from "../src/domain/pr
  */
 
 const repos = () => createRepositories(env.DB, env.NPSSO_KEY);
-const punkteVon = async (id: number) => (await repos().preise.verlauf(id)).punkte;
+const punkteVon = async (id: number) => (await repos().preise.verlauf(id, new Date())).punkte;
 
 async function release(id: number, titel: string) {
 	await env.DB.prepare("INSERT INTO game (id, title, sort_title) VALUES (?, ?, ?)").bind(id, titel, titel).run();
@@ -172,7 +172,7 @@ describe("GET /api/releases/:id/preise", () => {
 		expect(antwort.status).toBe(200);
 		const daten = (await antwort.json()) as { bis: string; punkte: unknown[] };
 		expect(daten.punkte).toEqual([{ reihe: "markt", stand: vor(2), preisCents: 700, quelle: "ebay", fassung: null }]);
-		expect(daten).toMatchObject({ reihen: [{ reihe: "markt", tiefCents: 700, ersterAm: vor(2), anzahl: 1 }] });
+		expect(daten).toMatchObject({ reihen: [{ reihe: "markt", tiefCents: 700, ersterAm: vor(2), anzahl: 1, medianCents: 700, juengsterCents: 700 }] });
 		expect(daten.bis).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 	});
 
@@ -261,22 +261,22 @@ describe("`reihen` der Preisroute gegen die Lage des Preisalarms (f2l)", () => {
 	/** Der automatische Wert - und der hoechste Preis, bei dem der Ausloeser wirklich meldet. */
 	async function beide(kanal: AlarmKanal, reihe: AlarmReihe) {
 		await env.DB.prepare("UPDATE release SET physical_release_status = ?").bind(kanal === "gebraucht" ? "ja" : "nein").run();
-		const { reihen } = await repos().preise.verlauf(1);
+		const jetzt = new Date();
+		const { reihen } = await repos().preise.verlauf(1, jetzt);
 		const l = repos().preisalarm.lageAnweisungen([1], kanal);
 		const lage = l.lesen(await env.DB.batch(l.anweisungen)).get(1)!;
-		const jetzt = new Date();
 		let meldet: number | null = null;
 		for (let c = 1; c <= 3000; c++) if (alarmPruefen(lage, kanal, [{ reihe, preisCents: c, ebayItemId: null }], jetzt)) meldet = c;
 		return { anzeige: automatik(reihen, kanal, jetzt.toISOString().slice(0, 19).replace("T", " ")).cents, meldet, reihen };
 	}
 
 	it("ein Tief, dem am selben Tag ein hoeherer Preis folgte, steht nicht im Diagramm, aber im Wert", async () => {
-		await punkt(1, { kanal: "markt", preis: 1500, am: vor(40) });
+		await punkt(1, { kanal: "markt", preis: 1200, am: vor(40) });
 		await punkt(1, { kanal: "markt", preis: 1000, am: vor(10, "06:00:00") });
 		await punkt(1, { kanal: "markt", preis: 1400, am: vor(10, "16:00:00") });
-		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1500, 1400]);
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1200, 1400]);
 		const b = await beide("gebraucht", "markt");
-		expect(b.reihen).toEqual([{ reihe: "markt", tiefCents: 1000, ersterAm: vor(40), anzahl: 3 }]);
+		expect(b.reihen).toEqual([{ reihe: "markt", tiefCents: 1000, ersterAm: vor(40), anzahl: 3, medianCents: 1200, juengsterCents: 1400 }]);
 		expect(b).toMatchObject({ anzeige: 900, meldet: 900 });
 	});
 
@@ -299,12 +299,22 @@ describe("`reihen` der Preisroute gegen die Lage des Preisalarms (f2l)", () => {
 	});
 
 	it("ein Altpunkt ohne Kennung zum Preis eines verworfenen fehlt im Diagramm und zaehlt im Ausloeser", async () => {
-		await punkt(1, { kanal: "markt", preis: 1500, am: vor(40) });
+		await punkt(1, { kanal: "markt", preis: 1100, am: vor(40) });
 		await punkt(1, { kanal: "markt", preis: 700, am: vor(20) });
-		await punkt(1, { kanal: "markt", preis: 1400, am: vor(10) });
+		await punkt(1, { kanal: "markt", preis: 1000, am: vor(10) });
 		await verwerfen(1, "9", 700);
-		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1500, 1400]);
+		expect((await punkteVon(1)).map((p) => p.preisCents)).toEqual([1100, 1000]);
 		expect(await beide("gebraucht", "markt")).toMatchObject({ anzeige: 630, meldet: 630 });
+	});
+
+	it("der uebliche Preis (20g-b) ist auf beiden Wegen derselbe, ohne das verworfene Angebot", async () => {
+		await punkt(1, { kanal: "markt", preis: 1500, am: vor(60), itemId: "1" });
+		await punkt(1, { kanal: "markt", preis: 2500, am: vor(50), itemId: "1" });
+		await punkt(1, { kanal: "markt", preis: 1600, am: vor(25), itemId: "2" });
+		await verwerfen(1, "2", 1600);
+		const b = await beide("gebraucht", "markt");
+		expect(b.reihen).toMatchObject([{ medianCents: 2500, juengsterCents: 2500 }]);
+		expect(b).toMatchObject({ anzeige: 1875, meldet: 1875 });
 	});
 
 	it("Store-Punkte vor dem letzten Zuordnungswechsel zaehlen in keinem von beiden", async () => {

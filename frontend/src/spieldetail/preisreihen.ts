@@ -17,7 +17,15 @@ export type Preisreihe = 'haendler' | 'markt' | 'store'
 /** `fassung`: Name der höheren Store-Fassung, deren Preis der Punkt ist (20j-d) – sonst null. */
 export type Preispunkt = { reihe: Preisreihe; stand: string; preisCents: number; quelle: string; fassung: string | null }
 /** Eine Reihe vor dem Verdichten – was der Auslöser des Preisalarms über sie weiß. */
-export type Reihenlage = { reihe: Preisreihe; tiefCents: number; ersterAm: string; anzahl: number }
+export type Reihenlage = {
+  reihe: Preisreihe
+  tiefCents: number
+  ersterAm: string
+  anzahl: number
+  /** Der übliche Preis der letzten 30 Tage und der jüngste; fehlen in einer Antwort von vor 20g-b (Offline-Cache). */
+  medianCents?: number | null
+  juengsterCents?: number
+}
 /**
  * Die Antwort von `GET /api/releases/:id/preise`; `bis` ist die Uhr des
  * Servers. `punkte` sind verdichtet, nur für das Diagramm. `reihen` fehlt in
