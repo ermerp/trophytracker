@@ -1,6 +1,6 @@
-← [Inhaltsverzeichnis](README.md) · [16.2 CPU-Grenze](16-2-cpu-und-betrieb.md) · [Nächte bis 12.12.](16-2-naechte-5.md)
+← [Inhaltsverzeichnis](README.md) · [16.2 CPU-Grenze](16-2-cpu-und-betrieb.md) · [Nächte bis 12.12.](16-2-naechte-5.md) · [ab 20.12.](16-2-naechte-7.md)
 
-## 16. Nachtmessungen ab dem 13.12.2026
+## 16. Nachtmessungen vom 13. bis 19.12.2026
 
 #### Nacht zum 13.12.2026
 
