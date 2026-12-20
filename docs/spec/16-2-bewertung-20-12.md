@@ -33,4 +33,5 @@ Anfang November lag der Median arbeitender Aufrufe bei 13–15 ms, mit 8–14 Au
 kleinere Portion der Disc-Prüfung, falls sie am 28.12. (49 Spiele) über 10 ms liegt.
 
 **Wieder aufgenommen** wird das Thema, wenn ein Cron-Aufruf abbricht. Die App meldet das als „Kette ohne Ausgang"
-([Betriebswarnungen](16-2-betriebswarnungen.md)). Ausgewertet wird eine Nacht nur noch bei einer Warnung oder auf Wunsch des Nutzers.
+([Betriebswarnungen](16-2-betriebswarnungen.md)), still hinter der Glocke und nur 24 Stunden lang; fällt ein Fenster ganz aus,
+nach 26 Stunden rot. Abbrüche bei der Nutzung der App meldet sie dort nicht. Ausgewertet wird eine Nacht nur noch bei einer Warnung oder auf Wunsch des Nutzers.

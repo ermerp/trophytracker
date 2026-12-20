@@ -1,6 +1,6 @@
 ---
 name: nachtauswertung
-description: Eine Nacht der Cron-Fenster auswerten (CPU je Schritt, Standort, Leerlauf, gelesene Zeilen, Preisläufe) und in docs/spec/16-2-naechte-*.md eintragen. Nutzen, wenn eine Nachtauswertung ansteht oder der Nutzer nach der letzten Nacht fragt.
+description: Eine Nacht der Cron-Fenster auswerten (CPU je Schritt, Standort, Leerlauf, gelesene Zeilen, Preisläufe) und in docs/spec/16-2-naechte-*.md eintragen. Nutzen, wenn die App einen Abbruch oder Ausfall des Crons meldet oder der Nutzer nach einer Nacht fragt – nicht mehr täglich.
 ---
 
 # Nachtauswertung
@@ -15,7 +15,7 @@ Die Regeln stehen in CLAUDE.md unter „CPU-Grenze respektieren“ und „Zeilen
 
 ```bash
 node scripts/nacht.mjs <JJJJ-MM-TT>            # Kennzahlen; CLOUDFLARE_API_TOKEN steht in der Umgebung
-node scripts/nacht.mjs <JJJJ-MM-TT> --liste    # nur bei Ausreißern: jeder Aufruf mit Schritt, CPU, Standort
+node scripts/nacht.mjs <JJJJ-MM-TT> --liste    # bei Ausreißern: jeder Aufruf mit Schritt, CPU, Standort – die Liste steht VOR den Kennzahlen
 npx wrangler d1 info trophytracker             # rows_read_24h / rows_written_24h – rollierend, kein Tageszähler
 ```
 
@@ -23,6 +23,7 @@ Die Ausgabe liest du ganz, ohne `tail` oder `grep`.
 
 ## 3. Bewerten
 
+- **Abbrüche zuerst:** Nur ein abgebrochener Cron-Aufruf (nicht `ok`, `exceededResources`) ist ein Anlass, etwas zu ändern. Die Abweichung vom Budget ist hingenommen (`docs/spec/16-2-bewertung-20-12.md`, dort die Vergleichswerte): nennen, keine Optimierung vorschlagen.
 - **Budget** (16.2): Leerlauf Median um 5 ms, P99 unter 10. Arbeitende Aufrufe Median ≤ 8, P90 ≤ 10, keiner über 15. Jeden Aufruf über 10 ms nennst du mit Schritt, Uhrzeit und Standort.
 - **Vergleich mit Vornächten nur am selben Standort** (`coloCode`). Die Vornächte stehen in der neuesten `docs/spec/16-2-naechte-*.md`.
 - **`rows_read_24h`** gegen den Vortag. Wächst die Zahl ohne Import oder Deploy, benennst du die Ursache stündlich aus `d1AnalyticsAdaptiveGroups` (im Skript enthalten). „Wird schon passen“ ist keine Ursache.
@@ -34,7 +35,6 @@ Die Ausgabe liest du ganz, ohne `tail` oder `grep`.
 
 - **Ort:** die neueste `docs/spec/16-2-naechte-*.md`. Liegt sie über rund 15 KB, legst du die nächste Nummer an. Sie bekommt die Kopfzeile mit Verweisen wie die Vorgängerin, und `docs/spec/README.md` verweist auf sie.
 - **Form wie die Nächte davor:** Überschrift `#### Nacht zum TT.MM.JJJJ`, ein Satz mit Aufrufen, Ausgang, Standorten und dem Zeitpunkt der Auswertung. Darunter eine Tabellenzeile (Sync Median (min–max) über 10/15, Spielzeit, Leerlauf PSN/Wartung, Zeilen PSN/Wartung), danach Stichpunkte nur zu Abweichungen.
-- Steht eine Entscheidung des Nutzers dagegen (etwa „erst nach der Disc-Messung optimieren“), nennst du sie und schlägst keine Optimierung vor.
 - **Keine Titel, keine Nutzerdaten**, nur Zahlen. Das Repository ist öffentlich.
 - Die Changelog-Zeile kommt mit dem Wrap-up, nicht je Nacht.
 
