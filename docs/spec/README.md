@@ -1,6 +1,6 @@
 # Trophytracker – Technische Spezifikation
 
-*Version 94 – Stufe 18j, 16.2 geteilt. Die
+*Stand bei Abschluss, 21.12.2026. Die
 Abschnittsnummern sind unverändert; die Versionsgeschichte steht in
 [`../changelog.md`](../changelog.md).*
 
@@ -17,11 +17,13 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 1 | [01-use-cases.md](01-use-cases.md) | die 14 Use Cases und die zwei Designprinzipien |
 | 2 | [02-stack.md](02-stack.md) | Technologie und die Grenzen des Free Tier (CPU, Zeilen, Binds) |
 | 3 | [03-sammlung.md](03-sammlung.md) | `game`, `release`, `physical_copy`, `digital_entitlement`, Disc-Fassung |
+| 3 | [03-psn-besitz.md](03-psn-besitz.md) | Spielzeit und digitaler Besitz aus PSN, `herkunft` |
 | 4 | [04-fortschritt.md](04-fortschritt.md) | 4.1 Trophäen als Fremddaten, 4.1b Einzeltrophäen, 4.2 eigene Bewertung |
 | 5 | [05-absichten.md](05-absichten.md) | `plan_entry`: zwei Achsen, Übergänge, Plattformpflicht, Waisen |
 | 5.1, 5.2 | [05-1-favorit-und-sortierung.md](05-1-favorit-und-sortierung.md) | Favorit statt Priorität; Sortierung der Listen |
 | 5.3 | [05-3-luecke-verwerfen.md](05-3-luecke-verwerfen.md) | eine Lücke bewusst verwerfen, Block A und B |
-| 5.4, 5.5 | [05-4-todo-und-kopplung.md](05-4-todo-und-kopplung.md) | To-Do-Reihenfolge, Backlog-Kandidaten, Kopplung mit `play_status` |
+| 5.4 | [05-4-todo-und-kopplung.md](05-4-todo-und-kopplung.md) | To-Do-Reihenfolge, Backlog-Kandidaten |
+| 5.5 | [05-5-kopplung.md](05-5-kopplung.md) | Kopplung von To-Do und Backlog mit `play_status` |
 | 6 | [06-marktdaten.md](06-marktdaten.md) | `market_offer`, `price_snapshot`, die zwei Kanäle |
 | 7 | [07-externe-anbindungen.md](07-externe-anbindungen.md) | Übersicht der sieben externen Anbindungen |
 | 7.1 | [07-1-psn-trophaeen.md](07-1-psn-trophaeen.md) | NPSSO, Token, Zugang erneuern |
@@ -56,7 +58,8 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 10.1 | [10-1-cron-verlauf.md](10-1-cron-verlauf.md) | `cron_verlauf`, Verdichtung, örtlicher Aufruf |
 | 11 | [11-sichten.md](11-sichten.md) | die sieben Views |
 | 12 | [12-api-routen.md](12-api-routen.md) | Routen für Sammlung, Besitz, Bewertung, Absichten, Prüfliste; Filter |
-| 12 | [12-api-routen-extern-und-sync.md](12-api-routen-extern-und-sync.md) | Routen für IGDB, Import, Export, Scan, Preise, Sync, Kennzahlen |
+| 12 | [12-api-routen-extern-und-sync.md](12-api-routen-extern-und-sync.md) | Routen für IGDB, Import, Export, Warnungen, Preisalarme, Lücken, Scan |
+| 12 | [12-api-routen-sync-und-kennzahlen.md](12-api-routen-sync-und-kennzahlen.md) | Routen für Markt, Store, Sync, Feed, Preisverlauf, Kennzahlen |
 | 13 | [13-frontend.md](13-frontend.md) | Übersicht Frontend |
 | 13 | [13-1-ansichten.md](13-1-ansichten.md) | die Ansichten: Dashboard bis Wunschliste |
 | 13 | [13-1-spieldetail.md](13-1-spieldetail.md) | die Ansichten: Spieldetail |
@@ -67,11 +70,13 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 13 | [13-3-bedienung.md](13-3-bedienung.md) | Bedienung: Suche, Filterzeile, Kacheln, sichere Bereiche |
 | 14 | [14-backup-export.md](14-backup-export.md) | Sicherung, CSV-Export |
 | 14.3 | [14-3-wiederherstellung.md](14-3-wiederherstellung.md) | Wiederherstellung: Ablauf, Probe vom 19.12.2026, Tagesgrenze, Zugangsdaten |
-| 15 | [15-repository-deployment.md](15-repository-deployment.md) | zwei Repositories, Deployment, Zugriffsschutz |
+| 15 | [15-repository-deployment.md](15-repository-deployment.md) | zwei Repositories, Deployment |
+| 15.3 | [15-3-zugriffsschutz.md](15-3-zugriffsschutz.md) | Zugriffsschutz: Access, Service Tokens, Schutz vor fremden Seiten |
 | 15 | [15-4-kosten-und-teilen.md](15-4-kosten-und-teilen.md) | Kostenmodell, Schutz vor ungewollten Kosten, was das Teilen wert ist |
 | 16 | [16-umsetzung.md](16-umsetzung.md) | Übersicht Umsetzungsreihenfolge |
 | 16 | [16-1-abgeschlossene-stufen.md](16-1-abgeschlossene-stufen.md) | eine Zeile je abgeschlossener Stufe |
-| 16 | [16-2-offene-stufen.md](16-2-offene-stufen.md) | die offenen Teile von Stufe 20: 20h, 20f, 20g |
+| 16 | [16-2-offene-stufen.md](16-2-offene-stufen.md) | die Teile von Stufe 20: 20h, 20f (mit der zurückgestellten Verdichtung), 20g |
+| 16 | [16-2-wunschlisten-import-folgen.md](16-2-wunschlisten-import-folgen.md) | nach dem Wunschlisten-Import: Takt, Zeilenzähler, Nachtrag 24d |
 | 16 | [16-2-preisalarm.md](16-2-preisalarm.md) | 20g Preisalarm: Kanal, Auslöser, Schreibweg, Glocke, Grenze |
 | 16 | [16-2-preisalarm-median.md](16-2-preisalarm-median.md) | 20g-b: 25 % unter dem üblichen Preis, Bremse, Messung, offene Punkte |
 | 16 | [16-2-cpu-und-betrieb.md](16-2-cpu-und-betrieb.md) | CPU-Grenze: Budget, Wege je Schritt, Cron je Minute, Fristen, Index-Nachtrag |
@@ -89,6 +94,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-2-betriebswarnungen.md](16-2-betriebswarnungen.md) | Betriebswarnungen (18m, 18m-b, 18m-c), Nachtläufe bis 05:00 UTC |
 | 16 | [16-2-endlos-scrollen.md](16-2-endlos-scrollen.md) | Endlos-Scrollen in der Sammlung und im Änderungsprotokoll (Stufe 22) |
 | 16 | [16-4-finale-stufen.md](16-4-finale-stufen.md) | die fünf finalen Stufen |
+| 16 | [16-4-refactoring.md](16-4-refactoring.md) | Finale Stufe 3: Bestandsaufnahme, Pakete, zwei Runden einer fremden KI |
 | 16 | [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md) | Finale Stufe 1: Stand und Befunde der Finalisierung, gespielt ohne Besitz |
 | 16 | [16-4-pruefbericht.md](16-4-pruefbericht.md) | Finale Stufe 1: der Prüfbericht vom 07.12.2026 – Lücken je Art gezählt |
 | 16 | [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md) | Finale Stufe 1: Nachträge f1m bis f1q (Dezember) |
@@ -97,6 +103,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-4-einstellungen.md](16-4-einstellungen.md) | Finale Stufe 1: Einstellungen aufräumen (f1l), Store-Version wählen (20j-c), Befunde Käufe |
 | 16 | [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) | Finale Stufe 2: Checkliste der Leseansichten, Prüfweise, Ergebnis je Ansicht und Bauliste |
 | 16 | [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md) | Finale Stufe 2: Befunde des Durchgangs mit den Entscheidungen des Nutzers |
+| 16.5 | [16-5-nachbesserungen.md](16-5-nachbesserungen.md) | Abschluss am 21.12.2026 und alles Offene für Nachbesserungen nach dem Praxistest |
 | 17 | [17-risiken.md](17-risiken.md) | bekannte Risiken und wie damit umgegangen wird |
 
 Im Code stehen Verweise der Form „Abschnitt 5.3". Die Nummern gelten weiter;

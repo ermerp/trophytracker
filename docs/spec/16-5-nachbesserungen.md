@@ -1,0 +1,42 @@
+← [Inhaltsverzeichnis](README.md)
+
+## 16.5 Abschluss und Nachbesserungen nach dem Praxistest
+
+**Das Projekt ist am 21.12.2026 abgeschlossen** (Entscheidung des Nutzers vom selben Tag). Alle Stufen aus 16.1, die offenen Teile von Stufe 20 ([16.2](16-2-offene-stufen.md)) und die fünf finalen Stufen ([16.4](16-4-finale-stufen.md)) sind gebaut, deployt und abgenommen. Ab jetzt läuft die Anwendung im Alltag. **Nachbesserungen kommen frühestens 2027**, wenn sie länger gelaufen ist, der Nutzer sie in der Praxis erprobt hat und mehr Daten vorliegen. Keine davon ist Bedingung für den Betrieb.
+
+Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit seinen Zahlen und Begründungen an seiner Stelle, hier steht nur der Verweis. Was nirgends sonst steht, steht hier.
+
+#### Zurückgestellt bis nach dem Praxistest
+
+- **Verdichtung des Preisverlaufs** (Tageswerte 90 Tage, danach je Woche der letzte und der tiefste Preis, drittes Cron-Fenster): entschieden am 19.12.2026, am 21.12.2026 **zurückgestellt** – ohne sie geht nichts kaputt, und ob die Regel trägt, zeigt ein längerer Verlauf besser. Messung und Regel: [16.2, 20f](16-2-offene-stufen.md).
+- **Preisalarm:** im Januar 2027 die echten Meldungen der relativen Regel zählen; der einstellbare Prozentwert mit Vorschau nur bei Bedarf; der Vorrang Händler vor Markt in den Listen ([16-2-preisalarm-median.md](16-2-preisalarm-median.md), „Offen").
+- **CPU-Grenze:** keine Änderung ohne Abbruch ([16-2-bewertung-20-12.md](16-2-bewertung-20-12.md)); Nächte nur bei Warnung auswerten (Skill `nachtauswertung`). Was je Schritt noch offen ist: [16-2-cpu-und-betrieb.md](16-2-cpu-und-betrieb.md), [16-2-cpu-je-schritt.md](16-2-cpu-je-schritt.md), die CPU der ersten Auflösung in [16-4-einstellungen.md](16-4-einstellungen.md) (20j-e).
+- **Pakete:** `wrangler` und `@cloudflare/vitest-plugin` bleiben auf dem alten Stand, weil das neue SQLite andere Indizes wählt ([16-4-offen-dezember.md](16-4-offen-dezember.md)).
+
+#### Kleine offene Punkte, nach Fundstelle
+
+- [16-4-offen-dezember.md](16-4-offen-dezember.md) „Offen, klein": Rückgängig für jeden Listenknopf im Spieldetail, veralteter `store_produkt_name` nach einem Befund ohne Preis, Spielzeit unter abweichendem Namen, Kritikerwertung aus einer Kritik, wackelnde Lesekosten-Messung, falscher `NPSSO_KEY` im Cron-Verlauf, IGDB-Bremse bei gleichzeitigen Anfragen, Füllstand zählt alle Trophäen.
+- [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md): die offenen Reste von f1m (Status beim Rückgängig), f1o (PS3- und Vita-Präfixe, Ablehnung nach dem Neuladen), f1p („entschieden, nicht gebaut" und „offen, nicht geplant") und f2a (Mapping auf eine Disc ohne Code).
+- [16-4-scan-durchgang.md](16-4-scan-durchgang.md): die offenen Befunde 1–6, 8 und 9 aus dem Scan-Durchgang.
+- [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md): was beim Abschluss der Sammlung bewusst offen blieb (Disc-Fassung `unbekannt`, gespielt ohne Besitz auf PS3 und Vita, Lücken der Quellen).
+- [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md): die Befunde des Oberflächen-Durchgangs, die auf „so lassen" oder „auf dem Gerät bestätigen" stehen.
+- [16-4-finale-stufen.md](16-4-finale-stufen.md), Stufe 2: `v_kaufkandidaten` wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst.
+- [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md): mehrere Spiele gleichen Schlüssels für einen Kauf, die lange Glockentafel.
+- [16-2-wunschlisten-import-folgen.md](16-2-wunschlisten-import-folgen.md): `kauf_verworfen` und `verworfen` in `v_luecken` weichen auf `idx_plan_offen` aus (heute billig); der ungeklärte Zeilenzähler vom 09.10.2026.
+
+#### Nur hier notiert
+
+- Die Filtertafel der Sammlung verschiebt beim Öffnen die Scrollposition (vermutlich Scroll-Anchoring, nicht gemessen).
+- Lücken-Ansicht und -CSV zeigen den Vermerk „geschnitten" ([3](03-sammlung.md)) nicht; dafür bräuchte `v_luecken` eine Migration, nicht geplant.
+- Die Nummerierung der Kommentare in `src/sync/cron.ts` weicht von den Schritten in [10.1](10-1-cron-schritte.md) ab.
+- `test/lesekosten.spec.ts` enthält eine Abschrift der Disc-Auswahl statt der exportierten Bedingung – gegen die Regel „die Messung nimmt die Abfrage aus dem Code".
+- `scripts/testdaten.mjs` schreibt `bewertung_geaendert` mit `field='status'` und Ereignisse außerhalb der Datumsfolge (nur erfundene Daten; die echten haben 0 solche Zeilen).
+- Ein Ereignis auch für Spitze und Volllauf der Spielzeit ist erwogen, nicht entschieden.
+- Kandidaten für Skills, nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten), `nacht.mjs --stunde` (Routen und Anteile einer auffälligen Stunde), die Fassungsabfrage über die Telemetry in `produktion-pruefen`, ein Skill `d1-lesen`.
+
+#### Betrieb nach dem Abschluss
+
+Kein Projekt mehr, sondern Wartung; Anleitung in [`docs/anleitung/`](../anleitung/README.md).
+
+- **Zugang zu PSN erneuern**, wenn die App es meldet – das NPSSO läuft bewusst aus und wird nicht vorsorglich erneuert ([7.1](07-1-psn-trophaeen.md)).
+- **GitHub schaltet geplante Workflows nach 60 Tagen ohne Aktivität ab** – Sicherung, Markt und Store. Die App warnt (Sicherung ab acht Tagen, Markt und Store über die Betriebswarnungen), GitHub schickt eine Mail; ein Klick auf „Enable workflow" genügt ([14](14-backup-export.md), [Anleitung Sicherung](../anleitung/sicherung.md)).

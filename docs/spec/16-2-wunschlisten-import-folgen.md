@@ -1,0 +1,18 @@
+← [Inhaltsverzeichnis](README.md)
+
+## 16. Umsetzungsreihenfolge – nach dem grossen Wunschlisten-Import
+
+Fortsetzung von [16.2](16-2-offene-stufen.md): Takt der Gebrauchtpreise nach dem Import, der ungeklärte Zeilenzähler vom 09.10.2026 und Nachtrag 24d.
+
+Der Import ist am **27.11.2026** abgeschlossen (16.4). Die Frage, ob der tägliche Takt der Gebrauchtpreise den grösseren Bestand trägt, stellt sich seit 20i nicht mehr an den Wartungsaufrufen, sondern am Zeitlimit der Action von 30 Minuten (04.11.: 431 Releases in 87 Portionen, 529 s; 26.11.: 487 s); die alte Decke von 520 bis 660 Releases (09.10.2026, 24 von 36 Wartungsaufrufen, Ende neun Minuten vor Fensterschluss; vor dem Import 57 offene Wünsche aus drei Listen) gilt für den Worker-Weg und ist überholt. **Gemessen am 27.11.2026** (Lauf 13:17, gestartet 21:58 nach dem Import): 661 Releases in 745 s, 41 % des Limits, linear rund 1 590 Releases – Zuschnitt und Takt bleiben ([Nächte](16-2-naechte-4.md)).
+
+**Ungeklärt, als Befund notiert:** `rows_read_24h` stand am 09.10.2026 bei **1 212 977**.
+Über einer Million ohne Import heisst laut CLAUDE.md „stimmt etwas nicht". Der gerechnete
+Leerlauf einer Nacht ist 80 784, die arbeitenden Aufrufe erklären rund 60 000 weitere
+(`markt` 24 × 940 – seit 20h 1 000 –, `store` 10 × 791, `jahre` 18 060) – der Rest ist **nicht erklärt**. Das
+Fenster ist rollierend und enthielt einen Arbeitstag mit Deploy-Prüfungen; das ist eine
+Vermutung, keine Messung – und **eine, die am 11.10.2026 nicht trug:** An dem Tag liefen zwei
+Deploys samt Produktionsprüfungen, und der Zähler stand bei **282 512**. Deploy-Betrieb allein
+erklärt die Million also nicht; näher liegt die Messsitzung des 09.10. selbst, die über sechs
+Tage Preisverlauf und alle Releases gelesen hat. Gehört einmal eigens angesehen, blockiert
+aber keine Teilstufe. **Am 28.11.2026 kam das Tageskontingent auf über 80 %** (4,16 Mio. bis 11 UTC, Mail von Cloudflare): Scan-Durchgang mit drei Deploys (je eine Sicherung) und häufigem Öffnen der App. Laut Stichprobe (`d1QueriesAdaptiveGroups`) lesen **Dashboard und Sammlung je Öffnen rund 45 000 bis 100 000 Zeilen** (Zählung der Sammlung rund 44 000, Plattformtabelle rund 46 000), der Scanner selbst wenig (Suche rund 2 000). Die App öffnet immer auf dem Dashboard. **Keine Optimierung** (Entscheidung des Nutzers vom 28.11.2026): ein Ausnahmetag, im Alltag wird die App seltener geöffnet. **Behoben mit Nachtrag 24d** (Entscheidung des Nutzers vom 05.12.2026): „Nur Wunsch“ (`NUR_WUNSCH`, `NUR_WUNSCH_GEJOINT`, seit f1n `AUSSER_SAMMLUNG`, `src/db/stats.ts`) fragte `plan_entry` nach `kind` und `status`, und D1 nahm dafür `idx_plan_offen` statt `idx_plan_release` – je Release ohne Liste, Disc und Berechtigung alle offenen Wünsche (295 am 05.12.). In 24c (07.11.) las das ganze `/api/stats` 6 305 Zeilen; am 04.12. 13–15 UTC las die App 1,48 Mio., laut Stichprobe zu rund 90 % Plattformtabelle und Zählung der Sammlung. Jetzt `+pe0.kind`, `+pe0.status`. `meta.rows_read` der Produktion am 05.12., vorher → nachher, Ergebnis gleich (md5): Plattformtabelle 43 946 → 4 394, Status 41 994 → 2 442, Spielezahl 41 034 → 1 482, Zählung der Sammlung 41 991 → 2 439, Seite der Sammlung 5 392 → 702. **Die lokale D1 wählt den Release-Index auch ohne `+`** (jeder Bestand, auch mit ANALYZE; Produktion ohne `sqlite_stat1`): `test/lesekosten.spec.ts` prüft deshalb den Plan mit erzwungenem `idx_plan_offen` und misst die Routen mit 300 offenen Wünschen. **Offen, heute billig:** `kauf_verworfen` (Spieldetail, Preisalarm-Lage) und `verworfen` in `v_luecken` weichen ebenso aus, lesen aber nur verworfene Käufe (einer am 05.12.; Lage 333, mit `+` 337). Die View bräuchte eine Migration und eine eigene Entscheidung.
