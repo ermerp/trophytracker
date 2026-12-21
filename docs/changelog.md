@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 301 | 21.12.2026 | **Probe der Tagesteile bestanden** (f4d) – beide Teile des Dumps vom 20.12. in eine Wegwerf-D1 eingespielt, Schema, alle 38 Zeilenzahlen und Fremdschlüssel gleich; Wegwerf-D1 gelöscht. Nacht zum 21.12. ausgewertet | [14.3](spec/14-3-wiederherstellung.md), [16.2](spec/16-2-naechte-7.md) |
 | 300 | 20.12.2026 | **Nachtrag 20g-b: relative Preisregel** – die Glocke meldet auch 25 % und mindestens 5 € unter dem üblichen Preis, gebremst gegen Wiederholungen; Migration 0055, eigene Datei in der Spezifikation; Prozentwert einstellbar nur bei Bedarf | [16.2](spec/16-2-preisalarm-median.md) |
 | 299 | 20.12.2026 | **Nachtläufe bewertet:** sieben Nächte, arbeitende Aufrufe Median 9, P90 15 ms, kein Cron-Abbruch seit dem 17.10.; Abweichung vom Budget hingenommen, keine Änderung ohne Abbruch; Nacht zum 20.12. ausgewertet | [16.2](spec/16-2-bewertung-20-12.md), [16.2](spec/16-2-naechte-7.md) |
 | 298 | 19.12.2026 | **Relative Preisregel gemessen und entschieden** (25 % unter dem 30-Tage-Median, mindestens 5 €), Plan 20g-b freigegeben; die Verdichtung behält je Woche den letzten und den tiefsten Preis, zu bauen ab 01.01.2027 | [16.2](spec/16-2-preisalarm.md), [16.2](spec/16-2-offene-stufen.md) |
