@@ -36,3 +36,27 @@
 - **`rows_read_24h` am 20.12. um 09:12 UTC 670 318** (19.12.: 2 075 331), `rows_written_24h` 4 555. Getragen vom 19.12.:
   **12 UTC 319 120** und **11 UTC 170 123**, dort zusammen 95 Aufrufe der Anwendung (vor allem die Abrufe der Startseite) und
   zwei Deploys (11:38, 12:03). Seit 13 UTC je Stunde höchstens 45 197. Kein Import.
+
+#### Nacht zum 21.12.2026
+
+60 Cron-Aufrufe, alle ok (`workersInvocationsAdaptive` 59, 01:20 ohne Standort), 10 Standorte, ein Leerlauf-Aufruf über
+10 ms (DEN). Ausgewertet am 21.12.2026 um 11:25 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 21.12. | 9 (5–27), 3 / 2 (n = 11) | 16 (AMS), `spitze`, 25 Spiele | 4 / 4 | 19 005 / 28 616 |
+
+- **Arbeitende Aufrufe (n = 19): Median 9, P90 18, vier über 15** – Budget in allen drei Werten verfehlt, hingenommen
+  ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)). Über 15: Sync 00:00 (27 ORD, mit Anmeldung), Sync 00:15 (17 DEN),
+  Spielzeit 00:55 (16 AMS, mit Anmeldung), Level 01:05 (18 ORD). Über 10 außerdem: Sync 00:10 (11 HKG), Trophäen 01:00
+  (11 AMS, eine Liste).
+- **Level 18 ms in ORD** liegt über allen Werten des Schritts in [Nächte 5](16-2-naechte-5.md) und [6](16-2-naechte-6.md) (4–13, ORD 6); ein Aufruf,
+  kein Muster.
+- **Leerlauf:** PSN 1–15 ms (n = 22), 15 ms um 01:15 in DEN, das P99 des PSN-Leerlaufs damit über 10; Wartung 1–8 (n = 19).
+- **Sync:** fertig 00:50, 432 Titel, 0 eingereiht. `jahre` 7, `igdb_auffrischen` 4–9 ms (LHR, EWR, FRA; 1 + 49 + 50 + 50 Spiele).
+- **Anmeldung:** zwei `refresh` (00:00, 00:55), kein Rückfall. Frist unverändert **29.12. 00:55 UTC**.
+- **Preisläufe vom 20.12.** (erste mit 20g-b): Gebrauchtpreise 17:46 (10:22 min) und 19:21 (47 s), Store 17:56 (5:26 min)
+  und 19:35 (24 s) – **Verspätung 3 h 48 bis 4 h 29**, vor den Cron-Fenstern. Markt 527 geprüft, 0 offen, 1 Preisalarm;
+  Store 389 geprüft, 0 offen; beide Rückfälle ohne Arbeit (0 geprüft).
+- **`rows_read_24h` am 21.12. um 11:20 UTC 115 933** (20.12.: 670 318), `rows_written_24h` 4 421. Höchste Stunde 20.12.
+  17 UTC mit 37 525 (Preisläufe), kein Import, kein Deploy.
