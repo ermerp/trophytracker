@@ -32,7 +32,6 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 - `test/lesekosten.spec.ts` enthält eine Abschrift der Disc-Auswahl statt der exportierten Bedingung – gegen die Regel „die Messung nimmt die Abfrage aus dem Code".
 - `scripts/testdaten.mjs` schreibt `bewertung_geaendert` mit `field='status'` und Ereignisse außerhalb der Datumsfolge (nur erfundene Daten; die echten haben 0 solche Zeilen).
 - Ein Ereignis auch für Spitze und Volllauf der Spielzeit ist erwogen, nicht entschieden.
-- **Mit dem nächsten Push, der ohnehin deployt:** Der Kommentar am Ende der `.gitignore` („Projekt-Skills gehoeren ins Repository“) ist seit dem 26.12.2026 überholt ([15.1](15-repository-deployment.md)); dort `/local/`, `/CLAUDE.md` und `/.claude/skills` eintragen. Bis dahin stehen sie nur in `.git/info/exclude`, weil eine geänderte `.gitignore` einen Deploy auslöst.
 - **Skill-Kandidaten** (Stand 21.12.2026), nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten), `nacht.mjs --stunde` (Routen und Anteile einer auffälligen Stunde), die Fassungsabfrage über die Telemetry in `produktion-pruefen`, ein Skill `d1-lesen`.
 
 #### Betrieb nach dem Abschluss
