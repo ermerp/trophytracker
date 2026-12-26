@@ -21,6 +21,15 @@ import { letzterStoreWechsel, MELDUNG_VERWORFEN } from "./preise";
 const OFFENE_ABSICHT =
 	"EXISTS (SELECT 1 FROM plan_entry pe WHERE pe.release_id = r.id AND pe.kind IN ('wunsch','kauf') AND pe.status = 'offen')";
 
+/**
+ * Ist der Kauf am Release `r` verworfen? Das unaere + an kind und status ist
+ * zwingend: Ohne es nimmt D1 in der Produktion idx_plan_offen und liest je
+ * Release alle verworfenen Kaeufe (26.12.2026: 740 statt 30 Zeilen fuer zehn
+ * Releases). Exportiert fuer das Spieldetail und den Plan-Test.
+ */
+export const KAUF_VERWORFEN =
+	"EXISTS (SELECT 1 FROM plan_entry k WHERE k.release_id = r.id AND +k.kind = 'kauf' AND +k.status = 'verworfen')";
+
 /** Eine Meldung, wie die Glocke sie zeigt. */
 export type OffenerAlarm = {
 	id: number;
@@ -73,7 +82,7 @@ export class PreisalarmRepository {
 			this.db
 				.prepare(
 					"SELECT r.id AS release_id, r.physical_release_status AS disc, r.preis_grenze_cents, r.preis_grenze_am, " +
-						"EXISTS (SELECT 1 FROM plan_entry k WHERE k.release_id = r.id AND k.kind = 'kauf' AND k.status = 'verworfen') AS kauf_verworfen, " +
+						`${KAUF_VERWORFEN} AS kauf_verworfen, ` +
 						"EXISTS (SELECT 1 FROM price_snapshot s WHERE s.release_id = r.id AND s.channel = 'gebraucht' AND s.kanal IS NOT NULL) AS hat_gebraucht, " +
 						"(SELECT MAX(a.erstellt_am) FROM preis_alarm a WHERE a.release_id = r.id AND a.art = 'grenze') AS letzte_grenze, " +
 						// Der letzte Wechsel der Store-Zuordnung (06.12.2026): Store-Punkte

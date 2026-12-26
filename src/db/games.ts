@@ -592,8 +592,8 @@ aeenliste haengt
 	 * Angekuendigte Spiele, deren Datum verstrichen ist, gelten als erschienen
 	 * (8.4). Ein Scan ueber game (rund 470 Zeilen), nur bei Handausloesung
 	 * ("Metadaten auffrischen"); der taegliche Lauf kommt mit dem Cron in
-	 * Stufe 18. Die Views v_kaufkandidaten und v_erscheint_bald vergleichen
-	 * das Datum ohnehin selbst.
+	 * Stufe 18. Die View v_erscheint_bald vergleicht das Datum
+	 * ohnehin selbst.
 	 */
 	async erschieneneFreigeben(): Promise<number> {
 		return einzeln(this.db, this.erschieneneFreigebenBaustein());

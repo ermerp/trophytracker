@@ -83,7 +83,7 @@ Wörter (`angebotEintraege`, `frontend/src/preisliste.ts`), gleiches Verhalten.
   öffnet die Liste mit Titel und Preis zum Zurücknehmen. Sie schließt wie das Menü selbst: Tipp
   daneben, Escape, in den Listen auch Zurück.
 
-Die **Anzahl** steht in den Listen (`v_luecken`, `v_kaufkandidaten`, `PLAN_AUSWAHL`) — sonst
+Die **Anzahl** steht in den Listen (`v_luecken`, `PLAN_AUSWAHL`) — sonst
 sähe „Gebraucht: unbekannt" aus wie „eBay kennt nichts". Die **Titel** holt erst die
 aufgeklappte Liste; sie in jede Zeile von vier Ansichten zu legen wären Lesekosten für etwas,
 das fast nie zu sehen ist. Ein Angebot **ohne Kennung** ist gültig, nur nicht verwerfbar.

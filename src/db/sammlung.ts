@@ -2,6 +2,7 @@ import type { PlayStatus } from "../domain/play-status";
 import { SUCHE_SQL, suchbar, titelSchluessel, type Plattform } from "../domain/titel";
 import { OHNE_CODE, type DISC_FILTER } from "./games";
 import { HINTERGRUND_SPALTEN, type HintergrundZeile } from "./hintergrund";
+import { KAUF_VERWORFEN } from "./preisalarm";
 import { AUSSER_SAMMLUNG_GEJOINT } from "./stats";
 
 /**
@@ -471,7 +472,7 @@ export class SammlungRepository {
 					// und idx_price_release, kein Join.
 					"r.preis_grenze_cents, " +
 					"EXISTS (SELECT 1 FROM plan_entry pe WHERE pe.release_id = r.id AND pe.kind IN ('wunsch','kauf') AND pe.status = 'offen') AS absicht_offen, " +
-					"EXISTS (SELECT 1 FROM plan_entry k WHERE k.release_id = r.id AND k.kind = 'kauf' AND k.status = 'verworfen') AS kauf_verworfen, " +
+					`${KAUF_VERWORFEN} AS kauf_verworfen, ` +
 					"EXISTS (SELECT 1 FROM price_snapshot s WHERE s.release_id = r.id AND s.channel = 'gebraucht' AND s.kanal IS NOT NULL) AS hat_gebraucht, " +
 					"CASE WHEN mh.price_cents IS NULL THEN mm.price_cents WHEN mm.price_cents IS NULL THEN mh.price_cents " +
 					"ELSE MIN(mh.price_cents, mm.price_cents) END AS gebraucht_tiefst_cents " +

@@ -85,6 +85,11 @@ export const OFFENER_KAUF =
 	"(SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id " +
 	"AND +pe.kind = 'kauf' AND +pe.status = 'offen' ORDER BY pe.id LIMIT 1)";
 
+/** Der verworfene Kaufeintrag je Zeile, fuer "Rueckgaengig" - das + wie bei `OFFENER_KAUF`. */
+export const VERWORFENER_KAUF =
+	"(SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id " +
+	"AND +pe.kind = 'kauf' AND +pe.status = 'verworfen' ORDER BY pe.id LIMIT 1)";
+
 /** Die Lueckenliste; exportiert, damit der Plan-Test sie selbst nimmt. */
 export const LUECKEN_AUSWAHL = `SELECT l.game_id, l.title, l.cover_url, l.release_id, l.platform,
 	        l.disc_fassung, l.disc_quelle, l.progress_pct, l.hat_platin,
@@ -94,8 +99,7 @@ export const LUECKEN_AUSWAHL = `SELECT l.game_id, l.title, l.cover_url, l.releas
 	        g.critic_score, g.user_score, g.release_date,
 	        h.tendenz AS hinweis_tendenz, h.grund AS hinweis_grund,
 	        h.quelle AS hinweis_quelle, h.sonderfall AS hinweis_sonderfall,
-	        (SELECT pe.id FROM plan_entry pe WHERE pe.release_id = l.release_id
-	           AND pe.kind = 'kauf' AND pe.status = 'verworfen' ORDER BY pe.id LIMIT 1) AS plan_id,
+	        ${VERWORFENER_KAUF} AS plan_id,
 	        ${OFFENER_KAUF} AS kauf_id
 	 FROM v_luecken l
 	 JOIN game g ON g.id = l.game_id
