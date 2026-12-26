@@ -22,7 +22,8 @@ import { createApp, createScheduled } from "../src/index";
 import { erstellePsnClient } from "../src/psn/client";
 import { zaehlendeDb } from "./d1-zaehler";
 import { OFFENER_DER_ANDEREN_ART } from "../src/db/kopplung";
-import { LUECKEN_AUSWAHL, OFFENER_KAUF } from "../src/db/gaps";
+import { LUECKEN_AUSWAHL, OFFENER_KAUF, VERWORFENER_KAUF } from "../src/db/gaps";
+import { KAUF_VERWORFEN } from "../src/db/preisalarm";
 import { fakeIgdb, spielRoh } from "./igdb-fake";
 import { AUFFRISCHEN_JE_AUFRUF, igdbAuffrischSchritt, igdbPhysischSchritt } from "../src/sync/igdb";
 import { fakeFetch, jsonAntwort } from "./psn-fake";
@@ -1448,12 +1449,10 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 		const auswahl = await bausteinGelesen(
 			createRepositories(env.DB, env.NPSSO_KEY).igdb.zurDiscPruefungBaustein(AUFFRISCHEN_JE_AUFRUF),
 		);
-		const kaufkandidaten = await zeilenGelesen("SELECT quelle, release_id, title FROM v_kaufkandidaten");
-		console.info({ luecken, auswahl, kaufkandidaten });
+		console.info({ luecken, auswahl });
 
 		expect(luecken).toBeLessThan(4_000);
 		expect(auswahl).toBeLessThan(320);
-		expect(kaufkandidaten).toBeLessThan(4_000);
 
 		const antwort = await SELF.fetch(`${B}/api/gaps?verworfene=1&unbekannte=1`);
 		expect(antwort.status).toBe(200);
@@ -1504,6 +1503,47 @@ describe(`Zeilenlese-Kosten bei ${LISTEN} Listen`, () => {
 			const frei = await plan(LUECKEN_AUSWAHL);
 			expect(frei.filter((x) => x.includes("pe") && x.includes("idx_plan_release")).length, frei.join("\n")).toBeGreaterThan(0);
 			expect(frei.filter((x) => x.includes("idx_plan_offen")), frei.join("\n")).toEqual([]);
+		} finally {
+			await env.DB.prepare("DELETE FROM plan_entry").run();
+		}
+	});
+
+	/**
+	 * Verworfene Kaeufe (26.12.2026): 70 Stueck wie in der Produktion. Dort las
+	 * jede der drei Stellen ueber idx_plan_offen alle 70 je Zeile, die
+	 * Lueckenliste 15 679 statt 2 921 Zeilen. Lokal waehlt SQLite den
+	 * Release-Index auch ohne `+`, deshalb zaehlt der Plan mit erzwungenem
+	 * idx_plan_offen: Darin darf SQLite nur scannen, nicht suchen. Die View
+	 * kommt aus sqlite_master, also aus der Migration, nicht aus einer Abschrift.
+	 */
+	it("sucht verworfene Kaeufe nicht ueber idx_plan_offen", async () => {
+		const view = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_luecken'").first<{ sql: string }>();
+		const faelle = {
+			view: view!.sql.replace(/^CREATE VIEW v_luecken AS/, ""),
+			liste: `SELECT ${VERWORFENER_KAUF} AS plan_id FROM (SELECT id AS release_id FROM release) l`,
+			alarm: `SELECT ${KAUF_VERWORFEN} AS v FROM release r`,
+		};
+		for (const [name, sql] of Object.entries(faelle)) {
+			const erzwungen = sql.replace(/FROM plan_entry (pe|k) WHERE/g, "FROM plan_entry $1 INDEXED BY idx_plan_offen WHERE");
+			// Liegt die Probe am falschen Pfad, bliebe alles gruen.
+			expect(erzwungen.match(/INDEXED BY idx_plan_offen/g), name).toHaveLength(1);
+			const plan = (await env.DB.prepare(`EXPLAIN QUERY PLAN ${erzwungen}`).all<{ detail: string }>()).results.map((z) => z.detail);
+			expect(plan.some((x) => x.includes("idx_plan_offen")), `${name}: ${plan.join(" | ")}`).toBe(true);
+			expect(plan.filter((x) => x.includes("idx_plan_offen (")), name).toEqual([]);
+		}
+		expect(LUECKEN_AUSWAHL).toContain(VERWORFENER_KAUF);
+
+		await env.DB.prepare("DELETE FROM plan_entry").run();
+		const ohne = await routeGelesen("/api/gaps?verworfene=1&unbekannte=1");
+		const verworfen = env.DB.prepare(
+			"INSERT INTO plan_entry (kind, release_id, origin, status, resolved_at) VALUES ('kauf', ?, 'luecke', 'verworfen', '2026-12-23')",
+		);
+		await env.DB.batch(RELEASE_IDS.slice(0, 70).map((id) => verworfen.bind(id)));
+		try {
+			const luecken = await routeGelesen("/api/gaps?verworfene=1&unbekannte=1");
+			console.info({ verworfeneKaeufe: 70, ohne, luecken });
+			// Je verworfenem Kauf wenige Zeilen, nicht je Luecke alle 70.
+			expect(luecken - ohne).toBeLessThan(70 * 6);
 		} finally {
 			await env.DB.prepare("DELETE FROM plan_entry").run();
 		}

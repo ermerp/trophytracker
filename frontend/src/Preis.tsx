@@ -149,7 +149,7 @@ function PreisMenue({
  * „⋯" und schließt wie dieses, also auch mit einem Tipp daneben.
  *
  * Die Titel werden erst **beim Aufklappen** geholt. In den Listen steht nur
- * ihre Anzahl (`v_luecken`, `v_kaufkandidaten`, `PLAN_AUSWAHL`); die Titel in
+ * ihre Anzahl (`v_luecken`, `PLAN_AUSWAHL`); die Titel in
  * jede Zeile von vier Ansichten zu legen wären Lesekosten für etwas, das
  * fast nie zu sehen ist.
  */

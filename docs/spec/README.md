@@ -56,7 +56,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 10.1 | [10-1-cron-schritte.md](10-1-cron-schritte.md) | die 15 Schritte in ihrer Reihenfolge |
 | 10.1 | [10-1-cron-cpu.md](10-1-cron-cpu.md) | was ein Aufruf an CPU kostet, Standort, Messweg |
 | 10.1 | [10-1-cron-verlauf.md](10-1-cron-verlauf.md) | `cron_verlauf`, Verdichtung, örtlicher Aufruf |
-| 11 | [11-sichten.md](11-sichten.md) | die sieben Views |
+| 11 | [11-sichten.md](11-sichten.md) | die sechs Views |
 | 12 | [12-api-routen.md](12-api-routen.md) | Routen für Sammlung, Besitz, Bewertung, Absichten, Prüfliste; Filter |
 | 12 | [12-api-routen-extern-und-sync.md](12-api-routen-extern-und-sync.md) | Routen für IGDB, Import, Export, Warnungen, Preisalarme, Lücken, Scan |
 | 12 | [12-api-routen-sync-und-kennzahlen.md](12-api-routen-sync-und-kennzahlen.md) | Routen für Markt, Store, Sync, Feed, Preisverlauf, Kennzahlen |

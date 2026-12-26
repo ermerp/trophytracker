@@ -15,8 +15,6 @@ späterer Sinneswandel ist ein Feld-Update auf `offen`, kein Neuanlegen.
 
 **Folgen für die Sichten:**
 
-- `v_kaufkandidaten` blendet Releases mit verworfenem Kaufeintrag aus. Ein Filter nur auf
-  `status = 'offen'` genügt dafür nicht – er ließe den Kandidaten wieder auftauchen.
 - `v_luecken` behält den Eintrag, kennzeichnet ihn aber über eine Spalte `verworfen`. Eine Lücke ist
   eine **Tatsache** (digital gespielt, Disc existiert, nicht im Regal); dass sie nicht geschlossen
   werden soll, ist eine **Absicht**. Die Tatsache zu löschen, weil die Absicht fehlt, wäre dieselbe
@@ -42,7 +40,7 @@ nicht aus einer Quelle kommt; der dritte Knopf (Wunsch des Nutzers vom 16.09.202
 nach der Disc offen und verwirft trotzdem – der Kaufeintrag hängt am Release, nicht an der
 Disc-Fassung, und blendet das Release aus beiden Listen aus. Die
 View `v_luecken` liefert dafür beide Fassungen mit einer Spalte `disc_fassung`; wer die Lücke als
-**Tatsache** braucht – `v_kaufkandidaten`, `luecken.csv` –, filtert auf `ja`. Ein `nein` ist in
+**Tatsache** braucht – `luecken.csv` –, filtert auf `ja`. Ein `nein` ist in
 keiner der beiden Listen: Es ist ein Urteil, keine offene Frage.
 
 **Block B kennt seit Stufe 20e nur noch zwei Knöpfe** — „Disc gibt es“ und „gibt es nicht“ (Entscheidung des Nutzers vom 02.10.2026). Das **kehrt seinen Wunsch vom 16.09.2026 um**, „physisch nicht gewünscht“ auch dort anzubieten. Begründung: Der Block stellt eine einzige Frage, nämlich ob es die Disc gibt. Ein dritter Knopf, der diese Frage offen lässt und die Zeile trotzdem ausblendet, gehört nicht in dieselbe Reihe; die Absicht entscheidet sich danach in der Lückenliste, wo die Disc-Fassung geklärt ist. In der oberen Liste bleibt „physisch nicht gewünscht“ unverändert.

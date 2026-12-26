@@ -16,7 +16,7 @@ const TABELLEN = [
 ];
 
 const VIEWS = [
-	"v_abweichungen", "v_backlog_kandidaten", "v_erscheint_bald", "v_kaufkandidaten",
+	"v_abweichungen", "v_backlog_kandidaten", "v_erscheint_bald",
 	"v_luecken", "v_ohne_igdb", "v_review_offen",
 ];
 
@@ -35,7 +35,7 @@ describe("Migration 0001", () => {
 		expect(await namen("table")).toEqual(TABELLEN);
 	});
 
-	it("legt genau die 7 Views aus Abschnitt 11 an", async () => {
+	it("legt genau die 6 Views aus Abschnitt 11 an", async () => {
 		expect(await namen("view")).toEqual(VIEWS);
 	});
 

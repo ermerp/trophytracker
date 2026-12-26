@@ -224,7 +224,7 @@ export const marktRoutes = new Hono<AppEnv>()
 	 * Eine eigene Route und keine Spalte in den Listen: Die Titel braucht nur
 	 * die aufgeklappte Tafel, und sie in jede Zeile von vier Ansichten zu
 	 * legen waere Lesekosten fuer etwas, das fast nie zu sehen ist. Die
-	 * ANZAHL steht dagegen in den Listen (v_luecken, v_kaufkandidaten,
+	 * ANZAHL steht dagegen in den Listen (v_luecken,
 	 * PLAN_AUSWAHL) - sie sagt, dass es etwas zurueckzunehmen gibt.
 	 */
 	.get("/markt/verwerfen/:releaseId{[0-9]+}", async (c) => {

@@ -7,7 +7,7 @@ Views listen ihre Spalten immer explizit auf, nie `SELECT *`. Bei `SELECT *` wä
 ```sql
 -- Use Case 3: Lücken. Digital gespielt, nicht im Regal, Disc-Fassung
 -- belegt ('ja') oder unbekannt (Migration 0017, 5.3): Die Ansicht trennt
--- beides; Kaufkandidaten und CSV filtern auf disc_fassung = 'ja'.
+-- beides; die CSV filtert auf disc_fassung = 'ja'.
 CREATE VIEW v_luecken AS
 SELECT
   g.id AS game_id, g.title, g.cover_url,
@@ -19,51 +19,27 @@ SELECT
   ps.status AS eigener_status,
   -- Absicht statt Tatsache: Die Luecke bleibt bestehen, ist aber als bewusst
   -- abgelehnt gekennzeichnet (5.3). Die Ansicht blendet sie standardmaessig aus.
+  -- Das unaere + ist zwingend (Migration 0056): Ohne es liest die Produktion je
+  -- Luecke alle verworfenen Kaeufe ueber idx_plan_offen.
   EXISTS (SELECT 1 FROM plan_entry pe WHERE pe.release_id = r.id
-            AND pe.kind = 'kauf' AND pe.status = 'verworfen') AS verworfen,
-  (SELECT MIN(price_cents) FROM market_offer m
-     WHERE m.release_id = r.id AND m.in_stock = 1) AS bester_gebrauchtpreis_cents
+            AND +pe.kind = 'kauf' AND +pe.status = 'verworfen') AS verworfen,
+  -- Haendlerpreis zuerst, breiter Markt als Rueckfall.
+  COALESCE(mh.price_cents, mm.price_cents) AS bester_gebrauchtpreis_cents,
+  COALESCE(mh.anbieter, mm.anbieter) AS gebrauchtpreis_anbieter,
+  COALESCE(mh.url, mm.url) AS gebrauchtpreis_url,
+  COALESCE(mh.ebay_item_id, mm.ebay_item_id) AS gebrauchtpreis_item_id,
+  (SELECT COUNT(*) FROM market_offer_verworfen v WHERE v.release_id = r.id) AS gebrauchtpreis_verworfen,
+  r.markt_geprueft_am,
+  r.markt_rohangebote
 FROM trophy_progress t
 JOIN release r ON r.id = t.release_id
 JOIN game g ON g.id = r.game_id
 LEFT JOIN play_status ps ON ps.release_id = r.id
+LEFT JOIN market_offer mh ON mh.release_id = r.id AND mh.kanal = 'haendler' AND mh.in_stock = 1
+LEFT JOIN market_offer mm ON mm.release_id = r.id AND mm.kanal = 'markt' AND mm.in_stock = 1
 WHERE t.progress_pct > 0
   AND r.physical_release_status IN ('ja', 'unbekannt')
   AND NOT EXISTS (SELECT 1 FROM physical_copy p WHERE p.release_id = r.id);
-
--- Use Case 6: Kandidaten für die Kaufliste, noch nicht übernommen
--- (Migration 0018). Zwei Unterabfragen statt eines OR, damit beide über
--- ihren Index laufen (idx_plan_release, idx_plan_game).
-CREATE VIEW v_kaufkandidaten AS
-SELECT 'luecke' AS quelle, NULL AS plan_id, l.release_id, l.game_id, l.title, l.platform,
-       l.cover_url, g.critic_score, 0 AS is_favorite, l.bester_gebrauchtpreis_cents
-FROM v_luecken l
-JOIN game g ON g.id = l.game_id
--- Nur belegte Luecken. 'offen' schliesst den bereits uebernommenen Kandidaten
--- aus, 'verworfen' den bewusst abgelehnten (5.3).
-WHERE l.disc_fassung = 'ja'
-  AND NOT EXISTS (
-    SELECT 1 FROM plan_entry k WHERE k.release_id = l.release_id
-      AND k.kind = 'kauf' AND k.status IN ('offen','verworfen')
-  )
-UNION ALL
-SELECT 'wunsch', pe.id, pe.release_id, g.id, COALESCE(g.title, pe.title_raw), r.platform,
-       g.cover_url, g.critic_score, pe.is_favorite, NULL
-FROM plan_entry pe
-LEFT JOIN release r ON r.id = pe.release_id
-LEFT JOIN game g ON g.id = COALESCE(pe.game_id, r.game_id)
-WHERE pe.kind = 'wunsch' AND pe.status = 'offen'
-  -- Schon auf der Kaufliste (Kopie) oder dort verworfen: kein Kandidat mehr.
-  AND NOT EXISTS (
-    SELECT 1 FROM plan_entry k WHERE k.release_id = pe.release_id
-      AND k.kind = 'kauf' AND k.status IN ('offen','verworfen')
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM plan_entry k WHERE k.game_id = pe.game_id
-      AND k.kind = 'kauf' AND k.status IN ('offen','verworfen')
-  )
-  -- Angekuendigt ist kein Kaufkandidat (8.4); ein verstrichenes Datum zaehlt als erschienen.
-  AND NOT (g.release_status = 'angekuendigt' AND (g.release_date IS NULL OR g.release_date > date('now')));
 
 -- Use Case 8: offene Prüfliste, angereichert für die Anzeige.
 CREATE VIEW v_review_offen AS
@@ -100,7 +76,7 @@ FROM plan_entry pe
 WHERE pe.status = 'offen' AND pe.game_id IS NULL AND pe.release_id IS NULL;
 
 -- Use Case 11: vorgemerkte Titel, die noch erscheinen (Migration 0018,
--- datumsbewusst wie v_kaufkandidaten; ohne Datum ans Ende).
+-- datumsbewusst; ohne Datum ans Ende).
 CREATE VIEW v_erscheint_bald AS
 SELECT g.id AS game_id, g.title, g.cover_url, g.release_date,
        pe.release_id, r.platform,
