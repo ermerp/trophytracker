@@ -116,7 +116,7 @@ Sechs Entscheidungen kehren eine frühere um. Sie stehen unten als Paar.
 | 03.10.2026 | Abnahme-Befund: innerhalb der Treffergruppe gewinnt der **kürzeste** Produktname | [7.4](spec/07-4-store-preise.md) |
 | 08.10.2026 | Das Spieldetail sagt schlicht „im deutschen Store nicht erhältlich" | [7.4](spec/07-4-store-preise.md) |
 | 08.10.2026 | Er will grundsätzlich die **ungeschnittenen** Fassungen – die Frage ist bei „Die Sammlung finalisieren" vorgemerkt | [7.4](spec/07-4-store-preise.md), [16.4](spec/16-4-sammlung-finalisieren.md) |
-| 08.10.2026 | Die Dokumentation wird aufgeteilt, und **keine regelmäßig gelesene Datei geht über rund 15 KB** – Abschnitt 7, 8, 13 und 16 deshalb je Unterabschnitt | [CLAUDE.md](../CLAUDE.md) |
+| 08.10.2026 | Die Dokumentation wird aufgeteilt, und **keine regelmäßig gelesene Datei geht über rund 15 KB** – Abschnitt 7, 8, 13 und 16 deshalb je Unterabschnitt | CLAUDE.md |
 | 08.10.2026 | Der Versionsabsatz wird auf **eine Zeile je Version** verdichtet – aber erst, nachdem je Eintrag geprüft ist, ob seine Messwerte im zugehörigen Abschnitt stehen | [changelog.md](changelog.md) |
 | 09.10.2026 | Beim Wunschlisten-Import blockieren **nur offene** Wünsche; ein verworfener zählt nicht als Doppelung (`verworfen` trüge sonst zwei Bedeutungen, und für „nie wieder" gibt es „entfernen") | [8.2](spec/08-2-wunschlisten-import.md) |
 
@@ -360,7 +360,7 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 07.11.2026 | **Plattformen stehen überall die neueste zuerst**: PS5, PS4, PS3, Vita | [13.2](spec/13-2-darstellungsregeln.md) |
 | 07.11.2026 | **Zeichen:** Trophäen als Gruppe (Platin groß hinten, Silber und Bronze leicht dahinter, Gold vorn), die Sammlung als **Regal** – auch in der Navigation | [13.1](spec/13-1-ansichten.md) |
 | 07.11.2026 | **Die letzte Trophäe zeigt ihr Symbol aus PSN** wie die Trophäenliste, unser Pokal nur als Rückfall; **Spiele, Physisch und Digital führen in die Sammlung**, nach Besitz gefiltert (Stufe 24b) | [13.1](spec/13-1-ansichten.md) |
-| 07.11.2026 | **Der Wrap-up läuft ohne Zwischenhalt durch:** schreiben, committen, mergen, pushen, erst danach melden – geänderte Regeln stehen als Diff im Abschlussbericht statt vorab zur Freigabe | [CLAUDE.md](../CLAUDE.md) |
+| 07.11.2026 | **Der Wrap-up läuft ohne Zwischenhalt durch:** schreiben, committen, mergen, pushen, erst danach melden – geänderte Regeln stehen als Diff im Abschlussbericht statt vorab zur Freigabe | CLAUDE.md |
 | 08.11.2026 | **Das IGDB-Auffrischen bleibt, wie es ist** – auch mit zwei Aufrufen knapp über 15 ms | [16.2](spec/16-2-bewertung-02-11.md) |
 | 08.11.2026 | **Sync-Plan: alles planen und am Stück bauen, ausgeliefert getrennt** – Änderungen an einzelnen Schritten dürfen zusammen raus, gemeinsamer Code (Token, Lage) in eigener Nacht | [16.2](spec/16-2-bewertung-02-11.md) |
 | 08.11.2026 | **Das PSN-Access-Token wird wiederverwendet** statt in jedem Aufruf erneuert, verschlüsselt in `psn_credentials` wie das Refresh-Token (Nachtrag 18q) | [7.1](spec/07-1-psn-trophaeen.md) |
@@ -557,3 +557,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 20.12.2026 | **Relative Preisregel bekommt eine Bremse:** 30 Tage nach einer Meldung meldet sie nur, was tiefer liegt als der tiefste gemeldete Preis – Ausnahme von „keine Sperrfrist“ (11.10.) und „kommt der Preis wieder, meldet er neu“ (06.11.), nur für diese Regel | [16.2](spec/16-2-preisalarm-median.md) |
 | 20.12.2026 | **Prozentwert des Preisalarms in den Einstellungen, mit Vorschau: nur wenn nötig**, nach den echten Meldungen im Januar 2027 | [16.2](spec/16-2-preisalarm-median.md) |
 | 21.12.2026 | **Projekt abgeschlossen**; Nachbesserungen erst nach dem Praxistest 2027, wenn mehr Daten vorliegen. **Die Verdichtung des Preisverlaufs (19.12.) wird nicht ab dem 01.01.2027 gebaut**, sondern mit den übrigen offenen Punkten zurückgestellt | [16.5](spec/16-5-nachbesserungen.md) |
+| 26.12.2026 | **`CLAUDE.md` und die Projekt-Skills liegen in einem eigenen privaten Repository** (`trophytracker-private`), nicht mehr im öffentlichen; die Historie bleibt, wie sie ist. Die `CLAUDE.md` wird auf rund 15 KB gekürzt – kehrt „im README verlinkt“ (16.4) um | [15.1](spec/15-repository-deployment.md) |
