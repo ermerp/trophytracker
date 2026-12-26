@@ -8,7 +8,7 @@ unten ausdrücklich als offen.
 
 **Reihenfolge** (Entscheidung des Nutzers vom 09.10.2026): **20h**, dann **20f**, dann
 **20g** – danach die finalen Stufen ([16.4](16-4-finale-stufen.md)).
-20h und 20f sind am 11.10.2026 abgenommen, 20g ist am 30.10.2026 gebaut; die relative Regel folgte am 20.12.2026 als Nachtrag **20g-b** ([16-2-preisalarm-median.md](16-2-preisalarm-median.md)). **Das Projekt ist am 21.12.2026 abgeschlossen**; die Verdichtung des Preisverlaufs (unten) ist bis nach dem Praxistest zurückgestellt, wie alles Offene: [16.5](16-5-nachbesserungen.md).
+20h und 20f sind am 11.10.2026 abgenommen, 20g ist am 30.10.2026 gebaut; die relative Regel folgte am 20.12.2026 als Nachtrag **20g-b** ([16-2-preisalarm-median.md](16-2-preisalarm-median.md)). **Das Projekt ist am 21.12.2026 abgeschlossen**; die Verdichtung des Preisverlaufs (unten) ist bis 2027 zurückgestellt, wie alles Offene: [16.5](16-5-nachbesserungen.md).
 
 **Vor 20g eingeschoben** (16.10.2026): Stufe 18g und die Frage, ob der Free Tier die Automatik noch trägt ([16-2-cpu-und-betrieb.md](16-2-cpu-und-betrieb.md)), dazu die Betriebswarnungen (18m, gebaut am 18.10.2026).
 
@@ -95,7 +95,7 @@ quetscht Händler und Markt platt, sobald der Store weit darüber liegt – es g
 Diagramm je Kanal**; und am Desktop braucht die Fläche mehr Höhe (120 statt 84 px), sonst läuft
 die Treppe als flacher Strich durch die Breite.
 
-**Die Verdichtung beim Schreiben** (Entscheidung des Nutzers vom 19.12.2026, **zurückgestellt am 21.12.2026** bis nach dem Praxistest, [16.5](16-5-nachbesserungen.md)): Tageswerte
+**Die Verdichtung beim Schreiben** (Entscheidung des Nutzers vom 19.12.2026, **zurückgestellt am 21.12.2026**, bis 2027, [16.5](16-5-nachbesserungen.md)): Tageswerte
 90 Tage, danach je Woche. Die ältesten Punkte mit Kanal sind vom 03.10.2026, zu tun gibt es also erst
 ab dem 01.01.2027. **Je Woche bleiben der letzte und der tiefste Preis** (Entscheidung vom selben Tag). Gemessen am 19.12.2026 an 4 964 Punkten
 in 611 Reihen (offene Absichten): Bleibt nur der letzte, sind es 2 007 Punkte, aber **148 Reihen

@@ -10,7 +10,7 @@
 2. Baldur's Gate III steht in „Letzte Scans" als „abgebrochen", obwohl Disc und Mapping richtig angelegt sind – nicht belegt, ein erneuter Scan klärt es.
 3. `.nav` ist content-box: auf dem Gerät 99 px statt 81, `main` hält unten 89 frei.
 4. `release_angelegt` im `vorhanden`-Pfad von `POST /api/games` trägt den Text „für einen Listeneintrag".
-5. Nur die Bundle-Abfrage hat eine IGDB-Zeitgrenze, die übrigen IGDB-Abrufe nicht.
+5. **Erledigt** (am 26.12.2026 am Code geprüft): Jeder IGDB-Abruf und die Anmeldung bei Twitch haben eine Zeitgrenze (`IGDB_ZEITGRENZE_MS`, zehn Sekunden).
 7. **Erledigt (f1x, 10.12.2026):** Die Plattform der Hülle kam aus `neuestePlattform` des IGDB-Bundles, nicht aus der Box – eine PS4-Doppelbox bekam zwei PS5-Releases (der Nutzer korrigierte sie von Hand, der Code hängt seither an keinem Release). Seit f1x gilt die Vorrangfolge aus [9.1](09-1-scanner-am-handy.md), auch für Fall 3. Weil der Code an keinem Release mehr hängt, wählt der Nutzer beim erneuten Scannen der Box einmal PS4 von Hand; danach lesend prüfen.
 8. Die automatische Erstsuche der Anlegen-Karte kann eine schneller getippte eigene Suche überschreiben (`suchen` verwirft ältere Antworten nicht) – beim Bau von f1x per Skript zweimal, von Hand unwahrscheinlich.
 9. Ohne Kamera verdeckt „Code eintippen" bei 360 px teilweise „Kamera starten" (headless gesehen, auf dem Handy mit Kamera nicht belegt).

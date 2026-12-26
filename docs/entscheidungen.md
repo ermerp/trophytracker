@@ -563,3 +563,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 26.12.2026 | **Projekt-Skills entstehen ohne Rückfrage**, nach den Bedingungen des globalen `/wrapup` – ersetzt „gebaut wird nach Zustimmung“ vom 07.12. | CLAUDE.md, Session-Abschluss |
 | 26.12.2026 | **Kleine Aufgaben werden direkt erledigt, Agenten bekommen keine festgeschriebene Modellversion** (globale Regel) – ersetzt „gebaut wird immer von Agenten“ vom 15.11. | CLAUDE.md, global |
 | 26.12.2026 | **Jede Arbeitsregel steht nur an einer Stelle:** in der `CLAUDE.md`, was in jeder Session gilt, in den Themendateien nur Einzelheiten und Themenregeln | CLAUDE.md |
+| 26.12.2026 | **Nachbesserungen dürfen ab sofort beginnen, für Fehler und kleine Punkte**; Preisalarm und Verdichtung des Preisverlaufs warten bis 2027, wenn mehr Daten da sind – ersetzt insoweit „erst nach dem Praxistest 2027“ vom 21.12. | [16.5](spec/16-5-nachbesserungen.md) |
+| 26.12.2026 | **Das Kürzel `b` bleibt nur für Nachträge zu alten Stufen**; alles Neue heißt `nachbesserung-<kurzbeschreibung>` | CLAUDE.md, Branches |

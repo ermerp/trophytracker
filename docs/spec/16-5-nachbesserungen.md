@@ -1,15 +1,15 @@
 ← [Inhaltsverzeichnis](README.md)
 
-## 16.5 Abschluss und Nachbesserungen nach dem Praxistest
+## 16.5 Abschluss und Nachbesserungen
 
-**Das Projekt ist am 21.12.2026 abgeschlossen** (Entscheidung des Nutzers vom selben Tag). Alle Stufen aus 16.1, die offenen Teile von Stufe 20 ([16.2](16-2-offene-stufen.md)) und die fünf finalen Stufen ([16.4](16-4-finale-stufen.md)) sind gebaut, deployt und abgenommen. Ab jetzt läuft die Anwendung im Alltag. **Nachbesserungen kommen frühestens 2027**, wenn sie länger gelaufen ist, der Nutzer sie in der Praxis erprobt hat und mehr Daten vorliegen. Keine davon ist Bedingung für den Betrieb.
+**Das Projekt ist am 21.12.2026 abgeschlossen** (Entscheidung des Nutzers vom selben Tag). Alle Stufen aus 16.1, die offenen Teile von Stufe 20 ([16.2](16-2-offene-stufen.md)) und die fünf finalen Stufen ([16.4](16-4-finale-stufen.md)) sind gebaut, deployt und abgenommen. Ab jetzt läuft die Anwendung im Alltag. **Nachbesserungen dürfen seit dem 26.12.2026 beginnen, für Fehler und kleine Punkte** (Entscheidung des Nutzers). **Preisalarm und Verdichtung des Preisverlaufs warten bis 2027**, wenn mehr Daten vorliegen. Keine Nachbesserung ist Bedingung für den Betrieb.
 
 Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit seinen Zahlen und Begründungen an seiner Stelle, hier steht nur der Verweis. Was nirgends sonst steht, steht hier.
 
-#### Zurückgestellt bis nach dem Praxistest
+#### Zurückgestellt
 
-- **Verdichtung des Preisverlaufs** (Tageswerte 90 Tage, danach je Woche der letzte und der tiefste Preis, drittes Cron-Fenster): entschieden am 19.12.2026, am 21.12.2026 **zurückgestellt** – ohne sie geht nichts kaputt, und ob die Regel trägt, zeigt ein längerer Verlauf besser. Messung und Regel: [16.2, 20f](16-2-offene-stufen.md).
-- **Preisalarm:** im Januar 2027 die echten Meldungen der relativen Regel zählen; der einstellbare Prozentwert mit Vorschau nur bei Bedarf; der Vorrang Händler vor Markt in den Listen ([16-2-preisalarm-median.md](16-2-preisalarm-median.md), „Offen").
+- **Verdichtung des Preisverlaufs** (Tageswerte 90 Tage, danach je Woche der letzte und der tiefste Preis, drittes Cron-Fenster): entschieden am 19.12.2026, am 21.12.2026 **zurückgestellt**, seit dem 26.12.2026 ausdrücklich bis 2027 – ohne sie geht nichts kaputt, und ob die Regel trägt, zeigt ein längerer Verlauf besser. Messung und Regel: [16.2, 20f](16-2-offene-stufen.md).
+- **Preisalarm** (wartet bis 2027): im Januar 2027 die echten Meldungen der relativen Regel zählen; der einstellbare Prozentwert mit Vorschau nur bei Bedarf; der Vorrang Händler vor Markt in den Listen ([16-2-preisalarm-median.md](16-2-preisalarm-median.md), „Offen").
 - **CPU-Grenze:** keine Änderung ohne Abbruch ([16-2-bewertung-20-12.md](16-2-bewertung-20-12.md)); Nächte nur bei Warnung auswerten (Skill `nachtauswertung`). Was je Schritt noch offen ist: [16-2-cpu-und-betrieb.md](16-2-cpu-und-betrieb.md), [16-2-cpu-je-schritt.md](16-2-cpu-je-schritt.md), die CPU der ersten Auflösung in [16-4-einstellungen.md](16-4-einstellungen.md) (20j-e).
 - **Pakete:** `wrangler` und `@cloudflare/vitest-plugin` bleiben auf dem alten Stand, weil das neue SQLite andere Indizes wählt ([16-4-offen-dezember.md](16-4-offen-dezember.md)).
 
@@ -17,7 +17,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 
 - [16-4-offen-dezember.md](16-4-offen-dezember.md) „Offen, klein": Rückgängig für jeden Listenknopf im Spieldetail, veralteter `store_produkt_name` nach einem Befund ohne Preis, Spielzeit unter abweichendem Namen, Kritikerwertung aus einer Kritik, wackelnde Lesekosten-Messung, falscher `NPSSO_KEY` im Cron-Verlauf, IGDB-Bremse bei gleichzeitigen Anfragen, Füllstand zählt alle Trophäen.
 - [16-4-nachtraege-dezember.md](16-4-nachtraege-dezember.md): die offenen Reste von f1m (Status beim Rückgängig), f1o (PS3- und Vita-Präfixe, Ablehnung nach dem Neuladen), f1p („entschieden, nicht gebaut" und „offen, nicht geplant") und f2a (Mapping auf eine Disc ohne Code).
-- [16-4-scan-durchgang.md](16-4-scan-durchgang.md): die offenen Befunde 1–6, 8 und 9 aus dem Scan-Durchgang.
+- [16-4-scan-durchgang.md](16-4-scan-durchgang.md): die offenen Befunde 1–4, 6, 8 und 9 aus dem Scan-Durchgang.
 - [16-4-sammlung-finalisieren.md](16-4-sammlung-finalisieren.md): was beim Abschluss der Sammlung bewusst offen blieb (Disc-Fassung `unbekannt`, gespielt ohne Besitz auf PS3 und Vita, Lücken der Quellen).
 - [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md): die Befunde des Oberflächen-Durchgangs, die auf „so lassen" oder „auf dem Gerät bestätigen" stehen.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md), Stufe 2: `v_kaufkandidaten` wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst.
