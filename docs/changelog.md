@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 309 | 26.12.2026 | **Preise von medimops:** Der Verkäufername bei eBay heißt `medimops`, nicht `medimops_shop`; bis dahin kam kein einziger Händlerpreis von dort | [7.3](spec/07-3-ebay.md) |
 | 308 | 26.12.2026 | **Verworfene Käufe über den Release-Index:** Lückenliste 15 679 → 2 921 gelesene Zeilen, dieselbe Korrektur für Preisalarm und Spieldetail; Migration 0056 legt `v_luecken` neu an und entfernt `v_kaufkandidaten` | [11](spec/11-sichten.md), [16.2](spec/16-2-wunschlisten-import-folgen.md) |
 | 307 | 26.12.2026 | **Nächte zum 22. bis 26.12. ausgewertet:** 300 Aufrufe ohne Abbruch; Sony hat die Refresh-Frist auf den 05.01.2027 gesetzt; verworfene Käufe verteuern Lückenliste und Preisläufe. `.gitignore` nennt jetzt das private Repository | [16.2](spec/16-2-naechte-7.md), [7.1](spec/07-1-psn-trophaeen.md), [16.2](spec/16-2-wunschlisten-import-folgen.md) |
 | 306 | 26.12.2026 | **Startseite bei starkem Zoom:** Die vier Kästen stehen erst nebeneinander, wenn die linke Spalte 42 rem breit ist, darunter zwei mal zwei; bei 250 % lief die Schrift aus den Kästen | [13.2](spec/13-2-trophaeen-und-dashboard.md) |

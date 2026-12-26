@@ -6,21 +6,22 @@
 
 #### Warum eBay
 
-**rebuy und medimops verkaufen ihren Bestand selbst über eBay** (`rebuy-shop`, `medimops_shop`), und die eBay Browse API läuft seit Stufe 17c live im Worker (5 000 Abfragen am Tag, rund 0,3 s, offizieller Zugang). Dieselben Händler, dieselben Zustandsstufen, dieselben Preise — ohne Affiliate-Vorwand und ohne Ablaufdatum.
+**rebuy und medimops verkaufen ihren Bestand selbst über eBay** (`rebuy-shop`, `medimops`), und die eBay Browse API läuft seit Stufe 17c live im Worker (5 000 Abfragen am Tag, rund 0,3 s, offizieller Zugang). Dieselben Händler, dieselben Zustandsstufen, dieselben Preise — ohne Affiliate-Vorwand und ohne Ablaufdatum.
 
 **Zwei Abfragen je Release:**
 
-1. `sellers:{rebuy-shop|medimops_shop}` — der gepflegte Händlerpreis.
+1. `sellers:{rebuy-shop|medimops}` — der gepflegte Händlerpreis.
 2. Alle Verkäufer mit `conditionIds:{5000|4000|3000|2750|2500}` — der breite Gebrauchtmarkt als Rückfall.
 
 Angezeigt wird der Händlerpreis zuerst, sonst der Markttreffer (Entscheidung des Nutzers vom 02.10.2026). `market_offer.anbieter` hält fest, wer es ist; daraus entsteht die Beschriftung „ab 12,77 € bei rebuy".
 
 **Die Plattform kommt aus eBays strukturiertem Aspekt**, nicht aus dem Titel: `aspect_filter=categoryId:139973,Plattform:{Sony PlayStation 4}`. rebuy und medimops nennen die Plattform im Titel gar nicht („Bloodborne [Game Of The Year Edition]"); der erste Messlauf fand deshalb 0 von 90 Händlerangeboten. Der Aspekt kennt auch „Keine Angabe" — ein Angebot ohne Plattformangabe fällt heraus, genau wie 7.6 es für jede Fremdquelle verlangt.
 
-**Zwei Fallstricke, beide gemessen und beide im Code beantwortet:**
+**Drei Fallstricke, alle gemessen und im Code beantwortet:**
 
 - Der `filter`-Parameter wird von eBay **stillschweigend ignoriert**, wenn die Klammern nicht URL-kodiert sind — gleiche Trefferzahl, kein Eintrag in `warnings`. Der Client baut die Parameter deshalb über `URLSearchParams`.
 - Der Plattform-Aspekt ist **verkäufergepflegt und manchmal falsch** (eine PS3-Disc unter dem PS4-Aspekt). Nennt der Angebotstitel eine *andere* PlayStation-Plattform und nicht auch die eigene, wird er verworfen.
+- Ein **unbekannter Verkäufername** ergibt 0 Treffer, keinen Fehler und keine Warnung. Gemeint ist der Verkäufername, nicht der Shopname: Mit `medimops_shop` kam bis zum 26.12.2026 kein einziger Preis von medimops. Gemessen am 26.12.2026 mit fünf Suchworten: `medimops_shop` 0 Angebote, `medimops` 661, davon mit Plattform-Aspekt 231 (PS3 135, PS4 78, PS5 12, Vita 6).
 
 #### Der Titelabgleich ist Pflicht
 
