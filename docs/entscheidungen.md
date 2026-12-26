@@ -558,3 +558,8 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 20.12.2026 | **Prozentwert des Preisalarms in den Einstellungen, mit Vorschau: nur wenn nötig**, nach den echten Meldungen im Januar 2027 | [16.2](spec/16-2-preisalarm-median.md) |
 | 21.12.2026 | **Projekt abgeschlossen**; Nachbesserungen erst nach dem Praxistest 2027, wenn mehr Daten vorliegen. **Die Verdichtung des Preisverlaufs (19.12.) wird nicht ab dem 01.01.2027 gebaut**, sondern mit den übrigen offenen Punkten zurückgestellt | [16.5](spec/16-5-nachbesserungen.md) |
 | 26.12.2026 | **`CLAUDE.md` und die Projekt-Skills liegen in einem eigenen privaten Repository** (`trophytracker-private`), nicht mehr im öffentlichen; die Historie bleibt, wie sie ist. Die `CLAUDE.md` wird auf rund 15 KB gekürzt – kehrt „im README verlinkt“ (16.4) um | [15.1](spec/15-repository-deployment.md) |
+| 26.12.2026 | **Offenes kommt beim Session-Abschluss nach 16.5**, nicht mehr nach 16.2 | [16.5](spec/16-5-nachbesserungen.md) |
+| 26.12.2026 | **Branches heißen `nachbesserung-<kurzbeschreibung>`**, nicht mehr `stufe-<n>-…` | CLAUDE.md |
+| 26.12.2026 | **Projekt-Skills entstehen ohne Rückfrage**, nach den Bedingungen des globalen `/wrapup` – ersetzt „gebaut wird nach Zustimmung“ vom 07.12. | CLAUDE.md, Session-Abschluss |
+| 26.12.2026 | **Kleine Aufgaben werden direkt erledigt, Agenten bekommen keine festgeschriebene Modellversion** (globale Regel) – ersetzt „gebaut wird immer von Agenten“ vom 15.11. | CLAUDE.md, global |
+| 26.12.2026 | **Jede Arbeitsregel steht nur an einer Stelle:** in der `CLAUDE.md`, was in jeder Session gilt, in den Themendateien nur Einzelheiten und Themenregeln | CLAUDE.md |
