@@ -330,7 +330,7 @@ describe("guenstigstesGeprueft", () => {
 		expect(h?.anbieter).toBe("rebuy");
 		const m = preisVon([angebot("Bloodborne PS4", 1099, "privatperson")], ziel(10, "Bloodborne"), SAMMLUNG);
 		expect(m?.anbieter).toBe("eBay");
-		expect(anbieterName("medimops_shop")).toBe("medimops");
+		expect(anbieterName("medimops")).toBe("medimops");
 		expect(anbieterName(null)).toBe("eBay");
 	});
 

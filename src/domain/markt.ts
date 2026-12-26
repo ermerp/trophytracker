@@ -57,10 +57,14 @@ export const EBAY_KATEGORIE_SPIELE = "139973";
  * Die beiden Haendler, deren Produktdatenfeed ueber AWIN nicht zu bekommen
  * war (7.3) - sie verkaufen ihren Bestand selbst ueber eBay. Ihr Name wird
  * zur Beschriftung: "ab 12,77 EUR bei rebuy".
+ *
+ * Es zaehlt der VERKAEUFERNAME, nicht der Name des eBay-Shops: Bis zum
+ * 26.12.2026 stand hier `medimops_shop`, und eBay beantwortet einen
+ * unbekannten Verkaeufer mit 0 Treffern statt mit einem Fehler (7.3).
  */
 export const HAENDLER_VERKAEUFER: Record<string, string> = {
 	"rebuy-shop": "rebuy",
-	medimops_shop: "medimops",
+	medimops: "medimops",
 };
 
 /** Zustandsstufen, die als "gebraucht" gelten (eBay conditionIds). */

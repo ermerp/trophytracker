@@ -166,7 +166,7 @@ describe("Markt-Lauf der Action (Stufe 20i)", () => {
 		// %7B = {, %7C = |, %3A = :
 		expect(gerufen[0]).toContain("conditionIds%3A%7B5000%7C4000");
 		expect(gerufen[0]).toContain("Plattform%3A%7BSony+PlayStation+4%7D");
-		expect(gerufen.some((u) => u.includes("sellers%3A%7Brebuy-shop%7Cmedimops_shop%7D"))).toBe(true);
+		expect(gerufen.some((u) => u.includes("sellers%3A%7Brebuy-shop%7Cmedimops%7D"))).toBe(true);
 	});
 
 	it("nimmt den Haendlerpreis, auch wenn der Markt guenstiger ist", async () => {
