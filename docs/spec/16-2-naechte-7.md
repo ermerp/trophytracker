@@ -60,3 +60,39 @@
   Store 389 geprüft, 0 offen; beide Rückfälle ohne Arbeit (0 geprüft).
 - **`rows_read_24h` am 21.12. um 11:20 UTC 115 933** (20.12.: 670 318), `rows_written_24h` 4 421. Höchste Stunde 20.12.
   17 UTC mit 37 525 (Preisläufe), kein Import, kein Deploy.
+
+#### Nächte zum 22. bis 26.12.2026
+
+Je Nacht 60 Cron-Aufrufe, **alle 300 ok**, je 10 Standorte (`workersInvocationsAdaptive` ohne 22.12. 03:35 und 04:40 sowie
+25.12. 04:35). Gemeinsam ausgewertet am 26.12.2026 um 20:15 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 (n = 11) | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 22.12. | 10 (8–25), 5 / 2 | 25 (DEN) | 4 / 4 | 19 104 / 30 033 |
+| 23.12. | 8 (6–32), 3 / 3 | 20 (ORD) | 3,5 / 4 | 19 203 / 29 106 |
+| 24.12. | 9 (7–19), 5 / 2 | 12 (OTP) | 4 / 4 | 19 133 / 25 299 |
+| 25.12. | 9 (6–23), 4 / 3 | 11 (OTP) | 5 / 2,5 | 19 232 / 25 065 |
+| 26.12. | 10 (6–18), 4 / 1 | 20 (ORD) | 4 / 1 | 19 331 / 28 688 |
+
+- **Arbeitende Aufrufe (n = 86): Median 9, P90 20, höchstens 32, 15 über 15** – Budget verfehlt, hingenommen
+  ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)). Median wie dort, die Spitze höher (dort P90 15, 12 über 15 bei 139 Aufrufen,
+  höchstens 27); ohne DEN P90 15 (dort 14). Dazwischen lag kein Deploy. Sync je Standort, Median: DEN 16, ORD 12,5, AMS 9.
+- **Über 15 ms:** 22.12. Sync 00:20 (16 ORD) und 00:30 (25 DEN), Spielzeit 00:55 (25 DEN); 23.12. Sync 00:00 (32 DEN), 00:30
+  (20 ORD) und 00:40 (25 DEN), Spielzeit 00:55 (20 ORD), Level 01:05 (20 DEN); 24.12. Sync 00:10 (19 ORD) und 00:15 (17 DEN);
+  25.12. Sync 00:00 (21 ORD), 00:10 (23 DEN) und 00:40 (22 DEN); 26.12. Sync 00:00 (18 ORD), Spielzeit 00:55 (20 ORD).
+- **Über 10 bis 15 ms:** 22.12. Sync 00:00 (14 AMS), 00:25 und 00:50 (je 11 ORD); 23.12. `jahre` 03:00 (11 DFW); 24.12. Sync 00:00
+  (13 AMS), 00:20 (11 DEN) und 00:40 (13 DEN), Spielzeit 00:55 (12 OTP); 25.12. Sync 00:30 (15 ORD), Spielzeit 00:55 (11 OTP);
+  26.12. Sync 00:25 (15 DEN), 00:30 (14 ORD) und 00:50 (14 DEN).
+- **Leerlauf (n = 214): Median 4, P99 14**, zehn über 10, alle im PSN-Fenster: neun in DEN (11–16), einer in ORD (14).
+  Die Wartung blieb überall bei höchstens 10.
+- **Sync:** jede Nacht fertig 00:50, 432 Titel, 0 eingereiht. `igdb_auffrischen` am 22.12. mit vier Aufrufen an der Grenze der
+  Nacht (`aufrufe=4/4`), am 23.12. noch einmal vier (193 Spiele, eines ohne Antwort), danach nicht mehr an der Grenze.
+- **Anmeldung:** je Nacht zwei `refresh` (00:00, 00:55), kein Rückfall. **Sony hat die Frist neu gesetzt:** auf
+  **05.01.2027 00:00 UTC** ([7.1](07-1-psn-trophaeen.md)).
+- **Preisläufe vom 21. bis 25.12.:** alle 20 erfolgreich, **Verspätung 5 h 05 bis 8 h 23** (am 19. und 20.12. 3 h 32 bis 4 h 29), der
+  letzte Start am 21.12. um 22:44. Keiner fiel in ein Cron-Fenster.
+- **`rows_read_24h` am 26.12. gegen 20:15 UTC 345 726**, `rows_written_24h` 4 583. Höchste Stunde: 26.12. 08 UTC mit 197 574
+  (102 Aufrufe, Nutzung der App). Der Höchstwert der Woche ist der **23.12. 13 UTC mit 681 472** (151 Aufrufe), laut Stichprobe
+  zu rund drei Vierteln die Lückenliste. Kein Import, kein Deploy.
+- **Befund: Verworfene Käufe verteuern Lückenliste und Preisläufe**, seit am 23.12. 47 dazukamen. Die Preisläufe lesen je Tag rund
+  82 000 statt 51 000 Zeilen. Messung und Ursache: [Folgen des Wunschlisten-Imports](16-2-wunschlisten-import-folgen.md).

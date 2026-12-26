@@ -192,7 +192,12 @@ worker-configuration.d.ts
 wunschlisten/*
 !wunschlisten/README.md
 
-# Claude Code: Projekt-Skills (.claude/skills/) gehoeren ins Repository,
-# lokale Einstellungen und Agenten-Worktrees nicht.
+# Arbeitsregeln und Skills liegen in einem eigenen privaten Repository
+# (docs/spec/15-repository-deployment.md), nie hier.
+/local/
+/CLAUDE.md
+/.claude/skills
+
+# Claude Code: lokale Einstellungen und Agenten-Worktrees.
 .claude/settings.local.json
 .claude/worktrees/

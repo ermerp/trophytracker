@@ -22,7 +22,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 - [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md): die Befunde des Oberflächen-Durchgangs, die auf „so lassen" oder „auf dem Gerät bestätigen" stehen.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md), Stufe 2: `v_kaufkandidaten` wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst.
 - [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md): mehrere Spiele gleichen Schlüssels für einen Kauf, die lange Glockentafel.
-- [16-2-wunschlisten-import-folgen.md](16-2-wunschlisten-import-folgen.md): `kauf_verworfen` und `verworfen` in `v_luecken` weichen auf `idx_plan_offen` aus (heute billig); der ungeklärte Zeilenzähler vom 09.10.2026.
+- [16-2-wunschlisten-import-folgen.md](16-2-wunschlisten-import-folgen.md): `kauf_verworfen` und `verworfen` in `v_luecken` weichen auf `idx_plan_offen` aus (**seit dem 23.12.2026 spürbar**, 14 797 statt rund 2 500 Zeilen je Lückenliste); der ungeklärte Zeilenzähler vom 09.10.2026.
 
 #### Nur hier notiert
 
@@ -32,7 +32,6 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 - `test/lesekosten.spec.ts` enthält eine Abschrift der Disc-Auswahl statt der exportierten Bedingung – gegen die Regel „die Messung nimmt die Abfrage aus dem Code".
 - `scripts/testdaten.mjs` schreibt `bewertung_geaendert` mit `field='status'` und Ereignisse außerhalb der Datumsfolge (nur erfundene Daten; die echten haben 0 solche Zeilen).
 - Ein Ereignis auch für Spitze und Volllauf der Spielzeit ist erwogen, nicht entschieden.
-- **Mit dem nächsten Push, der ohnehin deployt:** Der Kommentar am Ende der `.gitignore` („Projekt-Skills gehoeren ins Repository“) ist seit dem 26.12.2026 überholt ([15.1](15-repository-deployment.md)); dort `/local/`, `/CLAUDE.md` und `/.claude/skills` eintragen. Bis dahin stehen sie nur in `.git/info/exclude`, weil eine geänderte `.gitignore` einen Deploy auslöst.
 - **Skill-Kandidaten** (Stand 21.12.2026), nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten), `nacht.mjs --stunde` (Routen und Anteile einer auffälligen Stunde), die Fassungsabfrage über die Telemetry in `produktion-pruefen`, ein Skill `d1-lesen`.
 
 #### Betrieb nach dem Abschluss

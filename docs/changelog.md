@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 307 | 26.12.2026 | **Nächte zum 22. bis 26.12. ausgewertet:** 300 Aufrufe ohne Abbruch; Sony hat die Refresh-Frist auf den 05.01.2027 gesetzt; verworfene Käufe verteuern Lückenliste und Preisläufe. `.gitignore` nennt jetzt das private Repository | [16.2](spec/16-2-naechte-7.md), [7.1](spec/07-1-psn-trophaeen.md), [16.2](spec/16-2-wunschlisten-import-folgen.md) |
 | 306 | 26.12.2026 | **Startseite bei starkem Zoom:** Die vier Kästen stehen erst nebeneinander, wenn die linke Spalte 42 rem breit ist, darunter zwei mal zwei; bei 250 % lief die Schrift aus den Kästen | [13.2](spec/13-2-trophaeen-und-dashboard.md) |
 | 305 | 26.12.2026 | **Nachbesserungen freigegeben**, ab sofort für Fehler und kleine Punkte; Preisalarm und Verdichtung des Preisverlaufs warten bis 2027. Das Kürzel `b` nur noch für Nachträge zu alten Stufen | [16.5](spec/16-5-nachbesserungen.md), [Entscheidungen](entscheidungen.md) |
 | 304 | 26.12.2026 | **Vier Entscheidungen zur Arbeitsweise:** Offenes nach 16.5, Branches `nachbesserung-…`, Skills ohne Rückfrage, kleine Aufgaben ohne Agenten; Arbeitsregeln stehen nur noch an einer Stelle | [16.5](spec/16-5-nachbesserungen.md), [Entscheidungen](entscheidungen.md) |
