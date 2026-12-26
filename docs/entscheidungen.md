@@ -565,3 +565,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 26.12.2026 | **Jede Arbeitsregel steht nur an einer Stelle:** in der `CLAUDE.md`, was in jeder Session gilt, in den Themendateien nur Einzelheiten und Themenregeln | CLAUDE.md |
 | 26.12.2026 | **Nachbesserungen dürfen ab sofort beginnen, für Fehler und kleine Punkte**; Preisalarm und Verdichtung des Preisverlaufs warten bis 2027, wenn mehr Daten da sind – ersetzt insoweit „erst nach dem Praxistest 2027“ vom 21.12. | [16.5](spec/16-5-nachbesserungen.md) |
 | 26.12.2026 | **Das Kürzel `b` bleibt nur für Nachträge zu alten Stufen**; alles Neue heißt `nachbesserung-<kurzbeschreibung>` | CLAUDE.md, Branches |
+| 26.12.2026 | **Die vier Kästen der Startseite stehen bei schmaler Spalte zwei mal zwei** (Wunsch bei 250 % Zoom, am selben Tag abgenommen) | [13.2](spec/13-2-trophaeen-und-dashboard.md) |
+| 26.12.2026 | **Verworfene Käufe über den Release-Index lesen, mit Migration 0056** | [16.2](spec/16-2-wunschlisten-import-folgen.md) |
