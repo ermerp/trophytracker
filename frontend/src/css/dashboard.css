@@ -674,9 +674,9 @@ table.plattformtabelle {
   margin-bottom: var(--a3);
 }
 
-/* Die Kästen: flach, das Zeichen links (rund 58 statt 82 px hoch). Auf dem
-   Handy zwei mal zwei – vier in einer Reihe ließen bei 360 px neben dem
-   Zeichen keine Schrift zu. */
+/* Die Kästen: flach, das Zeichen links (rund 58 statt 82 px hoch). Zwei mal
+   zwei auf dem Handy und am Desktop, solange die linke Spalte schmal ist –
+   vier in einer Reihe ließen neben dem Zeichen keine Schrift zu. */
 .kastenreihe {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -873,12 +873,18 @@ a.kasten:hover {
    - 64–72 rem: der Feed rechts, links eine Spalte (rund 440 px);
    - ab 72 rem: oben zwei Flächen nebeneinander. */
 @media (min-width: 48rem) {
-  .kastenreihe {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  /* Vier Kästen in einer Reihe erst, wenn die linke Spalte sie trägt: „100 %
+     Trophäen" braucht 160 px je Kasten, mit den Abständen 664 px. Bis zum
+     26.12.2026 entschied das Fenster, und bei 1024 px (250 % Zoom) lief die
+     Schrift aus den 104 px breiten Kästen (gemeldet vom Nutzer). */
+  @container (min-width: 42rem) {
+    .kastenreihe {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 
-  .kasten {
-    justify-content: center;
+    .kasten {
+      justify-content: center;
+    }
   }
 
   /* Am Desktop hängt die Tafel an der Glocke, nicht am Fensterrand. */
