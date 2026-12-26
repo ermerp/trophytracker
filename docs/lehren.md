@@ -1265,3 +1265,12 @@ und misst die Scrollhöhe nach dem Öffnen nach einem Neuladen.
 ## „89 % D1" war die Schreibgrenze, nicht die Lesegrenze
 
 **19.12.2026.** Der Nutzer erinnerte daran, dass D1 bei 89 % steht. Ich nahm die gelesenen Zeilen an, fand dafür nur 2,71 von 5 Mio. und riet trotz des Widerspruchs, einen Sicherheits-Fix erst am nächsten Tag auszuliefern. Es waren die **geschriebenen**: Die Wiederherstellungsprobe vom selben Tag hatte 87 194 von 100 000 gebraucht, das stand in 14.3, und der Nutzer musste selbst darauf verweisen. Ein Deploy ohne Migration schreibt fast nichts. **Regel** (CLAUDE.md, „aus der Sache selbst"): D1 hat zwei Tageskontingente, für das ganze Konto – vor einem Rat wird geklärt, welches gemeint ist, und was der nächste Schritt davon braucht. Passt die gemessene Zahl nicht zur genannten, ist zuerst die Annahme falsch.
+
+## Der Händler, der nie antwortete
+
+**26.12.2026.** Der Nutzer wunderte sich, dass immer nur rebuy auftauchte. Von 12 576
+Gebraucht-Preispunkten seit dem 02.10.2026 kam **keiner** von medimops: Im Filter stand der
+Name des eBay-Shops (`medimops_shop`) statt des Verkäufernamens (`medimops`). eBay meldet dazu
+weder Fehler noch Warnung, und der Test verglich nur mit demselben falschen Namen. Gezählt
+wurde immer „Händler" zusammen, dort verdeckte rebuy die Null.
+→ Regel: je Anbieter zählen, `local/claude/regeln/daten-und-zuordnung.md`, Technik in [7.3](spec/07-3-ebay.md).

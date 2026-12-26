@@ -25,6 +25,8 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 
 #### Nur hier notiert
 
+- **Fehlgriffe im Titelabgleich der Gebrauchtpreise** (26.12.2026 beim Durchsehen gefunden, nicht vermessen): Ein kurzer Titel trifft weiter einen längeren derselben Reihe oder ein fremdes Spiel („Life Is Strange" → *Before the Storm*, „Resident Evil" → *Revelations*, „Brothers" → *Brothers in Arms*), dazu eine leere Hülle („Box Case") als Preis. Bis dahin einzeln in der App verwerfen; vor einer neuen Regel über alle Angebote messen (7.3).
+- Die App speichert zu einem Gebrauchtangebot weder Versandkosten noch, ob privat oder gewerblich verkauft wird; ein Preisvergleich zwischen Händlern und eBay ist deshalb ohne Versand. Nicht geplant.
 - Die Filtertafel der Sammlung verschiebt beim Öffnen die Scrollposition (vermutlich Scroll-Anchoring, nicht gemessen).
 - Lücken-Ansicht und -CSV zeigen den Vermerk „geschnitten" ([3](03-sammlung.md)) nicht; dafür bräuchte `v_luecken` eine Migration, nicht geplant.
 - Die Nummerierung der Kommentare in `src/sync/cron.ts` weicht von den Schritten in [10.1](10-1-cron-schritte.md) ab.
@@ -32,7 +34,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 - `scripts/testdaten.mjs` schreibt `bewertung_geaendert` mit `field='status'` und Ereignisse außerhalb der Datumsfolge (nur erfundene Daten; die echten haben 0 solche Zeilen).
 - Ein Ereignis auch für Spitze und Volllauf der Spielzeit ist erwogen, nicht entschieden.
 - Startseite bei 1152 px Fensterbreite: Die Tabelle „Bestand je Plattform“ ist sehr eng (nur mit erfundenen Daten gesehen, ein Verdacht).
-- **Skill-Kandidaten** (Stand 26.12.2026), nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten, 21.12.), die Fassungsabfrage über die Telemetry in `produktion-pruefen` (21.12.).
+- **Skill-Kandidaten** (Stand 26.12.2026), nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten, 21.12.), die Fassungsabfrage über die Telemetry in `produktion-pruefen` (21.12.), eine echte eBay-Probe über eine Wegwerf-Fassung von `markt.yml` auf eigenem Branch (nur Zahlen im Log, ohne Zugang zur App; 26.12.), ein Einkaufskorb aus Lücken und Kaufliste gegen aktuelle Händlerpreise (26.12.).
 
 #### Betrieb nach dem Abschluss
 
