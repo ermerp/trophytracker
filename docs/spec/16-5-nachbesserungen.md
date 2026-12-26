@@ -22,7 +22,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 - [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md): die Befunde des Oberflächen-Durchgangs, die auf „so lassen" oder „auf dem Gerät bestätigen" stehen.
 - [16-4-finale-stufen.md](16-4-finale-stufen.md), Stufe 2: `v_kaufkandidaten` wird mit der nächsten Migration gedroppt, die `v_luecken` anfasst.
 - [16-2-kaeufe-ohne-spiel.md](16-2-kaeufe-ohne-spiel.md): mehrere Spiele gleichen Schlüssels für einen Kauf, die lange Glockentafel.
-- [16-2-wunschlisten-import-folgen.md](16-2-wunschlisten-import-folgen.md): `kauf_verworfen` und `verworfen` in `v_luecken` weichen auf `idx_plan_offen` aus (heute billig); der ungeklärte Zeilenzähler vom 09.10.2026.
+- [16-2-wunschlisten-import-folgen.md](16-2-wunschlisten-import-folgen.md): `kauf_verworfen` und `verworfen` in `v_luecken` weichen auf `idx_plan_offen` aus (**seit dem 23.12.2026 spürbar**, 14 797 statt rund 2 500 Zeilen je Lückenliste); der ungeklärte Zeilenzähler vom 09.10.2026.
 
 #### Nur hier notiert
 
