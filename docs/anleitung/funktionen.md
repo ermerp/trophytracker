@@ -9,7 +9,7 @@ Was die Anwendung kann, je Zeile mit dem Abschnitt der Spezifikation, der es bes
 | Deployment | GitHub Action baut und deployt bei Push auf `main`, Migrationen davor; reine Doku-Pushes (`docs/`, `README.md`, `CLAUDE.md`) deployen nicht | [15.2](../spec/15-repository-deployment.md) |
 | Sicherung vor Migration | Dump gegen die Zeilenzahlen der Datenbank, Abbruch bei Abweichung; Datenmigrationen protokollieren ihre Wirkung | [14.2](../spec/14-backup-export.md) |
 | Zugriffsschutz | Cloudflare Access vor dem ganzen Worker, ein Access Service Token für Maschinen-Endpunkte | [15.3](../spec/15-repository-deployment.md) |
-| Schema | 31 Tabellen, 54 Migrationen, sieben Views (19.12.2026); Zugriff nur über `src/db/` | [3](../spec/03-sammlung.md), [11](../spec/11-sichten.md) |
+| Schema | 31 Tabellen, 56 Migrationen, sechs Views (26.12.2026); Zugriff nur über `src/db/` | [3](../spec/03-sammlung.md), [11](../spec/11-sichten.md) |
 | PSN-Anbindung | NPSSO einfügen, Token-Kette mit Rückfall, Zustand dreistufig mit Frühwarnung vor dem erwarteten Ende | [7.1](../spec/07-1-psn-trophaeen.md) |
 | Trophäen-Sync | Zwei Phasen (Abruf, Normalisierung), begrenzte Arbeit je Aufruf, Rohantworten der jüngsten drei Läufe | [10](../spec/10-sync-protokoll.md) |
 | Zuordnung | Trophäenlisten als Gruppenvorschläge, einzeln korrigierbar, auftrennbar | [7.2](../spec/07-2-matching.md) |

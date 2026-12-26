@@ -8,7 +8,7 @@ Effizienz, Redundanz, Netz- und Fensterauslastung, toter Code; abgeschlossen am 
 
 | Ziel | Befund | Ergebnis |
 |---|---|---|
-| Toter Code | eine Komponente, eine CSS-Klasse, 13 Bezeichner ohne Aufrufer, eine Route ohne Knopf | entfernt (f), samt `POST /api/zuordnung/liste/:npCommId` (Entscheidung des Nutzers); davor CSS am 09.10., Ansichten am 29.10. (Stufe 23), `unresolved_scan` am 29.11. (Migration 0044). **Offen:** `v_kaufkandidaten` ohne Leser, geht mit der nächsten Migration an `v_luecken` |
+| Toter Code | eine Komponente, eine CSS-Klasse, 13 Bezeichner ohne Aufrufer, eine Route ohne Knopf | entfernt (f), samt `POST /api/zuordnung/liste/:npCommId` (Entscheidung des Nutzers); davor CSS am 09.10., Ansichten am 29.10. (Stufe 23), `unresolved_scan` am 29.11. (Migration 0044). `v_kaufkandidaten` am 26.12. (Migration 0056) |
 | Redundanz | 22 wörtliche Kopien, 0,4 % der Zeilen; dazu mehrfach gebaute Helfer | zusammengelegt (g): JSON-Körper, Ids, IGDB-Fehlerantworten, Kandidaten, Kaufabschluss, Zugang der Preis-Actions, Platzhalter an der Stelle einer Zeile |
 | Fehlertexte | 72 Stellen konnten „HTTP 500" zeigen | alle über `fehlersatz` (h, [13.3](13-3-gestaltung-und-pwa.md)) |
 | Effizienz | außerhalb dieser Stufe: Index-Nachtrag 18s, Nachtrag 24d ([16.2](16-2-offene-stufen.md)) | Lesekosten vor und nach dem Umbau gleich, bis auf Schwankungen, die auch der alte Stand zeigt |
