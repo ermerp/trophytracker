@@ -2,12 +2,13 @@
 
 ## 15. Repository, Deployment und Zugriffsschutz (Use Case 14)
 
-### 15.1 Zwei Repositories
+### 15.1 Drei Repositories
 
 | Repo | Sichtbarkeit | Inhalt |
 |---|---|---|
 | `trophytracker` | öffentlich | Worker, Frontend, Migrations, GitHub Actions, README |
 | `trophytracker-backup` | **privat** | wöchentlicher SQL-Dump und JSON-Export |
+| `trophytracker-private` | **privat** | `CLAUDE.md` und Projekt-Skills (seit 26.12.2026), lokal unter `local/` |
 
 Die Trennung ist nicht optional. Der Dump aus Abschnitt 14 enthält die vollständige Sammlung; im öffentlichen Repo wäre sie für jeden lesbar, und Git-Historie lässt sich nachträglich nur mit Aufwand bereinigen.
 

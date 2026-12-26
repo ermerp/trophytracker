@@ -82,7 +82,7 @@ Wie die Teile zusammenspielen, zeigt die [Architektur](docs/anleitung/architektu
 
 Trophytracker ist mit [Claude Code](https://claude.com/claude-code) gebaut. Anforderungen, Entscheidungen und Abnahme lagen bei mir, der Code entstand im Dialog mit der KI.
 
-Grundlage ist eine ausführliche [Spezifikation](docs/spec/README.md): Sie hält fest, was gebaut wurde, warum, und welche Wege nach einer Messung verworfen wurden. Dazu gehören die [Lehren](docs/lehren.md) aus Fehlern und die [Regeln](CLAUDE.md), nach denen die KI arbeitet.
+Grundlage ist eine ausführliche [Spezifikation](docs/spec/README.md): Sie hält fest, was gebaut wurde, warum, und welche Wege nach einer Messung verworfen wurden. Dazu gehören die [Lehren](docs/lehren.md) aus Fehlern.
 
 ## Selbst nutzen
 

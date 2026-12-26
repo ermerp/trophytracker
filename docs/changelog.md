@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 303 | 26.12.2026 | **Arbeitsregeln und Skills in ein privates Repository verschoben** (`trophytracker-private`), Links auf `CLAUDE.md` aus Doku und README entfernt; App, Betrieb und Workflows unverändert | [15.1](spec/15-repository-deployment.md), [16.5](spec/16-5-nachbesserungen.md) |
 | 302 | 21.12.2026 | **Projekt abgeschlossen:** Verdichtung des Preisverlaufs bis nach dem Praxistest zurückgestellt, alles Offene als Einstieg für 2027 in 16.5; Spezifikation aufgeräumt – 3.5 (PSN-Besitz), 5.5, die Sync-Routen aus 12, 15.3, das Refactoring aus 16.4 und die Folgen des Wunschlisten-Imports aus 16.2 in eigene Dateien | [16.5](spec/16-5-nachbesserungen.md), [16.2](spec/16-2-offene-stufen.md) |
 | 301 | 21.12.2026 | **Probe der Tagesteile bestanden** (f4d) – beide Teile des Dumps vom 20.12. in eine Wegwerf-D1 eingespielt, Schema, alle 38 Zeilenzahlen und Fremdschlüssel gleich; Wegwerf-D1 gelöscht. Nacht zum 21.12. ausgewertet | [14.3](spec/14-3-wiederherstellung.md), [16.2](spec/16-2-naechte-7.md) |
 | 300 | 20.12.2026 | **Nachtrag 20g-b: relative Preisregel** – die Glocke meldet auch 25 % und mindestens 5 € unter dem üblichen Preis, gebremst gegen Wiederholungen; Migration 0055, eigene Datei in der Spezifikation; Prozentwert einstellbar nur bei Bedarf | [16.2](spec/16-2-preisalarm-median.md) |

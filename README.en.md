@@ -80,7 +80,7 @@ Three challenges that make the project interesting:
 
 Trophytracker was built with [Claude Code](https://claude.com/claude-code). Requirements, decisions and acceptance were mine; the code was written in dialogue with the AI.
 
-It is based on a detailed [specification](docs/spec/README.md) that records what was built, why, and which approaches were dropped after measuring them. It is complemented by the [lessons](docs/lehren.md) learned from mistakes and the [rules](CLAUDE.md) the AI works by.
+It is based on a detailed [specification](docs/spec/README.md) that records what was built, why, and which approaches were dropped after measuring them. It is complemented by the [lessons](docs/lehren.md) learned from mistakes.
 
 ## Run it yourself
 

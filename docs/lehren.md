@@ -1,7 +1,7 @@
 # Lehren
 
 Vorfälle mit Datum und Zahlen, aus denen eine Regel entstanden ist. Die **Regel**
-steht in [`../CLAUDE.md`](../CLAUDE.md) oder im zuständigen
+steht in der `CLAUDE.md` (seit 26.12.2026 im privaten Repository) oder im zuständigen
 [Spezifikationsabschnitt](spec/README.md); hier steht, **was passiert ist**.
 
 Diese Datei wird **nicht routinemäßig gelesen**. Sie ist da, wenn eine Regel
