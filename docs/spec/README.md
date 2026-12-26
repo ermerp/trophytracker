@@ -103,7 +103,7 @@ in [`lehren.md`](../lehren.md); Entscheidungen des Nutzers mit Datum in
 | 16 | [16-4-einstellungen.md](16-4-einstellungen.md) | Finale Stufe 1: Einstellungen aufräumen (f1l), Store-Version wählen (20j-c), Befunde Käufe |
 | 16 | [16-4-checkliste-oberflaeche.md](16-4-checkliste-oberflaeche.md) | Finale Stufe 2: Checkliste der Leseansichten, Prüfweise, Ergebnis je Ansicht und Bauliste |
 | 16 | [16-4-checkliste-befunde.md](16-4-checkliste-befunde.md) | Finale Stufe 2: Befunde des Durchgangs mit den Entscheidungen des Nutzers |
-| 16.5 | [16-5-nachbesserungen.md](16-5-nachbesserungen.md) | Abschluss am 21.12.2026 und alles Offene für Nachbesserungen nach dem Praxistest |
+| 16.5 | [16-5-nachbesserungen.md](16-5-nachbesserungen.md) | Abschluss am 21.12.2026 und alles Offene für Nachbesserungen |
 | 17 | [17-risiken.md](17-risiken.md) | bekannte Risiken und wie damit umgegangen wird |
 
 Im Code stehen Verweise der Form „Abschnitt 5.3". Die Nummern gelten weiter;

@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 305 | 26.12.2026 | **Nachbesserungen freigegeben**, ab sofort für Fehler und kleine Punkte; Preisalarm und Verdichtung des Preisverlaufs warten bis 2027. Das Kürzel `b` nur noch für Nachträge zu alten Stufen | [16.5](spec/16-5-nachbesserungen.md), [Entscheidungen](entscheidungen.md) |
 | 304 | 26.12.2026 | **Vier Entscheidungen zur Arbeitsweise:** Offenes nach 16.5, Branches `nachbesserung-…`, Skills ohne Rückfrage, kleine Aufgaben ohne Agenten; Arbeitsregeln stehen nur noch an einer Stelle | [16.5](spec/16-5-nachbesserungen.md), [Entscheidungen](entscheidungen.md) |
 | 303 | 26.12.2026 | **Arbeitsregeln und Skills in ein privates Repository verschoben** (`trophytracker-private`), Links auf `CLAUDE.md` aus Doku und README entfernt; App, Betrieb und Workflows unverändert | [15.1](spec/15-repository-deployment.md), [16.5](spec/16-5-nachbesserungen.md) |
 | 302 | 21.12.2026 | **Projekt abgeschlossen:** Verdichtung des Preisverlaufs bis nach dem Praxistest zurückgestellt, alles Offene als Einstieg für 2027 in 16.5; Spezifikation aufgeräumt – 3.5 (PSN-Besitz), 5.5, die Sync-Routen aus 12, 15.3, das Refactoring aus 16.4 und die Folgen des Wunschlisten-Imports aus 16.2 in eigene Dateien | [16.5](spec/16-5-nachbesserungen.md), [16.2](spec/16-2-offene-stufen.md) |
