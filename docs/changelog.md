@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 315 | 02.01.2027 | **Altlasten der falschen Gebrauchtpreise:** zwei Disc-Fassungen vom Nutzer geändert | [16.5](spec/16-5-nachbesserungen.md) |
 | 314 | 02.01.2027 | **Falsche Gebrauchtpreise:** „Disc only“, Hüllen, Hefte und Freischaltungen zählen nicht mehr als Preis, dazu eine Liste verwechselbarer Spiele; trifft 19 Fehlgriffe unter 678 Angeboten und kein richtiges | [7.3](spec/07-3-ebay.md), [16.5](spec/16-5-nachbesserungen.md) |
 | 313 | 02.01.2027 | **Anmeldung nur noch einmal im Monat:** Sitzungsdauer von Cloudflare Access von 24 Stunden auf einen Monat gestellt | [15.3](spec/15-3-zugriffsschutz.md), [Einrichtung](anleitung/einrichtung.md) |
 | 312 | 02.01.2027 | **Session-Abschluss:** Entscheidungen zu `.dev.vars` und zur Absenderadresse der Commits, ein Skill-Kandidat notiert | [16.5](spec/16-5-nachbesserungen.md), [Entscheidungen](entscheidungen.md) |
