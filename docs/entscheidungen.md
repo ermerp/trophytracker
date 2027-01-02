@@ -569,3 +569,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 26.12.2026 | **Verworfene Käufe über den Release-Index lesen, mit Migration 0056** | [16.2](spec/16-2-wunschlisten-import-folgen.md) |
 | 02.01.2027 | **`.dev.vars` bleibt für Claude gesperrt**; nur das Access-Service-Token für die Prüfung der Produktion steht in der Umgebung | Themendatei Geheimnisse |
 | 02.01.2027 | **Commits tragen die Noreply-Adresse von GitHub**, in beiden Repositories eingestellt; die Historie bleibt, wie sie ist | `local/README.md` |
+| 02.01.2027 | **Anmeldung an der App nur noch einmal im Monat** statt täglich; eine Bindung an die IP-Adresse gibt es nicht | [15.3](spec/15-3-zugriffsschutz.md) |

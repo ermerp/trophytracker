@@ -159,6 +159,13 @@ not be charged."* Siehe [Kosten](betrieb.md#kosten).
    feinere Richtlinie – mehrere Anbieter, Service Tokens, Gerätevorgaben – lässt
    sich die Anwendung nachträglich in Zero Trust bearbeiten.
 
+5. Sitzungsdauer, sonst verlangt Access alle 24 Stunden eine neue Anmeldung:
+   Zero Trust → *Access controls → Access settings → Set your global session
+   duration* und *Access controls → Applications →* `trophytracker` *→ Edit →
+   Session Duration*. Die Richtlinie bleibt auf *Same as application session
+   timeout*. Welcher Wert hier gilt und warum:
+   [Abschnitt 15.3](../spec/15-3-zugriffsschutz.md).
+
 Die Richtlinie hängt am Worker, nicht an einem Hostnamen – deshalb ist **keine
 eigene Domain nötig**, und sie deckt `workers.dev`-Adresse, Preview-URLs und
 spätere Custom Domains gemeinsam ab. Einschränkung: WebSockets werden hinter

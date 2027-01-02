@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 313 | 02.01.2027 | **Anmeldung nur noch einmal im Monat:** Sitzungsdauer von Cloudflare Access von 24 Stunden auf einen Monat gestellt | [15.3](spec/15-3-zugriffsschutz.md), [Einrichtung](anleitung/einrichtung.md) |
 | 312 | 02.01.2027 | **Session-Abschluss:** Entscheidungen zu `.dev.vars` und zur Absenderadresse der Commits, ein Skill-Kandidat notiert | [16.5](spec/16-5-nachbesserungen.md), [Entscheidungen](entscheidungen.md) |
 | 311 | 02.01.2027 | **Nächte zum 27.12. bis 02.01. ausgewertet:** 420 Aufrufe ohne Abbruch; Preisläufe lesen rund 39 000 statt 82 000 Zeilen am Tag, medimops liefert Preise, Refresh-Frist jetzt 11.01.2027 | [16.2](spec/16-2-naechte-7.md), [7.1](spec/07-1-psn-trophaeen.md), [16.5](spec/16-5-nachbesserungen.md) |
 | 310 | 26.12.2026 | **Session-Abschluss:** Fehlgriffe im Titelabgleich, fehlende Versandkosten und zwei Skill-Kandidaten notiert, Lehre zum Händler ohne Treffer | [16.5](spec/16-5-nachbesserungen.md), [Lehren](lehren.md) |
