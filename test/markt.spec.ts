@@ -7,6 +7,7 @@ import {
 	nachfolgerZiffer,
 	plattformWiderspruch,
 	unvollstaendig,
+	verwechselbareNamen,
 	zusatzworte,
 	zusatzwortGrenze,
 	type MarktAngebot,
@@ -118,6 +119,81 @@ describe("keinDatentraeger", () => {
 		expect(keinDatentraeger("Far Cry 2 (Sony PlayStation 3)")).toBe(false);
 		// "key" steckt in "Monkey", darf aber nicht greifen - \\b schuetzt davor.
 		expect(keinDatentraeger("Escape from Monkey Island PS4")).toBe(false);
+	});
+});
+
+describe("Huelle, Heft und Freischaltung (02.01.2027)", () => {
+	it("verwirft Beiwerk und Dienstleistungen ohne das Spiel", () => {
+		for (const titel of [
+			"Grand Theft Auto VI Box Case",
+			"Bloodborne Innenheft Neu!",
+			"Bloodborne PS4 Spielhülle",
+			"Bloodborne PS4 Spielhuelle leer",
+			"Doom the Dark Ages PS5 Platinum alle Freischaltungen",
+		]) {
+			expect(keinDatentraeger(titel), titel).toBe(true);
+		}
+	});
+
+	it("laesst das vollstaendige Spiel stehen, das seine Huelle nur erwaehnt", () => {
+		for (const titel of [
+			"Bloodborne PS4 mit Spielhülle",
+			"Bloodborne PS4 mit Anleitung und Spielhülle",
+			"Bloodborne PS4 inkl. Innenheft",
+			"Bloodborne PS4 in Spielhülle",
+			"Duke Nukem Forever balls of steel edition Box",
+		]) {
+			expect(keinDatentraeger(titel), titel).toBe(false);
+		}
+		// `in` nur direkt davor: Im Spieltitel ist es keine Verpackungsangabe.
+		expect(keinDatentraeger("Alice in Wonderland Spielhülle")).toBe(true);
+	});
+
+	it("haelt `ohne Spielhülle` fuer eine lose Disc, nicht fuer Beiwerk", () => {
+		expect(keinDatentraeger("Bloodborne PS4 ohne Spielhülle")).toBe(false);
+		expect(unvollstaendig("Bloodborne PS4 ohne Spielhülle")).toBe(true);
+	});
+});
+
+describe("Verwechselbare Spiele (02.01.2027)", () => {
+	const wahl = (mein: string, titel: string, plattform: "PS3" | "PS4" | "PS5" = "PS4") =>
+		guenstigstesGeprueft([angebot(titel, 1500)], ziel(1, mein, plattform), vorbereiten([{ spielId: 1, titel: mein }]));
+
+	it.each([
+		["Brothers", "Brothers in Arms Sony PlayStation 3", "PS3"],
+		["Life Is Strange", "Life Is Strange Before The Storm (Sony PlayStation 4)", "PS4"],
+		["Mirror's Edge Catalyst", "Battlefield Hardline (PS4) – im Mirror's Edge Catalyst Cover", "PS4"],
+		["Prince of Persia", "Prince of Persia Trilogie", "PS3"],
+		["Prince of Persia", "Prince of Persia Trilogy", "PS3"],
+		["Resident Evil", "Resident Evil: Revelations", "PS4"],
+		["Resident Evil 2", "Resident Evil - Revelations 2", "PS4"],
+		["Silent Hill", "PS3: Silent Hill: Homecoming", "PS3"],
+		["SUPERHOT", "Superhot VR PlayStation 4", "PS4"],
+		["Yakuza: Like a Dragon", "Yakuza Like a Dragon - Infinite Wealth (PS5)", "PS5"],
+	] as const)("%s nimmt nicht: %s", (mein, titel, plattform) => {
+		// Ein anderes Spiel ist auch kein Beleg fuer die Disc.
+		expect(wahl(mein, titel, plattform)).toEqual({ preis: null, beleg: null });
+	});
+
+	it.each([
+		["Resident Evil: Revelations", "Resident Evil Revelations PS4"],
+		["Resident Evil: Revelations 2", "Resident Evil - Revelations 2"],
+		["Life is Strange: Before the Storm", "Life Is Strange Before The Storm PS4"],
+		["SUPERHOT VR", "Superhot VR PlayStation 4"],
+		// Der eigene Titel in der anderen Schreibweise.
+		["Prince of Persia Trilogy", "Prince of Persia Trilogy PS4"],
+		// Dieselben Worte ausserhalb der Reihe.
+		["Star Wars: Squadrons", "Star Wars: Squadrons [VR kompatibel]"],
+		// Das gesuchte Spiel selbst, mit einem harmlosen Zusatz.
+		["Resident Evil", "Resident Evil Remastered PS4"],
+	])("%s findet weiter: %s", (mein, titel) => {
+		expect(wahl(mein, titel).preis?.angebot.titel).toBe(titel);
+	});
+
+	it("gilt nicht, wenn der eigene Titel eine andere Schreibweise desselben Namens traegt", () => {
+		expect(verwechselbareNamen("Prince of Persia Trilogy")).toEqual([]);
+		expect(verwechselbareNamen("Bloodborne")).toEqual([]);
+		expect(verwechselbareNamen("Prince of Persia")).toHaveLength(2);
 	});
 });
 
@@ -323,6 +399,17 @@ describe("guenstigstesGeprueft", () => {
 		// Ein blankes `ohne` haette es mitgenommen.
 		expect(unvollstaendig("PS5 Marvel's Spider-Man: Miles Morales (ohne Spiderman remastered)")).toBe(false);
 		expect(unvollstaendig("Bloodborne PS4 nur einmal gespielt")).toBe(false);
+	});
+
+	it("erkennt die lose Disc auch auf Englisch - Beleg ja, Preis nein (02.01.2027)", () => {
+		for (const titel of ["Bloodborne PS4 Disc Only", "Bloodborne DATA DISK ONLY!!! (PS4)", "Bloodborne PS4 disc-only"]) {
+			const wahl = guenstigstesGeprueft([angebot(titel, 900)], ziel(10, "Bloodborne", "PS4"), vorbereiten([{ spielId: 10, titel: "Bloodborne" }]));
+			expect(wahl.preis, titel).toBeNull();
+		}
+		const wahl = guenstigstesGeprueft([angebot("Bloodborne PS4 Disc Only", 900)], ziel(10, "Bloodborne"), SAMMLUNG);
+		expect(wahl.beleg?.angebot.preisCents).toBe(900);
+		// `only` ohne Datentraeger davor sagt nichts ueber die Verpackung.
+		expect(unvollstaendig("Bloodborne Only on PlayStation PS4")).toBe(false);
 	});
 
 	it("nennt den Haendler als Anbieter, sonst eBay", () => {
