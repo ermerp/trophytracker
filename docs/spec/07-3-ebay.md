@@ -27,19 +27,20 @@ Angezeigt wird der Händlerpreis zuerst, sonst der Markttreffer (Entscheidung de
 
 eBays Relevanzsortierung ist **keine** Zuordnung. Gemessen am 02.10.2026 über alle 490 Releases: Ohne Abgleich wäre der roh günstigste Markttreffer in **21 %** der Fälle ein anderes Spiel gewesen — „Blue Prince" → *Prince of Persia: The Lost Crown*, „Borderlands 2" → *Borderlands: The Handsome Collection*, „Brothers" → *Brothers in Arms*.
 
-Ein Angebot zählt nur, wenn alle sechs Bedingungen zusammenkommen (`guenstigstesGeprueft`, `src/domain/markt.ts`). **Davor steht seit Stufe 20h die Sperrliste des Releases** — als erste Prüfung, weil sie die billigste ist: ein Lookup in einer Menge. Das nächste gültige Angebot wird damit von selbst das günstigste, es braucht keine Sonderlogik; ein Angebot **ohne** Kennung bleibt wählbar.
+Ein Angebot zählt nur, wenn alle sieben Bedingungen zusammenkommen (`guenstigstesGeprueft`, `src/domain/markt.ts`). **Davor steht seit Stufe 20h die Sperrliste des Releases** — als erste Prüfung, weil sie die billigste ist: ein Lookup in einer Menge. Das nächste gültige Angebot wird damit von selbst das günstigste, es braucht keine Sonderlogik; ein Angebot **ohne** Kennung bleibt wählbar.
 
 1. `sammlungstreffer` aus 17c findet **genau dieses** Spiel und ist eindeutig — der Abgleich läuft von der Sammlung aus, nicht vom Angebotstext.
 2. Kein Plattform-Widerspruch im Titel — weder eine der eigenen vier noch eine **fremde** wie PS2, Xbox oder Switch. Eine Mehrfachangabe („PS4 / PS5“) enthält die gesuchte Fassung und gilt – mit **einer Ausnahme** (Nachtrag f1t, Entscheidung des Nutzers vom 10.12.2026): Für ein **PS5**-Release ist ein Titel, der auch PS4 nennt, ein Widerspruch; meist ist das eine PS4-Disc mit PS5-Upgrade. Er zählt dann weder als Preis noch als Beleg. Für PS4, PS3 und Vita bleibt die Mehrfachangabe gültig – „PS3 PS4“ ist umgekehrt gelagert (PS3 nur als Code in der Box, die Disc ist die neuere). Am 10.12.2026 nannte keiner der 201 PS5-Gebrauchtpreise PS4, die Regel ist vorbeugend ([Befund 8](16-4-pruefbericht.md)).
-3. Das Angebot ist überhaupt ein **Datenträger**, kein Konto und keine Dienstleistung.
+3. Das Angebot ist überhaupt ein **Datenträger**: kein Konto, keine Dienstleistung („Freischaltung“), keine Hülle und kein Heft allein („Box Case“, „Innenheft“, „Spielhülle“). „mit Anleitung und Spielhülle“ ist ein vollständiges Angebot und gilt.
 4. Bei ein- und zweiwortigen Titeln steht unser Wort **vorn**.
 5. Kein fremdes Wort ist eine **blanke Ziffer**, solange unser Titel keine trägt.
 6. Höchstens `max(1, n−1)` Worte, die im eigenen Titel nicht vorkommen (`n` = Inhaltsworte des eigenen Titels).
+7. Das Angebot nennt keinen **verwechselbaren Teil der Reihe** aus der Liste `VERWECHSELBAR` – „Resident Evil“ nimmt kein „Revelations“. Ein Eintrag gilt nur für seine Reihe und nie, wenn der eigene Titel den Namen selbst trägt.
 
 **Ein loser Datenträger ist ein Beleg, aber kein Preis** (Stufe 20h-b, Entscheidung des
 Nutzers vom 11.10.2026). „Nur Disc", „NUR MODUL", „ohne Hülle" – solche Angebote bestehen
 den Abgleich, taugen aber nicht als Vergleichspreis, während sie die Disc-Fassung *besonders
-gut* belegen. `guenstigstesGeprueft` gibt deshalb **zwei** Antworten aus einem Durchlauf:
+gut* belegen. Seit dem 02.01.2027 zählen auch „Disc only“ und „Data Disk only“ dazu. `guenstigstesGeprueft` gibt deshalb **zwei** Antworten aus einem Durchlauf:
 `preis` (das günstigste vollständige Angebot, es allein kommt in `market_offer` und in den
 Verlauf) und `beleg` (das günstigste geprüfte überhaupt, es allein entscheidet über
 `unbekannt → ja`). Das ist der Unterschied zu `KEIN_DATENTRAEGER`: Ein Konto belegt gar
@@ -101,6 +102,10 @@ Entwurf und Grenzen der Sperrliste stehen in [6](06-marktdaten.md), die Routen i
 Was bleibt, sind **Bündel**, die das Spiel enthalten („Goat Simulator The Bundle", „Syberia Collection"). Dort ist `ja` richtig — eine Disc existiert —, der Preis gilt aber fürs ganze Paket. Das ist die Asymmetrie aus Abschnitt 6: Ein Bündel belegt die Disc und taugt nicht als Preis.
 
 Die dritte Bedingung ist an fünf Varianten gegen den echten Bestand gemessen. Eine flache Grenze von drei Zusatzworten ließ zwei Fehlgriffe stehen, beide vom selben Muster: Ein kurzer Titel geht in einem längeren fremden auf. „Disc Jam" schrumpft dabei auf ein einziges Wort, weil `disc` in `BALLAST` steht, und passt auf „Monster Jam Steel Titans". Mit der skalierten Grenze bleibt kein bekannter Fehlgriff; sie kostet 7 von 221 belegten und 21 von 100 unbekannten Treffern. Begründung wie in `scan-titel.ts`: lieber kein Vorschlag als ein falscher (Entscheidung des Nutzers vom 02.10.2026).
+
+**Bedingung 7 und die Worte vom 02.01.2027** (Entscheidung des Nutzers) stammen aus einer Durchsicht aller 678 gespeicherten Angebote nach ihrem Titel: 15 von 436 angezeigten Preisen (3,4 %) waren falsch, 8 davon ein anderes Spiel, 7 kein vollständiges. Der neue Abgleich lehnt alle 19 Fehlgriffe ab, die der alte noch durchließ, und keines der 635 richtigen und 22 zweifelhaften Angebote. **Verworfen ist eine allgemeine Regel für kurze Titel** (jedes unbekannte Zusatzwort lehnt ab): Sie hätte 10 richtige angezeigte Preise gekostet. Der Preis dafür: Die Liste ist aus diesen Fällen gebildet, eine neue Verwechslung fängt sie erst, wenn sie eingetragen ist. Zu Unrecht abgelehnte Angebote misst das nicht, gespeichert ist je Release und Kanal nur der Sieger.
+
+**Was eine neue Auswahlregel nicht zurücknimmt:** Der falsche Preis verschwindet beim nächsten Lauf (`in_stock = 0` oder das nächste Angebot), sein Punkt im Preisverlauf und ein `ja` bei der Disc-Fassung bleiben. Den Punkt nimmt nur das Verwerfen des Angebots heraus, solange es angezeigt wird, das `ja` ändert der Nutzer am Release.
 
 #### Ableitung von `physical_release_status`
 

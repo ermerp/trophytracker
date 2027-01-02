@@ -24,6 +24,7 @@ import type { Plattform } from "./titel";
  * 4. Bei ein- und zweiwortigen Titeln steht unser Wort vorn.
  * 5. Kein fremdes Wort ist eine blanke Ziffer, solange unser Titel keine traegt.
  * 6. Das Angebot traegt hoechstens `zusatzwortGrenze` fremde Worte.
+ * 7. Es nennt keinen Teil derselben Reihe aus `VERWECHSELBAR`.
  *
  * Davor steht seit Stufe 20h die Sperrliste des Releases: Was der Nutzer
  * einmal verworfen hat, wird uebergangen, ohne dass irgendwo etwas geloescht
@@ -128,7 +129,20 @@ const FREMDE_PLATTFORM: RegExp[] = [
  * Treffer.
  */
 const KEIN_DATENTRAEGER =
-	/\b(account|service|boosting|leerh[üu]lle|nur h[üu]lle|ohne spiel|poster|sticker|aufkleber|schl[üu]sselanh[äa]nger|key|download\s?code)\b/i;
+	/\b(account|service|boosting|leerh[üu]lle|nur h[üu]lle|ohne spiel|poster|sticker|aufkleber|schl[üu]sselanh[äa]nger|key|download\s?code|freischaltung(?:en)?)\b/i;
+
+/**
+ * Huelle oder Heft ohne das Spiel: "Box Case", "Innenheft Spielhülle"
+ * (gemessen am 02.01.2027, zwei der 436 angezeigten Preise).
+ *
+ * Anders als die Worte oben nennen auch vollstaendige Angebote diese Teile,
+ * "mit Anleitung und Spielhülle" zum Beispiel. Deshalb zaehlt das Wort nicht,
+ * wenn bis zu zwei Worte davor `mit`, `inkl.` oder `samt` steht oder direkt
+ * davor `in`. `ohne` ist ebenfalls ausgenommen: "ohne Spielhülle" ist ein
+ * loser Datentraeger und gehoert zu UNVOLLSTAENDIG.
+ */
+const BEIWERK =
+	/(?<!\b(?:(?:mit|inkl|inklusive|samt|ohne)\b\.?\s+(?:\S+\s+){0,2}|in\s+))\b(?:box\s+case|spielh(?:\u00fc|ue|u)lle|innenheft)\b/i;
 
 /**
  * Ein loser Datentraeger: die Disc ohne Huelle, das Vita-Modul ohne alles.
@@ -154,7 +168,11 @@ const KEIN_DATENTRAEGER =
  */
 const UNVOLLSTAENDIG: RegExp[] = [
 	/\bnur\s+(?:\w+\s+){0,2}(discs?|disks?|cds?|dvds?|module?|spiel|game|cart(?:ridge)?)\b/i,
-	/\bohne\s+(h[\u00fcu]lle|ovp|cover|box|case|verpackung)\b/i,
+	/\bohne\s+((?:spiel)?h[\u00fcu]lle|ovp|cover|box|case|verpackung)\b/i,
+	// Dasselbe auf Englisch: "Disc only", "DATA DISK ONLY" (02.01.2027, vier der
+	// 436 angezeigten Preise).
+	/\b(?:dis[ck]s?|cds?|dvds?|cart(?:ridge)?|game)[\s-]+only\b/i,
+	/\bonly\s+(?:the\s+)?dis[ck]s?\b/i,
 ];
 
 /** Fehlt dem Angebot die Verpackung? Dann ist es ein Beleg, aber kein Preis. */
@@ -192,7 +210,7 @@ export function plattformWiderspruch(angebotstitel: string, meine: Plattform): b
 
 /** Ist das Angebot gar keine Disc, sondern ein Konto, eine Dienstleistung oder Beiwerk? */
 export function keinDatentraeger(angebotstitel: string): boolean {
-	return KEIN_DATENTRAEGER.test(angebotstitel);
+	return KEIN_DATENTRAEGER.test(angebotstitel) || BEIWERK.test(angebotstitel);
 }
 
 /**
@@ -259,6 +277,58 @@ export function zusatzwortGrenze(meinTitel: string): number {
 	return Math.max(1, worteAus(meinTitel).size - 1);
 }
 
+/**
+ * Teile einer Reihe, die wie ein laengerer Titel des gesuchten Spiels aussehen.
+ *
+ * "Resident Evil: Revelations" traegt gegen "Resident Evil" nur EIN fremdes
+ * Wort, genau wie "Resident Evil Remastered" - an der Zahl der Worte sind die
+ * beiden nicht zu unterscheiden. Eine allgemeine Regel fuer kurze Titel wurde
+ * am 02.01.2027 an 678 Angeboten gemessen und verworfen: Sie haette zehn
+ * richtige angezeigte Preise gekostet, diese Liste keinen (7.3).
+ *
+ * Ein Eintrag gilt nur fuer Spiele, deren Titel alle Worte der `reihe` traegt,
+ * und nie, wenn der eigene Titel einen der Namen in `nicht` selbst fuehrt.
+ * Mehrere Namen in `nicht` sind Schreibweisen desselben Spiels. Eine neue
+ * Verwechslung kommt hier als Zeile dazu.
+ */
+export const VERWECHSELBAR: ReadonlyArray<{ reihe: string; nicht: readonly string[] }> = [
+	{ reihe: "Brothers", nicht: ["Brothers in Arms"] },
+	{ reihe: "Life Is Strange", nicht: ["Before the Storm"] },
+	// Eine Hardline-Disc in der Huelle des anderen Spiels.
+	{ reihe: "Mirror's Edge Catalyst", nicht: ["Battlefield Hardline"] },
+	{ reihe: "Prince of Persia", nicht: ["Trilogie", "Trilogy"] },
+	{ reihe: "Resident Evil", nicht: ["Revelations"] },
+	{ reihe: "Silent Hill", nicht: ["Homecoming"] },
+	{ reihe: "Superhot", nicht: ["VR"] },
+	{ reihe: "Yakuza: Like a Dragon", nicht: ["Infinite Wealth"] },
+];
+
+const alleIn = (teil: ReadonlySet<string>, ganzes: ReadonlySet<string>) => [...teil].every((w) => ganzes.has(w));
+
+const VERWECHSELBAR_WORTE = VERWECHSELBAR.map(({ reihe, nicht }) => ({
+	reihe: worteAus(reihe),
+	nicht: nicht.map((n) => worteAus(n)),
+}));
+
+/**
+ * Welche Namen ein Angebot fuer dieses Spiel nicht tragen darf. Einmal je
+ * Release gerechnet, nicht je Angebot: Fuer fast jedes Spiel ist die Liste
+ * leer, und die Schleife prueft dann nichts (CPU-Grenze, CLAUDE.md).
+ */
+export function verwechselbareNamen(meinTitel: string): ReadonlyArray<ReadonlySet<string>> {
+	const mein = worteAus(meinTitel);
+	return VERWECHSELBAR_WORTE.filter(
+		({ reihe, nicht }) => alleIn(reihe, mein) && !nicht.some((n) => alleIn(n, mein)),
+	).flatMap(({ nicht }) => nicht);
+}
+
+/** Nennt der Angebotstitel einen dieser Namen? */
+export function nenntVerwechselbares(angebotstitel: string, namen: ReadonlyArray<ReadonlySet<string>>): boolean {
+	if (namen.length === 0) return false;
+	const imAngebot = worteAus(angebotstitel);
+	return namen.some((n) => alleIn(n, imAngebot));
+}
+
 export type AngebotUrteil = { angebot: MarktAngebot; anbieter: string };
 
 /**
@@ -291,6 +361,7 @@ export function guenstigstesGeprueft<T extends SammlungsSpiel>(
 	verworfen: ReadonlySet<string> = KEINE,
 ): AngebotWahl {
 	const grenze = zusatzwortGrenze(release.titel);
+	const verwechselbar = verwechselbareNamen(release.titel);
 	// Zwei Sieger aus EINEM Durchlauf: der guenstigste ueberhaupt (Beleg) und
 	// der guenstigste vollstaendige (Preis). Ein zweiter Durchlauf waere
 	// dieselbe Arbeit noch einmal - bei 20 Angeboten x 20 Releases je Aufruf
@@ -298,7 +369,7 @@ export function guenstigstesGeprueft<T extends SammlungsSpiel>(
 	let bestes: MarktAngebot | null = null;
 	let bestesVollstaendig: MarktAngebot | null = null;
 	for (const angebot of angebote) {
-		// Die Sperrliste ZUERST: Sie ist die billigste der sieben Pruefungen,
+		// Die Sperrliste ZUERST: Sie ist die billigste der acht Pruefungen,
 		// ein Lookup in einer Menge mit wenigen Eintraegen. Das naechste
 		// gueltige Angebot wird damit von selbst das guenstigste - es braucht
 		// keine Sonderlogik. Ein Angebot ohne Kennung kann nicht auf der
@@ -309,6 +380,7 @@ export function guenstigstesGeprueft<T extends SammlungsSpiel>(
 		if (!beginntMitTitel(angebot.titel, release.titel)) continue;
 		if (nachfolgerZiffer(angebot.titel, release.titel)) continue;
 		if (zusatzworte(angebot.titel, release.titel) > grenze) continue;
+		if (nenntVerwechselbares(angebot.titel, verwechselbar)) continue;
 		const { treffer, eindeutig } = sammlungstreffer(angebot.titel, sammlung);
 		if (!eindeutig || treffer[0]?.spielId !== release.gameId) continue;
 		if (bestes === null || angebot.preisCents < bestes.preisCents) bestes = angebot;

@@ -25,7 +25,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 
 #### Nur hier notiert
 
-- **Fehlgriffe im Titelabgleich der Gebrauchtpreise** (26.12.2026 beim Durchsehen gefunden, nicht vermessen): Ein kurzer Titel trifft weiter einen längeren derselben Reihe oder ein fremdes Spiel („Life Is Strange" → *Before the Storm*, „Resident Evil" → *Revelations*, „Brothers" → *Brothers in Arms*), dazu eine leere Hülle („Box Case") als Preis. Bis dahin einzeln in der App verwerfen; vor einer neuen Regel über alle Angebote messen (7.3).
+- **Altlasten der Fehlgriffe im Titelabgleich** ([7.3](07-3-ebay.md)): Zwölf der betroffenen Releases tragen `ja` mit Quelle eBay; bei *Pathfinder: Wrath of the Righteous* (PS5) stützt es sich nach den gespeicherten Kennungen nur auf ein Innenheft, bei *Brothers* (PS3) sehr wahrscheinlich nur auf *Brothers in Arms*. Ihre falschen Punkte stehen weiter im Preisverlauf und können ein Allzeittief verdecken.
 - Die App speichert zu einem Gebrauchtangebot weder Versandkosten noch, ob privat oder gewerblich verkauft wird; ein Preisvergleich zwischen Händlern und eBay ist deshalb ohne Versand. Nicht geplant.
 - Die Filtertafel der Sammlung verschiebt beim Öffnen die Scrollposition (vermutlich Scroll-Anchoring, nicht gemessen).
 - Lücken-Ansicht und -CSV zeigen den Vermerk „geschnitten" ([3](03-sammlung.md)) nicht; dafür bräuchte `v_luecken` eine Migration, nicht geplant.
