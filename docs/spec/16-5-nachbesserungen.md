@@ -25,7 +25,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 
 #### Nur hier notiert
 
-- **Altlasten der Fehlgriffe im Titelabgleich** ([7.3](07-3-ebay.md)): Zwölf der betroffenen Releases tragen `ja` mit Quelle eBay; bei *Pathfinder: Wrath of the Righteous* (PS5) stützt es sich nach den gespeicherten Kennungen nur auf ein Innenheft, bei *Brothers* (PS3) sehr wahrscheinlich nur auf *Brothers in Arms*. Ihre falschen Punkte stehen weiter im Preisverlauf und können ein Allzeittief verdecken.
+- **Altlasten der Fehlgriffe im Titelabgleich** ([7.3](07-3-ebay.md)): Falsche Punkte stehen weiter im Preisverlauf und können ein Allzeittief verdecken, soweit der Nutzer das Angebot nicht verworfen hat. Die zwei Disc-Fassungen, die sich nur auf einen Fehlgriff stützten (*Pathfinder: Wrath of the Righteous* auf PS5, *Brothers* auf PS3), hat der Nutzer am 02.01.2027 geändert; bei sechs weiteren mit `ja` aus eBay ist der Beleg nicht mehr feststellbar.
 - Die App speichert zu einem Gebrauchtangebot weder Versandkosten noch, ob privat oder gewerblich verkauft wird; ein Preisvergleich zwischen Händlern und eBay ist deshalb ohne Versand. Nicht geplant.
 - Die Filtertafel der Sammlung verschiebt beim Öffnen die Scrollposition (vermutlich Scroll-Anchoring, nicht gemessen).
 - Lücken-Ansicht und -CSV zeigen den Vermerk „geschnitten" ([3](03-sammlung.md)) nicht; dafür bräuchte `v_luecken` eine Migration, nicht geplant.
