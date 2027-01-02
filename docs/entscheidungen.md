@@ -571,3 +571,4 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 02.01.2027 | **Commits tragen die Noreply-Adresse von GitHub**, in beiden Repositories eingestellt; die Historie bleibt, wie sie ist | `local/README.md` |
 | 02.01.2027 | **Anmeldung an der App nur noch einmal im Monat** statt täglich; eine Bindung an die IP-Adresse gibt es nicht | [15.3](spec/15-3-zugriffsschutz.md) |
 | 02.01.2027 | **Falsche Gebrauchtpreise: Wortlaut und eine kurze Liste verwechselbarer Spiele**, keine allgemeine Regel für kurze Titel; Zweifelsfälle bleiben | [7.3](spec/07-3-ebay.md) |
+| 02.01.2027 | **Keine Fassung für andere Nutzer:** Die Anwendung bleibt für eine Person, der Umbau ist zu umfangreich. Wer sie nachbauen will, folgt weiter der Anleitung | [15.5](spec/15-4-kosten-und-teilen.md) |
