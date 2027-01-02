@@ -165,7 +165,8 @@ am 30.11., 01. oder 02.12. schon einmal sprang, ist nicht zu sehen. Am 06.12. um
 Sprung ohne gültiges NPSSO. Der vierte kam am 16.12. um 00:55, 50 Minuten vor Ablauf: Die Frist steht seither auf
 26.12. 00:55:45.802 (gelesen am 16.12.). Der fünfte kam am 19.12. um 00:55, sieben Tage vor Ablauf, auf
 **29.12. 00:55:46.650** (gelesen am 19.12.), der sechste am 26.12. um 00:00, drei Tage vor Ablauf, auf
-**05.01.2027 00:00:46.852** (gelesen am 26.12.). Wann Sony die Frist neu setzt, bleibt offen.
+**05.01.2027 00:00:46.852** (gelesen am 26.12.), der siebte am 01.01. um 00:00, vier Tage vor Ablauf, auf
+**11.01.2027 00:00:47.062** (gelesen am 02.01.2027). Wann Sony die Frist neu setzt, bleibt offen.
 Bleibt der Lauf länger als zehn Tage aus oder lehnt Sony eine Erneuerung ab, fällt der nächste Aufruf auf
 Schritt 2 zurück – ob das NPSSO nach Sonys Datum noch angenommen wird, ist nicht geprüft.
 
