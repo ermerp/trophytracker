@@ -35,7 +35,7 @@ Diese Datei ist der **Einstieg** für eine neue Runde: Jeder Punkt steht mit sei
 - Ein Ereignis auch für Spitze und Volllauf der Spielzeit ist erwogen, nicht entschieden.
 - Startseite bei 1152 px Fensterbreite: Die Tabelle „Bestand je Plattform“ ist sehr eng (nur mit erfundenen Daten gesehen, ein Verdacht).
 - `scripts/nacht.mjs` zählt bei der Dauer eines Preislaufs die Wartezeit auf einen GitHub-Runner mit (30.12.2026: 196 statt rund 10 Minuten, [16.2](16-2-naechte-7.md)).
-- **Skill-Kandidaten** (Stand 26.12.2026), nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten, 21.12.), die Fassungsabfrage über die Telemetry in `produktion-pruefen` (21.12.), eine echte eBay-Probe über eine Wegwerf-Fassung von `markt.yml` auf eigenem Branch (nur Zahlen im Log, ohne Zugang zur App; 26.12.), ein Einkaufskorb aus Lücken und Kaufliste gegen aktuelle Händlerpreise (26.12.).
+- **Skill-Kandidaten** (Stand 02.01.2027), nicht gebaut: eine Befundseite (HTML mit markierten Bildausschnitten, 21.12.), die Fassungsabfrage über die Telemetry in `produktion-pruefen` (21.12.), eine echte eBay-Probe über eine Wegwerf-Fassung von `markt.yml` auf eigenem Branch (nur Zahlen im Log, ohne Zugang zur App; 26.12.), ein Einkaufskorb aus Lücken und Kaufliste gegen aktuelle Händlerpreise (26.12.), eine Bestellung gegen die Sammlung prüfen (Rechnung gegen neue Discs, fehlende Scans über die Telemetry des Scanners; 02.01.).
 
 #### Betrieb nach dem Abschluss
 

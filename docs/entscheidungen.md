@@ -567,3 +567,5 @@ Getroffen, bevor 20g gebaut wird; sie schließen die drei Fragen, die [16.2](spe
 | 26.12.2026 | **Das Kürzel `b` bleibt nur für Nachträge zu alten Stufen**; alles Neue heißt `nachbesserung-<kurzbeschreibung>` | CLAUDE.md, Branches |
 | 26.12.2026 | **Die vier Kästen der Startseite stehen bei schmaler Spalte zwei mal zwei** (Wunsch bei 250 % Zoom, am selben Tag abgenommen) | [13.2](spec/13-2-trophaeen-und-dashboard.md) |
 | 26.12.2026 | **Verworfene Käufe über den Release-Index lesen, mit Migration 0056** | [16.2](spec/16-2-wunschlisten-import-folgen.md) |
+| 02.01.2027 | **`.dev.vars` bleibt für Claude gesperrt**; nur das Access-Service-Token für die Prüfung der Produktion steht in der Umgebung | Themendatei Geheimnisse |
+| 02.01.2027 | **Commits tragen die Noreply-Adresse von GitHub**, in beiden Repositories eingestellt; die Historie bleibt, wie sie ist | `local/README.md` |
