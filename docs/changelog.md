@@ -10,6 +10,7 @@ Diese Datei wird **nicht routinemäßig gelesen** – nur ihre ersten fünf Tabe
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 311 | 02.01.2027 | **Nächte zum 27.12. bis 02.01. ausgewertet:** 420 Aufrufe ohne Abbruch; Preisläufe lesen rund 39 000 statt 82 000 Zeilen am Tag, medimops liefert Preise, Refresh-Frist jetzt 11.01.2027 | [16.2](spec/16-2-naechte-7.md), [7.1](spec/07-1-psn-trophaeen.md), [16.5](spec/16-5-nachbesserungen.md) |
 | 310 | 26.12.2026 | **Session-Abschluss:** Fehlgriffe im Titelabgleich, fehlende Versandkosten und zwei Skill-Kandidaten notiert, Lehre zum Händler ohne Treffer | [16.5](spec/16-5-nachbesserungen.md), [Lehren](lehren.md) |
 | 309 | 26.12.2026 | **Preise von medimops:** Der Verkäufername bei eBay heißt `medimops`, nicht `medimops_shop`; bis dahin kam kein einziger Händlerpreis von dort | [7.3](spec/07-3-ebay.md) |
 | 308 | 26.12.2026 | **Verworfene Käufe über den Release-Index:** Lückenliste 15 679 → 2 921 gelesene Zeilen, dieselbe Korrektur für Preisalarm und Spieldetail; Migration 0056 legt `v_luecken` neu an und entfernt `v_kaufkandidaten` | [11](spec/11-sichten.md), [16.2](spec/16-2-wunschlisten-import-folgen.md) |

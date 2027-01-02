@@ -96,3 +96,47 @@ Je Nacht 60 Cron-Aufrufe, **alle 300 ok**, je 10 Standorte (`workersInvocationsA
   zu rund drei Vierteln die Lückenliste. Kein Import, kein Deploy.
 - **Befund: Verworfene Käufe verteuern Lückenliste und Preisläufe**, seit am 23.12. 47 dazukamen. Die Preisläufe lesen je Tag rund
   82 000 statt 51 000 Zeilen. Messung und Ursache: [Folgen des Wunschlisten-Imports](16-2-wunschlisten-import-folgen.md).
+
+#### Nächte zum 27.12.2026 bis 02.01.2027
+
+Je Nacht 60 Cron-Aufrufe, **alle 420 ok**, je 10 Standorte (`workersInvocationsAdaptive` ohne 28.12. 04:00). Der 27.12. war die
+Wochennacht der Kaufliste. Gemeinsam ausgewertet am 02.01.2027 um 11:15 UTC.
+
+| Nacht | Sync Median (min–max), über 10 / 15 (n = 11) | Spielzeit | Leerlauf PSN / Wartung, Median | Zeilen PSN / Wartung |
+|---|---|---|---|---|
+| 27.12. | 9 (4–16), 4 / 1 | 13 (DEN) | 3,5 / 4 | 24 896 / 27 515 |
+| 28.12. | 7 (4–22), 2 / 1 | 11 (OTP) | 4 / 4 | 19 529 / 30 595 |
+| 29.12. | 7 (5–21), 1 / 1 | 16 (DEN) | 4 / 4,5 | 25 245 / 29 158 |
+| 30.12. | 8 (5–15), 3 / 0 | 13 (AMS) | 4,5 / 4 | 19 896 / 29 805 |
+| 31.12. | 8 (4–16), 2 / 1 | 9 (AMS) | 4 / 4 | 19 826 / 26 231 |
+| 01.01. | 8 (4–15), 2 / 0 | 16 (ORD) | 4 / 4 | 20 094 / 25 081 |
+| 02.01. | 8 (6–13), 4 / 0 | 12 (DEN) | 4 / 4 | 20 193 / 28 854 |
+
+- **Arbeitende Aufrufe (n = 145): Median 8, P90 13, höchstens 22, sieben über 15** – der Median hält das Budget, P90 und Spitze
+  nicht, hingenommen ([Bewertung vom 20.12.](16-2-bewertung-20-12.md)). Sync je Standort, Median: DEN 6,5, ORD 8, AMS 8 (22. bis
+  26.12.: 16, 12,5 und 9).
+- **Über 15 ms:** 27.12. Sync 00:00 (16 DEN) und Kaufliste 02:00 (16 DEN); 28.12. Sync 00:00 (22 ORD); 29.12. Sync 00:00 (21 ORD)
+  und Spielzeit 00:55 (16 DEN); 31.12. Sync 00:00 (16 OTP); 01.01. Spielzeit 00:55 (16 ORD). Sechs der sieben mit Anmeldung.
+- **Über 10 bis 15 ms:** 27.12. Sync 00:05 (12 OTP), 00:25 (15 ORD) und 00:40 (11 OTP), Spielzeit 00:55 (13 DEN), Kaufliste 01:20
+  (12 ORD), 01:30 (11 ORD), 01:45 (13 AMS), 02:05 (13 OTP) und 02:10 (13 ORD), `igdb_auffrischen` 03:20 (11 DFW); 28.12. Sync 00:40
+  (15 ORD), Spielzeit 00:55 (11 OTP), `igdb_auffrischen` 03:30 (12 HKG); 30.12. Sync 00:00 (13 AMS), 00:25 (15 ORD) und 00:35
+  (13 DEN), Spielzeit 00:55 (13 AMS), Trophäen 01:00 (12 ORD), `igdb_auffrischen` 03:30 (13 NRT); 31.12. Sync 00:05 (14 ORD);
+  01.01. Sync 00:00 (11 NRT) und 00:25 (15 ORD); 02.01. Sync 00:00 (11 HKG), 00:15 (11 OTP), 00:30 (11 HKG) und 00:40 (13 ORD),
+  Spielzeit 00:55 (12 DEN).
+- **Kaufliste am 27.12. (n = 15):** Median 10 (5–16), 6 / 1, wie am 20.12.; 735 Einträge, `plus=1`, gemerkt `offen=50`.
+- **Leerlauf (n = 275): Median 4, P99 10**, zwei über 10: 29.12. 03:55 (11 HKG) und 30.12. 01:45 (11 ORD).
+- **Sync:** jede Nacht fertig 00:50, 432 Titel, 0 eingereiht.
+- **Disc-Schritt (`igdb_physisch`) am 28.12.:** 37 und 10 Spiele, 6 und 7 ms – die erwartete große Portion ohne Folgen.
+- **Anmeldung:** nur `refresh`, kein Rückfall. **Sony hat die Frist wieder neu gesetzt:** auf **11.01.2027 00:00 UTC**
+  ([7.1](07-1-psn-trophaeen.md)).
+- **Preisläufe vom 26.12. bis 01.01.:** alle 28 erfolgreich, **Verspätung 3 h 56 bis 10 h 05**. Am 28.12. starteten die Hauptläufe
+  erst nach 23 UTC, die beiden Rückfälle deshalb im PSN-Fenster (29.12. 00:12 und 00:18, je unter 30 s, ohne Folgen). Am 30.12.
+  nennt das Skript 108 bis 196 Minuten Dauer: Die vier Läufe warteten bis 23:21 und länger auf einen Runner von GitHub, gearbeitet
+  haben die Hauptläufe rund 10 und 7 Minuten. Die „Dauer" des Skripts enthält diese Wartezeit.
+- **Zeilen der Preisläufe nach Migration 0056:** rund **39 000 am Tag** (27., 29., 30. und 31.12.: 38 794 bis 39 257), vorher rund
+  82 000; erwartet waren 51 000. Am 28.12. und 01.01. kam Nutzung der App dazu.
+- **medimops liefert seit dem 27.12.:** 3 bis 7 neue Preispunkte am Tag, am 02.01. sieben aktuelle Angebote. Keine Alarmflut:
+  14 Meldungen vom 27.12. bis 01.01., höchstens 5 am Tag; ein neuer Disc-Beleg aus den Preisläufen.
+- **Sicherung:** Wochenlauf vom 27.12. erfolgreich (10:26 UTC).
+- **`rows_read_24h` am 02.01. gegen 11:10 UTC 122 639**, `rows_written_24h` 4 513. Höchste Stunde der abgefragten Zeiten: 26.12. 20 UTC mit 324 911
+  (zwei Deploys und die Messungen zu Migration 0056). Kein Import.
